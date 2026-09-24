@@ -90,7 +90,12 @@ public sealed class Store(string dir)
                 Write(P("learned", d.Language + ".txt"), d.ExportUserWords());
     }
 
-    public void ForgetLearned() { if (Directory.Exists(P("learned"))) Directory.Delete(P("learned"), true); }
+    public void ForgetLearned()
+    {
+        if (Directory.Exists(P("learned"))) Directory.Delete(P("learned"), true);
+        lock (loaded) loaded.Clear();
+        Save(LoadSettings()); // bumps Stamp so the IME (another process) rebuilds instead of saving its in-memory words back
+    }
 
     /// <summary>Imported SKK (ja) / CEDICT (zh-pinyin) file if present, else the bundled table.</summary>
     public ConversionDictionary? Conversion(string name)

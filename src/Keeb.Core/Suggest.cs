@@ -44,7 +44,10 @@ public sealed class Suggest(Dictionary dictionary)
         // Diacritic-insensitive: the typed word's accent variants (cafe → café) always make the strip.
         var folded = Words.Fold(typed, Lang);
         var variants = Dictionary.Complete(typed, 50).Where(c => Words.Fold(c.Word, Lang) == folded).Select(c => c.Word);
-        return [.. variants.Concat(scored.OrderByDescending(s => s.Score).Select(s => s.Word))
+        // Words the user taught us (reverted corrections, picked suggestions) always come back for their prefix.
+        var learned = Dictionary.Complete(typed, 50).Where(c => Dictionary.UserWords.ContainsKey(Words.Lower(c.Word, Lang)))
+            .Select(c => c.Word).Take(1);
+        return [.. variants.Concat(learned).Concat(scored.OrderByDescending(s => s.Score).Select(s => s.Word))
             .Select(w => MatchCase(w, typed)).Distinct().Take(max)];
     }
 

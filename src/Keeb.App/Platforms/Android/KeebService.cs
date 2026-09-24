@@ -20,7 +20,7 @@ namespace Keeb.App;
 
 /// <summary>
 /// The IME. A thin shell: touches go to Keeb.Core Gestures → KeyboardState, Effects come back and are applied to
-/// the InputConnection; drawing is Keeb.Render's KeyboardDrawable. No MAUI runtime is loaded here.
+/// the InputConnection; drawing is Keeb.Render's KeyboardDrawable. No MAUI UI is used here.
 /// </summary>
 [Service(Name = "dev.keeb.app.KeebService", Label = "keeb", Process = ":ime", Permission = "android.permission.BIND_INPUT_METHOD", Exported = true)]
 [IntentFilter(["android.view.InputMethod"])]
@@ -45,7 +45,6 @@ public sealed class KeebService : InputMethodService
     public override void OnCreate()
     {
         base.OnCreate();
-        store = new Store(FilesDir!.AbsolutePath);
         handler = new Handler(Looper.MainLooper!);
         density = Resources!.DisplayMetrics!.Density;
         Build();
@@ -53,13 +52,16 @@ public sealed class KeebService : InputMethodService
 
     void Build()
     {
+        store = new Store(FilesDir!.AbsolutePath); // drop dictionaries from the previous build so they're never saved again
         stamp = store.Stamp;
         var settings = store.LoadSettings();
         var layouts = store.EnabledLayouts(settings);
         // Number/phone fields jump to the numpad even when it isn't in the globe cycle.
         if (layouts.All(l => l.Name != "numpad") && store.Layout("numpad") is { } numpad) layouts.Add(numpad);
         // ponytail: dictionaries load on the UI thread on first use of a language (Mozc ja ~1-2 s); move to a Task if it janks.
+        var current = kb?.Layout.Name;
         kb = new KeyboardState(layouts, settings, store.Dictionary, store.Conversion);
+        if (layouts.FindIndex(l => l.Name == current) is var keep and > 0) kb.SelectLayout(keep); // stay on the layout in use
         drawable.KeyLabel = k => k.Tap is EnterAction ? EnterLabel() : kb.LabelFor(k);
         drawable.ActionLabel = kb.LabelFor;
     }
@@ -103,7 +105,8 @@ public sealed class KeebService : InputMethodService
     {
         base.OnFinishInputView(finishingInput);
         handler.RemoveCallbacksAndMessages(null);
-        if (!sensitive) store.SaveLearned();
+        // Something changed on disk (e.g. "Forget learned words"): don't write this build's words back over it.
+        if (!sensitive && store.Stamp == stamp) { store.SaveLearned(); stamp = store.Stamp; }
     }
 
     public override void OnUpdateSelection(int oldSelStart, int oldSelEnd, int newSelStart, int newSelEnd, int candidatesStart, int candidatesEnd)
@@ -306,6 +309,7 @@ public sealed class KeebService : InputMethodService
         bar.RemoveAllViews();
         var theme = kb!.Layout.Theme ?? new Theme();
         bar.SetBackgroundColor(AColor.ParseColor(theme.Background));
+        bar.LayoutDirection = Words.Culture(kb.Layout.Language).TextInfo.IsRightToLeft ? Android.Views.LayoutDirection.Rtl : Android.Views.LayoutDirection.Ltr;
         for (int i = 0; i < Math.Min(3, s.Words.Count); i++)
         {
             int index = i;

@@ -16,7 +16,7 @@ An on-screen keyboard where the keyboard itself is data, in the spirit of QMK/VI
 |---|---|
 | `src/Keeb.Core` | All the logic, in plain .NET with no platform code: layouts, gestures, behaviors, composers, dictionaries, swipe and settings. The iOS version will reuse it unchanged. |
 | `src/Keeb.Render` | `KeyboardDrawable`, which draws the keyboard with Microsoft.Maui.Graphics. The keyboard itself, the editor preview and a future iOS extension all use it. |
-| `src/Keeb.App` | The MAUI app: settings and the visual editor. It also contains the Android keyboard service, `Platforms/Android/KeebService.cs`, which is plain Android code and doesn't load MAUI. |
+| `src/Keeb.App` | The MAUI app: settings and the visual editor. It also contains the Android keyboard service, `Platforms/Android/KeebService.cs`, which is plain Android code, runs in its own process, and doesn't use MAUI's UI. |
 | `tests/Keeb.Core.Tests` | xUnit tests for everything in Core. |
 | `tools/build-dicts.cs` | Rebuilds the bundled dictionaries from their sources. |
 

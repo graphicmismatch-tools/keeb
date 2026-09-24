@@ -94,7 +94,9 @@ public sealed class KeyboardDrawable : IDrawable
         else if (ShowLongPressHints && Geometry!.Layout.LongPressFor(key) is [var first, ..])
         {
             var corner = new RectF(rect.Right - rect.Width * 0.4f, rect.Y + 1, rect.Width * 0.38f, rect.Height * 0.35f);
-            canvas.DrawString(ActionLabel(first), corner, HorizontalAlignment.Right, VerticalAlignment.Top);
+            var hint = ActionLabel(first);
+            canvas.FontSize = FitSize(hint, corner.Width, size * 0.45f);
+            canvas.DrawString(hint, corner, HorizontalAlignment.Right, VerticalAlignment.Top);
         }
     }
 

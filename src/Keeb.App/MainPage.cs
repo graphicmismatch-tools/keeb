@@ -35,6 +35,7 @@ public sealed class MainPage : ContentPage
                     Button("Enable keeb in system settings", EnableKeyboard),
                     Button("Switch keyboard", PickKeyboard),
                     new Entry { Placeholder = "Try it here" },
+                    new Entry { Placeholder = "Try a password field (no suggestions or learning)", IsPassword = true },
                     Header("Features"), toggles,
                     Header("Layouts (checked = in the 🌐 cycle, in order)"), layoutList,
                     Button("New layout", () => NewLayout()),

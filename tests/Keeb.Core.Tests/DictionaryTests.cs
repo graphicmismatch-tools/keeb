@@ -182,3 +182,16 @@ public class DictionaryTests
         Assert.True(d.Contains(common));
     }
 }
+
+public class LearnedSuggestionTests
+{
+    [Fact]
+    public void LearnedWordComesBackForItsPrefixOverFrequentNearMisses()
+    {
+        var d = Dictionary.Parse("for\t100000\nor\t90000\nof\t80000", "en");
+        var s = new Suggest(d);
+        Assert.DoesNotContain("zorbly", s.For("zor"));
+        d.Learn("zorbly");
+        Assert.Contains("zorbly", s.For("zor"));
+    }
+}
