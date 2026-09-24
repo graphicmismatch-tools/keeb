@@ -41,12 +41,14 @@ public sealed class Gestures(Geometry geometry, Settings settings)
 {
     public Geometry Geometry { get; set; } = geometry;
     public Settings Settings { get; set; } = settings;
-    /// <summary>Minimum travel for a flick, trackpad or backspace drag. Default: 0.35 key units.</summary>
-    public float FlickDistance { get; set; } = geometry.Unit * 0.35f;
+    float? flickDistance, trackpadStep;
+
+    /// <summary>Minimum travel for a flick, trackpad or backspace drag. Default: 0.35 units of the current Geometry.</summary>
+    public float FlickDistance { get => flickDistance ?? Geometry.Unit * 0.35f; set => flickDistance = value; }
     public int LongPressMs { get; set; } = 400;
     public int RepeatMs { get; set; } = 50;
-    /// <summary>Travel per cursor step on the space bar, and per word on the backspace drag.</summary>
-    public float TrackpadStep { get; set; } = geometry.Unit * 0.3f;
+    /// <summary>Travel per cursor step on the space bar, and per word on the backspace drag. Default: 0.3 units.</summary>
+    public float TrackpadStep { get => trackpadStep ?? Geometry.Unit * 0.3f; set => trackpadStep = value; }
 
     internal enum Mode { Pending, Popup, Repeat, Trackpad, BackspaceDrag, Swipe }
 

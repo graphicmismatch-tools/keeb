@@ -38,8 +38,11 @@ public sealed record SettingsChanged(Settings Settings) : Effect;
 /// </summary>
 public sealed class KeyboardState
 {
-    readonly Func<string, Dictionary?> dictionaries;
-    readonly Func<string, ConversionDictionary?> conversions;
+    readonly Func<string, Dictionary?> loadDictionary;
+    readonly Func<string, ConversionDictionary?> loadConversion;
+    // Loaded once per name and shared (Suggest, T9, conversion), so learning survives layout switches.
+    readonly Dictionary<string, Dictionary?> dictionaries = [];
+    readonly Dictionary<string, ConversionDictionary?> conversions = [];
     readonly Dictionary<string, Suggest?> suggestCache = [];
     readonly List<(string Id, LayerMode Mode)> stack = [];
     List<Effect> fx = [];
@@ -74,8 +77,8 @@ public sealed class KeyboardState
         Layouts = layouts;
         this.settings = settings;
         Effective = settings.Effective(false);
-        this.dictionaries = dictionaries ?? Json.BuiltinDictionary;
-        this.conversions = conversions ?? Json.BuiltinConversion;
+        loadDictionary = dictionaries ?? Json.BuiltinDictionary;
+        loadConversion = conversions ?? Json.BuiltinConversion;
         behaviors = new Behaviors(Layout);
         Load();
     }
@@ -84,7 +87,14 @@ public sealed class KeyboardState
     public Settings Settings
     {
         get => settings;
-        set { settings = value; Effective = value.Effective(sensitive); behaviors.Enabled = Effective.Behaviors; }
+        set
+        {
+            settings = value;
+            Effective = value.Effective(sensitive);
+            behaviors.Enabled = Effective.Behaviors;
+            Suggest = SuggestFor(Layout.Language); // BilingualWith may have changed
+            if (Suggest is not null) Suggest.Adjacent = geometry is null ? null : geometry.Adjacent;
+        }
     }
 
     /// <summary>The live geometry of the visible layer. Set it after every ShowLayout; swipe and autocorrect use it.</summary>
@@ -231,20 +241,23 @@ public sealed class KeyboardState
 
     void Load()
     {
-        try { Composer = IComposer.Create(Layout.Composer, Layout.Language, dictionaries, conversions); }
+        try { Composer = IComposer.Create(Layout.Composer, Layout.Language, Dict, Conv); }
         catch (Exception e) when (e is ArgumentException or FileNotFoundException) { Composer = null; } // a missing table must not kill the keyboard
         Suggest = SuggestFor(Layout.Language);
         if (Suggest is not null) Suggest.Adjacent = geometry is null ? null : geometry.Adjacent;
         behaviors = new Behaviors(Layout) { Enabled = Effective.Behaviors };
     }
 
+    Dictionary? Dict(string name) => dictionaries.TryGetValue(name, out var d) ? d : dictionaries[name] = loadDictionary(name);
+    ConversionDictionary? Conv(string name) => conversions.TryGetValue(name, out var d) ? d : conversions[name] = loadConversion(name);
+
     Suggest? SuggestFor(string language)
     {
         var lang = Words.PrimaryTag(language);
         var key = $"{lang}|{settings.BilingualWith}";
         if (suggestCache.TryGetValue(key, out var s)) return s;
-        var dict = dictionaries(lang);
-        if (dict is not null && settings.BilingualWith is { } other && Words.PrimaryTag(other) != lang && dictionaries(Words.PrimaryTag(other)) is { } second)
+        var dict = Dict(lang);
+        if (dict is not null && settings.BilingualWith is { } other && Words.PrimaryTag(other) != lang && Dict(Words.PrimaryTag(other)) is { } second)
             dict = Dictionary.Merge(dict, second);
         return suggestCache[key] = dict is null ? null : new Suggest(dict);
     }

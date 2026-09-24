@@ -56,7 +56,7 @@ public interface IComposer
             ["compose", var table] => new ComposeKey(Json.ComposerMap(table)),
             ["translit", var table] => new Transliterate(Table(table)),
             ["multitap"] => new MultiTap(),
-            ["t9"] => new T9(words(language) ?? throw new ArgumentException($"t9 needs a '{language}' dictionary")),
+            ["t9"] => new T9(words(Words.PrimaryTag(language)) ?? throw new ArgumentException($"t9 needs a '{language}' dictionary")),
             ["morse"] => new Morse(Json.ComposerMap("morse")),
             ["hex"] => new UnicodeHex(),
             ["telex"] => new Telex(Json.VietTable("vi-telex")),

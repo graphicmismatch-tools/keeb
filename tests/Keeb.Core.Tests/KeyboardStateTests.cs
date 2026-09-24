@@ -177,4 +177,22 @@ public class KeyboardStateTests
         Assert.Contains(new SetComposing("が"), kb.Do(new KanaCycleAction()));
         Assert.Contains(new SetComposing("か"), kb.Do(new KanaCycleAction()));
     }
+
+    [Fact]
+    public void DictionariesAreLoadedOnceAndLearningSurvivesLayoutSwitches()
+    {
+        int loads = 0;
+        var kb = new KeyboardState([Json.BuiltinLayout("ja-hiragana-flick"), Layered], new Settings(), _ => null,
+            _ => { loads++; return Keeb.Core.Composers.ConversionDictionary.ParseSkk("かんじ /漢字/感じ/\n"); });
+        var dict = ((Keeb.Core.Composers.KanaKanji)kb.Composer!).Dictionary;
+        foreach (var c in "かんじ") kb.Do(new TextAction(c.ToString()));
+        Assert.Equal("感じ", Committed(kb.PickSuggestion(1)));
+        kb.Do(new NextLayoutAction());
+        kb.Do(new NextLayoutAction());
+        Assert.Equal("ja-hiragana-flick", kb.Layout.Name);
+        Assert.Same(dict, ((Keeb.Core.Composers.KanaKanji)kb.Composer!).Dictionary);
+        Assert.Equal(1, loads);
+        foreach (var c in "かんじ") kb.Do(new TextAction(c.ToString()));
+        Assert.Equal("感じ", kb.CurrentSuggestions[0]);
+    }
 }
