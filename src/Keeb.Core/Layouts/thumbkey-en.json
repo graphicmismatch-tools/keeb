@@ -1,0 +1,71 @@
+{
+  "name": "thumbkey-en",
+  "language": "en",
+  "base": "qwerty",
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        {
+          "keys": [
+            {"tap": {"type": "text", "text": "s"}, "flick": {"SE": {"type": "text", "text": "w"}}},
+            {"tap": {"type": "text", "text": "r"}, "flick": {"S": {"type": "text", "text": "g"}}},
+            {
+              "tap": {"type": "text", "text": "o"},
+              "flick": {"SW": {"type": "text", "text": "u"}, "E": {"type": "text", "text": "q"}}
+            },
+            {"width": 1, "tap": {"type": "backspace"}}
+          ]
+        },
+        {
+          "keys": [
+            {"tap": {"type": "text", "text": "n"}, "flick": {"E": {"type": "text", "text": "m"}}},
+            {
+              "tap": {"type": "text", "text": "h"},
+              "flick": {
+                "NW": {"type": "text", "text": "j"},
+                "N": {"type": "text", "text": "p"},
+                "NE": {"type": "text", "text": "k"},
+                "W": {"type": "text", "text": "f"},
+                "E": {"type": "text", "text": "b"},
+                "SW": {"type": "text", "text": "v"},
+                "S": {"type": "text", "text": "x"},
+                "SE": {"type": "text", "text": "z"}
+              }
+            },
+            {"tap": {"type": "text", "text": "a"}, "flick": {"W": {"type": "text", "text": "l"}}},
+            {"width": 1, "tap": {"type": "shift"}}
+          ]
+        },
+        {
+          "keys": [
+            {
+              "tap": {"type": "text", "text": "t"},
+              "flick": {"NE": {"type": "text", "text": "y"}, "SW": {"type": "text", "text": ","}}
+            },
+            {
+              "tap": {"type": "text", "text": "e"},
+              "flick": {
+                "N": {"type": "text", "text": "d"},
+                "S": {"type": "text", "text": "?"},
+                "Return": {"type": "text", "text": "!"}
+              }
+            },
+            {
+              "tap": {"type": "text", "text": "i"},
+              "flick": {"NW": {"type": "text", "text": "c"}, "SE": {"type": "text", "text": "."}}
+            },
+            {"width": 1, "tap": {"type": "enter"}}
+          ]
+        },
+        {
+          "keys": [
+            {"label": "?123", "width": 1, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"width": 2, "tap": {"type": "space"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}}
+          ]
+        }
+      ]
+    }
+  ]
+}

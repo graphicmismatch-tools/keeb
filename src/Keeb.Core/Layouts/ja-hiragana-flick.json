@@ -1,0 +1,342 @@
+{
+  "name": "ja-hiragana-flick",
+  "language": "ja",
+  "base": "qwerty",
+  "composer": "kanakanji",
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        {
+          "keys": [
+            {"label": "?123", "width": 1, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {
+              "tap": {"type": "text", "text": "あ"},
+              "flick": {
+                "W": {"type": "text", "text": "い"},
+                "N": {"type": "text", "text": "う"},
+                "E": {"type": "text", "text": "え"},
+                "S": {"type": "text", "text": "お"}
+              },
+              "longPress": [
+                {"type": "text", "text": "ぁ"},
+                {"type": "text", "text": "ぃ"},
+                {"type": "text", "text": "ぅ"},
+                {"type": "text", "text": "ぇ"},
+                {"type": "text", "text": "ぉ"}
+              ]
+            },
+            {
+              "tap": {"type": "text", "text": "か"},
+              "flick": {
+                "W": {"type": "text", "text": "き"},
+                "N": {"type": "text", "text": "く"},
+                "E": {"type": "text", "text": "け"},
+                "S": {"type": "text", "text": "こ"}
+              },
+              "longPress": [
+                {"type": "text", "text": "が"},
+                {"type": "text", "text": "ぎ"},
+                {"type": "text", "text": "ぐ"},
+                {"type": "text", "text": "げ"},
+                {"type": "text", "text": "ご"}
+              ]
+            },
+            {
+              "tap": {"type": "text", "text": "さ"},
+              "flick": {
+                "W": {"type": "text", "text": "し"},
+                "N": {"type": "text", "text": "す"},
+                "E": {"type": "text", "text": "せ"},
+                "S": {"type": "text", "text": "そ"}
+              },
+              "longPress": [
+                {"type": "text", "text": "ざ"},
+                {"type": "text", "text": "じ"},
+                {"type": "text", "text": "ず"},
+                {"type": "text", "text": "ぜ"},
+                {"type": "text", "text": "ぞ"}
+              ]
+            },
+            {"width": 1, "tap": {"type": "backspace"}}
+          ]
+        },
+        {
+          "keys": [
+            {"label": "変換", "tap": {"type": "convert"}},
+            {
+              "tap": {"type": "text", "text": "た"},
+              "flick": {
+                "W": {"type": "text", "text": "ち"},
+                "N": {"type": "text", "text": "つ"},
+                "E": {"type": "text", "text": "て"},
+                "S": {"type": "text", "text": "と"}
+              },
+              "longPress": [
+                {"type": "text", "text": "だ"},
+                {"type": "text", "text": "ぢ"},
+                {"type": "text", "text": "づ"},
+                {"type": "text", "text": "で"},
+                {"type": "text", "text": "ど"},
+                {"type": "text", "text": "っ"}
+              ]
+            },
+            {
+              "tap": {"type": "text", "text": "な"},
+              "flick": {
+                "W": {"type": "text", "text": "に"},
+                "N": {"type": "text", "text": "ぬ"},
+                "E": {"type": "text", "text": "ね"},
+                "S": {"type": "text", "text": "の"}
+              }
+            },
+            {
+              "tap": {"type": "text", "text": "は"},
+              "flick": {
+                "W": {"type": "text", "text": "ひ"},
+                "N": {"type": "text", "text": "ふ"},
+                "E": {"type": "text", "text": "へ"},
+                "S": {"type": "text", "text": "ほ"}
+              },
+              "longPress": [
+                {"type": "text", "text": "ば"},
+                {"type": "text", "text": "び"},
+                {"type": "text", "text": "ぶ"},
+                {"type": "text", "text": "べ"},
+                {"type": "text", "text": "ぼ"},
+                {"type": "text", "text": "ぱ"},
+                {"type": "text", "text": "ぴ"},
+                {"type": "text", "text": "ぷ"},
+                {"type": "text", "text": "ぺ"},
+                {"type": "text", "text": "ぽ"}
+              ]
+            },
+            {"width": 1, "tap": {"type": "space"}}
+          ]
+        },
+        {
+          "keys": [
+            {"label": "カナ", "width": 1, "tap": {"type": "layer", "mode": "TG", "target": "katakana"}},
+            {
+              "tap": {"type": "text", "text": "ま"},
+              "flick": {
+                "W": {"type": "text", "text": "み"},
+                "N": {"type": "text", "text": "む"},
+                "E": {"type": "text", "text": "め"},
+                "S": {"type": "text", "text": "も"}
+              }
+            },
+            {
+              "tap": {"type": "text", "text": "や"},
+              "flick": {
+                "W": {"type": "text", "text": "「"},
+                "N": {"type": "text", "text": "ゆ"},
+                "E": {"type": "text", "text": "」"},
+                "S": {"type": "text", "text": "よ"}
+              },
+              "longPress": [{"type": "text", "text": "ゃ"}, {"type": "text", "text": "ゅ"}, {"type": "text", "text": "ょ"}]
+            },
+            {
+              "tap": {"type": "text", "text": "ら"},
+              "flick": {
+                "W": {"type": "text", "text": "り"},
+                "N": {"type": "text", "text": "る"},
+                "E": {"type": "text", "text": "れ"},
+                "S": {"type": "text", "text": "ろ"}
+              }
+            },
+            {"width": 1, "tap": {"type": "enter"}}
+          ]
+        },
+        {
+          "keys": [
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            {"label": "゛゜小", "tap": {"type": "kanaCycle"}},
+            {
+              "tap": {"type": "text", "text": "わ"},
+              "flick": {"W": {"type": "text", "text": "を"}, "N": {"type": "text", "text": "ん"}, "E": {"type": "text", "text": "ー"}},
+              "longPress": [{"type": "text", "text": "ゎ"}]
+            },
+            {
+              "tap": {"type": "text", "text": "、"},
+              "flick": {
+                "W": {"type": "text", "text": "。"},
+                "N": {"type": "text", "text": "？"},
+                "E": {"type": "text", "text": "！"},
+                "S": {"type": "text", "text": "…"}
+              }
+            },
+            {"tap": {"type": "text", "text": "ー"}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "katakana",
+      "rows": [
+        {
+          "keys": [
+            {"label": "?123", "width": 1, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {
+              "tap": {"type": "text", "text": "ア"},
+              "flick": {
+                "W": {"type": "text", "text": "イ"},
+                "N": {"type": "text", "text": "ウ"},
+                "E": {"type": "text", "text": "エ"},
+                "S": {"type": "text", "text": "オ"}
+              },
+              "longPress": [
+                {"type": "text", "text": "ァ"},
+                {"type": "text", "text": "ィ"},
+                {"type": "text", "text": "ゥ"},
+                {"type": "text", "text": "ェ"},
+                {"type": "text", "text": "ォ"}
+              ]
+            },
+            {
+              "tap": {"type": "text", "text": "カ"},
+              "flick": {
+                "W": {"type": "text", "text": "キ"},
+                "N": {"type": "text", "text": "ク"},
+                "E": {"type": "text", "text": "ケ"},
+                "S": {"type": "text", "text": "コ"}
+              },
+              "longPress": [
+                {"type": "text", "text": "ガ"},
+                {"type": "text", "text": "ギ"},
+                {"type": "text", "text": "グ"},
+                {"type": "text", "text": "ゲ"},
+                {"type": "text", "text": "ゴ"}
+              ]
+            },
+            {
+              "tap": {"type": "text", "text": "サ"},
+              "flick": {
+                "W": {"type": "text", "text": "シ"},
+                "N": {"type": "text", "text": "ス"},
+                "E": {"type": "text", "text": "セ"},
+                "S": {"type": "text", "text": "ソ"}
+              },
+              "longPress": [
+                {"type": "text", "text": "ザ"},
+                {"type": "text", "text": "ジ"},
+                {"type": "text", "text": "ズ"},
+                {"type": "text", "text": "ゼ"},
+                {"type": "text", "text": "ゾ"}
+              ]
+            },
+            {"width": 1, "tap": {"type": "backspace"}}
+          ]
+        },
+        {
+          "keys": [
+            {"label": "変換", "tap": {"type": "convert"}},
+            {
+              "tap": {"type": "text", "text": "タ"},
+              "flick": {
+                "W": {"type": "text", "text": "チ"},
+                "N": {"type": "text", "text": "ツ"},
+                "E": {"type": "text", "text": "テ"},
+                "S": {"type": "text", "text": "ト"}
+              },
+              "longPress": [
+                {"type": "text", "text": "ダ"},
+                {"type": "text", "text": "ヂ"},
+                {"type": "text", "text": "ヅ"},
+                {"type": "text", "text": "デ"},
+                {"type": "text", "text": "ド"},
+                {"type": "text", "text": "ッ"}
+              ]
+            },
+            {
+              "tap": {"type": "text", "text": "ナ"},
+              "flick": {
+                "W": {"type": "text", "text": "ニ"},
+                "N": {"type": "text", "text": "ヌ"},
+                "E": {"type": "text", "text": "ネ"},
+                "S": {"type": "text", "text": "ノ"}
+              }
+            },
+            {
+              "tap": {"type": "text", "text": "ハ"},
+              "flick": {
+                "W": {"type": "text", "text": "ヒ"},
+                "N": {"type": "text", "text": "フ"},
+                "E": {"type": "text", "text": "ヘ"},
+                "S": {"type": "text", "text": "ホ"}
+              },
+              "longPress": [
+                {"type": "text", "text": "バ"},
+                {"type": "text", "text": "ビ"},
+                {"type": "text", "text": "ブ"},
+                {"type": "text", "text": "ベ"},
+                {"type": "text", "text": "ボ"},
+                {"type": "text", "text": "パ"},
+                {"type": "text", "text": "ピ"},
+                {"type": "text", "text": "プ"},
+                {"type": "text", "text": "ペ"},
+                {"type": "text", "text": "ポ"}
+              ]
+            },
+            {"width": 1, "tap": {"type": "space"}}
+          ]
+        },
+        {
+          "keys": [
+            {"label": "かな", "width": 1, "tap": {"type": "layer", "mode": "TG", "target": "katakana"}},
+            {
+              "tap": {"type": "text", "text": "マ"},
+              "flick": {
+                "W": {"type": "text", "text": "ミ"},
+                "N": {"type": "text", "text": "ム"},
+                "E": {"type": "text", "text": "メ"},
+                "S": {"type": "text", "text": "モ"}
+              }
+            },
+            {
+              "tap": {"type": "text", "text": "ヤ"},
+              "flick": {
+                "W": {"type": "text", "text": "「"},
+                "N": {"type": "text", "text": "ユ"},
+                "E": {"type": "text", "text": "」"},
+                "S": {"type": "text", "text": "ヨ"}
+              },
+              "longPress": [{"type": "text", "text": "ャ"}, {"type": "text", "text": "ュ"}, {"type": "text", "text": "ョ"}]
+            },
+            {
+              "tap": {"type": "text", "text": "ラ"},
+              "flick": {
+                "W": {"type": "text", "text": "リ"},
+                "N": {"type": "text", "text": "ル"},
+                "E": {"type": "text", "text": "レ"},
+                "S": {"type": "text", "text": "ロ"}
+              }
+            },
+            {"width": 1, "tap": {"type": "enter"}}
+          ]
+        },
+        {
+          "keys": [
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            {"label": "゛゜小", "tap": {"type": "kanaCycle"}},
+            {
+              "tap": {"type": "text", "text": "ワ"},
+              "flick": {"W": {"type": "text", "text": "ヲ"}, "N": {"type": "text", "text": "ン"}, "E": {"type": "text", "text": "ー"}},
+              "longPress": [{"type": "text", "text": "ヮ"}]
+            },
+            {
+              "tap": {"type": "text", "text": "、"},
+              "flick": {
+                "W": {"type": "text", "text": "。"},
+                "N": {"type": "text", "text": "？"},
+                "E": {"type": "text", "text": "！"},
+                "S": {"type": "text", "text": "…"}
+              }
+            },
+            {"tap": {"type": "text", "text": "ー"}}
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "name": "ko",
+  "language": "ko",
+  "base": "qwerty",
+  "composer": "hangul",
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        "ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ",
+        "ㅁㄴㅇㄹㅎㅗㅓㅏㅣ",
+        {
+          "keys": [
+            {"label": "⇧", "width": 1.5, "tap": {"type": "layer", "mode": "OSL", "target": "shift"}},
+            "ㅋㅌㅊㅍㅠㅜㅡ",
+            {"width": 1.5, "tap": {"type": "backspace"}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shift",
+      "rows": [
+        "ㅃㅉㄸㄲㅆㅛㅕㅑㅒㅖ",
+        "ㅁㄴㅇㄹㅎㅗㅓㅏㅣ",
+        {
+          "keys": [
+            {"label": "⇧", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "base"}},
+            "ㅋㅌㅊㅍㅠㅜㅡ",
+            {"width": 1.5, "tap": {"type": "backspace"}}
+          ]
+        },
+        {
+          "keys": [
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            ",",
+            {"width": 4, "tap": {"type": "space"}},
+            ".",
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    }
+  ]
+}

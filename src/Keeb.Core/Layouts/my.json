@@ -1,0 +1,62 @@
+{
+  "name": "my",
+  "language": "my",
+  "base": "qwerty",
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        "ကခဂဃငစဆဇဈည",
+        "ဋဌဍဎဏတထဒဓန",
+        "ပဖဗဘမယရလဝသ",
+        {
+          "keys": [
+            {"label": "⇧", "width": 1.5, "tap": {"type": "layer", "mode": "OSL", "target": "shift"}},
+            "ဟဠအ",
+            "ာ",
+            "ိ",
+            "ု",
+            "ေ",
+            "်",
+            {"width": 1.5, "tap": {"type": "backspace"}}
+          ]
+        },
+        {
+          "keys": [
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            "၊",
+            {"width": 5, "tap": {"type": "space"}},
+            "။",
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shift",
+      "rows": [
+        {"keys": ["ါ", "ီ", "ူ", "ဲ", "ံ", "့", "း", "ျ", "ြ", "ွ"]},
+        {"keys": ["ှ", "ဿ", "၊", "။"]},
+        "ဣဤဥဦဧဩဪ၌၍၎",
+        {
+          "keys": [
+            {"label": "⇧", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "base"}},
+            "၀၁၂၃၄၅၆၇၈၉",
+            {"width": 1.5, "tap": {"type": "backspace"}}
+          ]
+        },
+        {
+          "keys": [
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            "၊",
+            {"width": 5, "tap": {"type": "space"}},
+            "။",
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    }
+  ]
+}

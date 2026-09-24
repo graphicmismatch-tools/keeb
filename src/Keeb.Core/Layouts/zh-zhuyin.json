@@ -1,0 +1,27 @@
+{
+  "name": "zh-zhuyin",
+  "language": "zh-TW",
+  "base": "qwerty",
+  "composer": "zhuyin",
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        "ㄅㄉˇˋㄓˊ˙ㄚㄞㄢㄦ",
+        "ㄆㄊㄍㄐㄔㄗㄧㄛㄟㄣ",
+        "ㄇㄋㄎㄑㄕㄘㄨㄜㄠㄤ",
+        {"keys": ["ㄈㄌㄏㄒㄖㄙㄩㄝㄡㄥ", {"width": 1.5, "tap": {"type": "backspace"}}]},
+        {
+          "keys": [
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            "，",
+            {"width": 5, "tap": {"type": "space"}},
+            "。",
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    }
+  ]
+}

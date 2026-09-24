@@ -1,0 +1,61 @@
+{
+  "name": "ja-jis-kana",
+  "language": "ja",
+  "base": "qwerty",
+  "composer": "kanakanji",
+  "accents": {"わ": "を", "ワ": "ヲ"},
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        "ぬふあうえおやゆよわほへ",
+        {"keys": ["たていすかんなにらせむ", {"label": "゛゜", "tap": {"type": "kanaCycle"}}]},
+        "ちとしはきくまのりれけ",
+        {
+          "keys": [
+            {"label": "カナ", "width": 1, "tap": {"type": "layer", "mode": "TG", "target": "katakana"}},
+            "つさそひこみもねるめろ",
+            {"width": 1.5, "tap": {"type": "backspace"}}
+          ]
+        },
+        {
+          "keys": [
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            "、",
+            {"width": 5, "tap": {"type": "space"}},
+            "。",
+            {"tap": {"type": "text", "text": "ー"}},
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "katakana",
+      "rows": [
+        "ヌフアウエオヤユヨワホヘ",
+        {"keys": ["タテイスカンナニラセム", {"label": "゛゜", "tap": {"type": "kanaCycle"}}]},
+        "チトシハキクマノリレケ",
+        {
+          "keys": [
+            {"label": "かな", "width": 1, "tap": {"type": "layer", "mode": "TG", "target": "katakana"}},
+            "ツサソヒコミモネルメロ",
+            {"width": 1.5, "tap": {"type": "backspace"}}
+          ]
+        },
+        {
+          "keys": [
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            "、",
+            {"width": 5, "tap": {"type": "space"}},
+            "。",
+            {"tap": {"type": "text", "text": "ー"}},
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    }
+  ]
+}

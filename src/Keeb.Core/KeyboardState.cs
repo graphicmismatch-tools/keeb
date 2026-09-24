@@ -1,0 +1,524 @@
+using Keeb.Core.Composers;
+
+namespace Keeb.Core;
+
+// ---- Effects: what the platform shell does to the editor and the UI ----
+
+public abstract record Effect;
+/// <summary>Insert text, replacing the composing region if there is one (InputConnection.commitText).</summary>
+public sealed record Commit(string Text) : Effect;
+/// <summary>Set the underlined composing text; "" clears it (setComposingText).</summary>
+public sealed record SetComposing(string Text) : Effect;
+/// <summary>Keep the composing text as typed (finishComposingText).</summary>
+public sealed record FinishComposing : Effect;
+/// <summary>Press delete Count times (KEYCODE_DEL), so the editor removes whole graphemes and emoji.</summary>
+public sealed record DeleteBackward(int Count = 1) : Effect;
+/// <summary>Delete exactly Length UTF-16 units before the cursor: text keeb committed itself (autocorrect revert).</summary>
+public sealed record DeleteText(int Length) : Effect;
+/// <summary>Delete Count words before the cursor (backspace drag).</summary>
+public sealed record DeleteWordsBackward(int Count) : Effect;
+/// <summary>A key event: a KeyCode name ("Left", "Tab", "Enter") or a single character, with modifiers.</summary>
+public sealed record SendKey(string Code, Mods Mods) : Effect;
+/// <summary>Move the cursor by Dx characters (space-bar trackpad).</summary>
+public sealed record MoveCursor(int Dx) : Effect;
+/// <summary>The enter key: the shell performs the field's IME action or sends a newline.</summary>
+public sealed record Enter : Effect;
+/// <summary>The visible layout or layer changed: rebuild the Geometry and redraw.</summary>
+public sealed record ShowLayout(int LayoutIndex, string LayerId) : Effect;
+/// <summary>Labels changed (shift, modifiers): redraw.</summary>
+public sealed record Redraw : Effect;
+/// <summary>The suggestion strip. Highlight is the autocorrect candidate, or -1.</summary>
+public sealed record Suggestions(IReadOnlyList<string> Words, int Highlight = -1) : Effect;
+public sealed record SettingsChanged(Settings Settings) : Effect;
+
+/// <summary>
+/// The keyboard's brain. Feed it Gestures (or Actions), Tick it from a timer, and apply the Effects it returns.
+/// Owns the layer stack (MO/TG/TO/OSL), shift/caps, one-shot and held modifiers, the active layout, the current
+/// word for suggestions and autocorrect, and the layout's composer.
+/// </summary>
+public sealed class KeyboardState
+{
+    readonly Func<string, Dictionary?> dictionaries;
+    readonly Func<string, ConversionDictionary?> conversions;
+    readonly Dictionary<string, Suggest?> suggestCache = [];
+    readonly List<(string Id, LayerMode Mode)> stack = [];
+    List<Effect> fx = [];
+    Behaviors behaviors;
+    Settings settings;
+    Geometry? geometry;
+    bool sensitive, swiped;
+    long now, lastShiftMs = long.MinValue / 2;
+    string word = "", lastCommitted = "", shownLayer = "";
+    List<string> suggestions = [];
+    UnicodeHex? hex;
+    Mods oneShot, held;
+
+    public IReadOnlyList<Layout> Layouts { get; }
+    public int LayoutIndex { get; private set; }
+    public Layout Layout => Layouts[LayoutIndex];
+    public Layer Layer => (stack.Count > 0 ? Layout.Find(stack[^1].Id) : null) ?? Layout.Layers[0];
+    public bool Shift { get; private set; }
+    public bool Caps { get; private set; }
+    public Mods Mods => oneShot | held;
+    public Settings Effective { get; private set; }
+    public IComposer? Composer { get; private set; }
+    public Suggest? Suggest { get; private set; }
+    /// <summary>The word being typed (composing) when there's no composer.</summary>
+    public string Word => word;
+    public IReadOnlyList<string> CurrentSuggestions => suggestions;
+
+    public KeyboardState(IReadOnlyList<Layout> layouts, Settings settings,
+        Func<string, Dictionary?>? dictionaries = null, Func<string, ConversionDictionary?>? conversions = null)
+    {
+        if (layouts.Count == 0) throw new ArgumentException("no layouts", nameof(layouts));
+        Layouts = layouts;
+        this.settings = settings;
+        Effective = settings.Effective(false);
+        this.dictionaries = dictionaries ?? Json.BuiltinDictionary;
+        this.conversions = conversions ?? Json.BuiltinConversion;
+        behaviors = new Behaviors(Layout);
+        Load();
+    }
+
+    /// <summary>The user's settings. Setting them re-applies the field's sensitivity.</summary>
+    public Settings Settings
+    {
+        get => settings;
+        set { settings = value; Effective = value.Effective(sensitive); behaviors.Enabled = Effective.Behaviors; }
+    }
+
+    /// <summary>The live geometry of the visible layer. Set it after every ShowLayout; swipe and autocorrect use it.</summary>
+    public Geometry? Geometry
+    {
+        get => geometry;
+        set { geometry = value; if (Suggest is not null) Suggest.Adjacent = value is null ? null : value.Adjacent; }
+    }
+
+    // ---- Inputs ----
+
+    /// <summary>A new text field. Sensitive: password, no-suggestions or no-personalized-learning.</summary>
+    public List<Effect> StartInput(bool inputIsSensitive)
+    {
+        fx = [];
+        sensitive = inputIsSensitive;
+        Settings = settings;
+        Composer?.Flush();
+        (word, hex, oneShot, held, Shift, Caps, swiped, lastCommitted) = ("", null, Mods.None, Mods.None, false, false, false, "");
+        stack.Clear();
+        behaviors = new Behaviors(Layout) { Enabled = Effective.Behaviors };
+        shownLayer = "";
+        EmitLayer();
+        SetSuggestions([]);
+        return fx;
+    }
+
+    /// <summary>The cursor moved or the text changed outside keeb: keep what's composing and start fresh.</summary>
+    public List<Effect> Reset()
+    {
+        fx = [];
+        bool composing = word.Length > 0 || Composer?.Composing.Length > 0 || hex is not null;
+        Composer?.Flush();
+        (word, hex, swiped, lastCommitted) = ("", null, false, "");
+        Suggest?.ForgetRevert();
+        if (composing) { fx.Add(new FinishComposing()); SetSuggestions([]); }
+        return fx;
+    }
+
+    public List<Effect> Handle(Gesture g)
+    {
+        fx = [];
+        now = g.Ms;
+        var key = g.Key;
+        switch (g.Kind)
+        {
+            case GestureKind.Press: Run(behaviors.Press(g.Pointer, key, now)); break;
+            case GestureKind.Popup: break;
+            case GestureKind.SpaceTrackpad: FinishAll(); fx.Add(new MoveCursor(g.Steps)); break;
+            case GestureKind.BackspaceDrag: FinishAll(); fx.Add(new DeleteWordsBackward(g.Steps)); Release(g, new NoneAction()); break;
+            case GestureKind.Release: Release(g, new NoneAction()); break;
+            case GestureKind.Tap: Release(g, key.Tap); break;
+            case GestureKind.LongPress:
+                var popup = Layout.LongPressFor(key);
+                Release(g, g.Choice < popup.Count ? popup[g.Choice] : key.Tap);
+                break;
+            case GestureKind.Flick: Release(g, key.Flick.GetValueOrDefault(g.Dir) ?? key.Tap); break;
+            case GestureKind.ReturnFlick:
+                Release(g, key.Flick.GetValueOrDefault(FlickDir.Return) ?? key.Flick.GetValueOrDefault(g.Dir) ?? key.Tap);
+                break;
+            case GestureKind.Swipe:
+                Release(g, new NoneAction());
+                SwipeWord(g);
+                break;
+        }
+        return fx;
+    }
+
+    /// <summary>Runs one action as if its key was tapped.</summary>
+    public List<Effect> Do(KeyAction action)
+    {
+        fx = [];
+        Act(action);
+        return fx;
+    }
+
+    /// <summary>Call every ~16-50 ms: mod-tap terms, tap-dance windows, Morse and multi-tap timeouts.</summary>
+    public List<Effect> Tick(long ms)
+    {
+        fx = [];
+        now = ms;
+        Run(behaviors.Tick(ms));
+        if (Composer?.Tick(ms) is { Length: > 0 } commit) EmitComposer(commit);
+        return fx;
+    }
+
+    public List<Effect> PickSuggestion(int index)
+    {
+        fx = [];
+        Suggest?.ForgetRevert();
+        if (Composer is not null && index < Composer.Candidates.Count) EmitComposer(Composer.Pick(index));
+        else if (index < suggestions.Count)
+        {
+            var w = suggestions[index];
+            Learn(w);
+            CommitText(w + " ");
+            (word, swiped) = ("", false);
+            SetSuggestions([]);
+        }
+        return fx;
+    }
+
+    /// <summary>Switch to Layouts[index] (e.g. the numpad for number fields).</summary>
+    public List<Effect> SelectLayout(int index)
+    {
+        fx = [];
+        SwitchLayout(index);
+        return fx;
+    }
+
+    /// <summary>The label to draw for a key, shift-aware.</summary>
+    public string LabelFor(Key key)
+    {
+        var label = key.Label ?? LabelFor(key.Tap);
+        return key.Label is not null && key.Tap is TextAction t && key.Label == t.Text ? LabelFor(key.Tap) : label;
+    }
+
+    public string LabelFor(KeyAction action) => action switch
+    {
+        TextAction t => Shift || Caps ? Words.Upper(t.Text, Layout.Language) : t.Text,
+        ShiftAction => Caps ? "⇪" : "⇧",
+        CapsLockAction => "⇪",
+        BackspaceAction => "⌫",
+        EnterAction => "⏎",
+        SpaceAction => "",
+        LayerAction l => l.Target,
+        NextLayoutAction => "🌐",
+        ToggleFeatureAction f => f.Feature.ToString(),
+        ModifierAction m => m.Modifier.ToString(),
+        KeyCodeAction k => k.Code switch
+        {
+            KeyCode.Left => "←", KeyCode.Right => "→", KeyCode.Up => "↑", KeyCode.Down => "↓", KeyCode.Tab => "⇥",
+            KeyCode.Esc => "Esc", KeyCode.Delete => "⌦", _ => k.Code.ToString(),
+        },
+        MacroAction => "…",
+        UnicodeHexAction => "U+",
+        LeaderAction => "✦",
+        ConvertAction => "変換",
+        KanaCycleAction => "゛゜",
+        _ => "",
+    };
+
+    // ---- Internals ----
+
+    void Load()
+    {
+        try { Composer = IComposer.Create(Layout.Composer, Layout.Language, dictionaries, conversions); }
+        catch (Exception e) when (e is ArgumentException or FileNotFoundException) { Composer = null; } // a missing table must not kill the keyboard
+        Suggest = SuggestFor(Layout.Language);
+        if (Suggest is not null) Suggest.Adjacent = geometry is null ? null : geometry.Adjacent;
+        behaviors = new Behaviors(Layout) { Enabled = Effective.Behaviors };
+    }
+
+    Suggest? SuggestFor(string language)
+    {
+        var lang = Words.PrimaryTag(language);
+        var key = $"{lang}|{settings.BilingualWith}";
+        if (suggestCache.TryGetValue(key, out var s)) return s;
+        var dict = dictionaries(lang);
+        if (dict is not null && settings.BilingualWith is { } other && Words.PrimaryTag(other) != lang && dictionaries(Words.PrimaryTag(other)) is { } second)
+            dict = Dictionary.Merge(dict, second);
+        return suggestCache[key] = dict is null ? null : new Suggest(dict);
+    }
+
+    void Run(List<Step> steps)
+    {
+        foreach (var step in steps)
+            switch (step.Kind, step.Action)
+            {
+                case (StepKind.Do, var a): Act(a); break;
+                case (StepKind.HoldOn, ModifierAction m): held |= m.Modifier; fx.Add(new Redraw()); break;
+                case (StepKind.HoldOff, ModifierAction m): held &= ~m.Modifier; fx.Add(new Redraw()); break;
+                case (StepKind.HoldOn, LayerAction l): stack.Add((l.Target, LayerMode.MO)); EmitLayer(); break;
+                case (StepKind.HoldOff, LayerAction l):
+                    int i = stack.FindLastIndex(e => e.Id == l.Target && e.Mode == LayerMode.MO);
+                    if (i >= 0) stack.RemoveAt(i);
+                    EmitLayer();
+                    break;
+                case (StepKind.HoldOn, var a): Act(a); break;
+                case (StepKind.HoldOff, _): break;
+            }
+    }
+
+    void Release(Gesture g, KeyAction action)
+    {
+        if (g.Final) Run(behaviors.Release(g.Pointer, g.Key, action, now));
+        else Act(action); // key repeat
+    }
+
+    void Act(KeyAction action)
+    {
+        if (action is not BackspaceAction) Suggest?.ForgetRevert();
+        if (behaviors.LeaderActive && action is TextAction lt)
+        {
+            if (behaviors.FeedLeader(lt.Text, now).Fire is { } fire) Act(fire);
+            return;
+        }
+
+        switch (action)
+        {
+            case TextAction t when Mods != Mods.None: FinishAll(); SendKeyWithMods(t.Text); break;
+            case TextAction t: Type(ApplyShift(t.Text)); break;
+            case KeyCodeAction k: FinishAll(); SendKeyWithMods(k.Code.ToString()); break;
+            case SpaceAction: Space(); break;
+            case BackspaceAction: Backspace(); break;
+            case EnterAction:
+                FinishAll();
+                if (Mods != Mods.None) SendKeyWithMods("Enter"); else fx.Add(new Enter());
+                break;
+            case ShiftAction:
+                if (Caps) (Caps, Shift) = (false, false);
+                else if (Shift && now - lastShiftMs < 350) Caps = true;
+                else Shift = !Shift;
+                lastShiftMs = now;
+                fx.Add(new Redraw());
+                break;
+            case CapsLockAction: Caps = !Caps; Shift = Caps; fx.Add(new Redraw()); break;
+            case LayerAction l: SwitchLayer(l); break;
+            case NextLayoutAction: NextLayout(); break;
+            case ToggleFeatureAction f:
+                settings[f.Feature] = !settings[f.Feature];
+                Settings = settings;
+                fx.Add(new SettingsChanged(settings));
+                break;
+            case ModifierAction m: oneShot ^= m.Modifier; fx.Add(new Redraw()); break;
+            case MacroAction m: foreach (var a in m.Actions) Act(a); break;
+            case UnicodeHexAction:
+                if (hex is not null) { var cp = hex.Flush(); hex = null; CommitText(cp); if (cp.Length == 0) fx.Add(new SetComposing("")); }
+                else { FinishAll(); hex = new UnicodeHex(); fx.Add(new SetComposing(hex.Composing)); }
+                break;
+            case LeaderAction: behaviors.StartLeader(now); break;
+            case ConvertAction: if (Composer is not null) { Composer.Convert(); EmitComposer(""); } break;
+            case KanaCycleAction: KanaCycle(); break;
+        }
+
+        // One-shot layers last for one key.
+        if (action is not (LayerAction or ShiftAction or CapsLockAction or ModifierAction or NoneAction or LeaderAction or ToggleFeatureAction)
+            && stack.RemoveAll(e => e.Mode == LayerMode.OSL) > 0)
+            EmitLayer();
+    }
+
+    string ApplyShift(string text)
+    {
+        if (!Shift && !Caps) return text;
+        var upper = Words.Upper(text, Layout.Language);
+        if (Shift && !Caps) { Shift = false; fx.Add(new Redraw()); }
+        return upper;
+    }
+
+    void SendKeyWithMods(string code)
+    {
+        fx.Add(new SendKey(code, Mods));
+        if (oneShot != Mods.None) { oneShot = Mods.None; fx.Add(new Redraw()); }
+    }
+
+    bool Tracking => Composer is null && Suggest is not null && (Effective.Suggestions || Effective.Autocorrect || Effective.Swipe);
+
+    void Type(string text)
+    {
+        if (hex is not null) { var c = hex.Input(text, now); if (hex.Done) hex = null; CommitText(c); if (hex is not null) fx.Add(new SetComposing(hex.Composing)); return; }
+        if (Composer is not null) { EmitComposer(Composer.Input(text, now)); return; }
+        bool wordish = text.All(Words.IsWordChar) || (word.Length > 0 && text.All(Words.IsApostrophe));
+        if (Tracking && wordish)
+        {
+            if (swiped) { CommitText(word + " "); word = ""; }
+            word += text;
+            swiped = false;
+            fx.Add(new SetComposing(word));
+            UpdateSuggestions();
+            return;
+        }
+        FinishAll();
+        CommitText(text);
+    }
+
+    void Space()
+    {
+        if (hex is not null || Composer is not null) { Type(" "); return; }
+        if (word.Length == 0) { CommitText(" "); return; }
+        var final = Suggest!.WordEnded(word, Effective.Autocorrect && !swiped);
+        Learn(final);
+        CommitText(final + " ");
+        (word, swiped) = ("", false);
+        SetSuggestions([]);
+    }
+
+    void Backspace()
+    {
+        if (hex is not null)
+        {
+            if (!hex.Backspace()) hex = null;
+            fx.Add(new SetComposing(hex?.Composing ?? ""));
+        }
+        else if (Composer is not null && Composer.Backspace()) EmitComposer("");
+        else if (word.Length > 0)
+        {
+            var g = Words.Graphemes(word);
+            word = string.Concat(g.Take(g.Count - 1));
+            swiped = false;
+            fx.Add(new SetComposing(word));
+            UpdateSuggestions();
+        }
+        else if (Suggest?.TakeRevert() is var (corrected, original))
+        {
+            fx.Add(new DeleteText(corrected.Length + 1)); // the correction and its space
+            word = original;
+            Learn(original); // the user meant it
+            fx.Add(new SetComposing(word));
+            UpdateSuggestions();
+        }
+        else fx.Add(new DeleteBackward());
+    }
+
+    void KanaCycle()
+    {
+        if (Composer is KanaKanji kk && kk.CycleLast()) { EmitComposer(""); return; }
+        if (lastCommitted.Length == 0) return;
+        char last = lastCommitted[^1], next = Kana.Cycle(last);
+        if (next == last) return;
+        fx.Add(new DeleteText(1));
+        CommitText(next.ToString());
+    }
+
+    void SwipeWord(Gesture g)
+    {
+        var words = geometry is not null && Suggest is not null && Effective.Swipe && Composer is null
+            ? Swipe.Decode(g.Path, geometry, Suggest.Dictionary) : [];
+        if (words.Count == 0) { Act(g.Key.Tap); return; }
+        if (word.Length > 0) { CommitText(word + " "); word = ""; }
+        word = Shift || Caps ? ApplyShift(words[0]) : words[0];
+        swiped = true;
+        fx.Add(new SetComposing(word));
+        suggestions = words;
+        fx.Add(new Suggestions(words, 0));
+    }
+
+    void UpdateSuggestions()
+    {
+        if (!Effective.Suggestions || Suggest is null || word.Length == 0) { SetSuggestions([]); return; }
+        var list = Suggest.For(word);
+        int highlight = -1;
+        if (Effective.Autocorrect && !Words.IsNoSpaceLanguage(Layout.Language) && Suggest.Correction(word) is { } fix)
+        {
+            highlight = list.IndexOf(fix);
+            if (highlight < 0) { list.Insert(0, fix); highlight = 0; if (list.Count > 3) list.RemoveAt(3); }
+        }
+        suggestions = list;
+        fx.Add(new Suggestions(list, highlight));
+    }
+
+    void SetSuggestions(List<string> list)
+    {
+        suggestions = list;
+        fx.Add(new Suggestions(list));
+    }
+
+    void Learn(string w)
+    {
+        if (Effective.Learning && w.Length > 0) Suggest?.Dictionary.Learn(w);
+    }
+
+    void CommitText(string text)
+    {
+        if (text.Length == 0) return;
+        fx.Add(new Commit(text));
+        lastCommitted = text;
+    }
+
+    void EmitComposer(string commit)
+    {
+        CommitText(commit);
+        var composing = Composer!.Composing;
+        if (composing.Length > 0 || commit.Length == 0) fx.Add(new SetComposing(composing));
+        SetSuggestions([.. Composer.Candidates]);
+    }
+
+    /// <summary>Commits whatever is pending (hex, composer, word) as-is.</summary>
+    void FinishAll()
+    {
+        if (hex is not null) { CommitText(hex.Flush()); hex = null; }
+        if (Composer is not null && Composer.Composing.Length > 0) { CommitText(Composer.Flush()); SetSuggestions([]); }
+        if (word.Length > 0)
+        {
+            Learn(word);
+            fx.Add(new FinishComposing());
+            lastCommitted = word;
+            (word, swiped) = ("", false);
+            SetSuggestions([]);
+        }
+    }
+
+    void SwitchLayer(LayerAction l)
+    {
+        switch (l.Mode)
+        {
+            case LayerMode.MO: return; // handled as a hold by Behaviors
+            case LayerMode.TG:
+                int i = stack.FindLastIndex(e => e.Id == l.Target);
+                if (i >= 0) stack.RemoveAt(i); else stack.Add((l.Target, LayerMode.TG));
+                break;
+            case LayerMode.TO:
+                stack.Clear();
+                if (l.Target != Layout.Layers[0].Id) stack.Add((l.Target, LayerMode.TO));
+                break;
+            case LayerMode.OSL: stack.Add((l.Target, LayerMode.OSL)); break;
+        }
+        EmitLayer();
+    }
+
+    void EmitLayer()
+    {
+        if (Layer.Id == shownLayer) return;
+        shownLayer = Layer.Id;
+        fx.Add(new ShowLayout(LayoutIndex, shownLayer));
+    }
+
+    void NextLayout()
+    {
+        var enabled = Effective.EnabledLayouts;
+        var order = Enumerable.Range(0, Layouts.Count).Where(i => enabled.Count == 0 || enabled.Contains(Layouts[i].Name))
+            .OrderBy(i => enabled.Count == 0 ? i : enabled.IndexOf(Layouts[i].Name)).ToList();
+        if (order.Count == 0) return;
+        int pos = order.IndexOf(LayoutIndex);
+        SwitchLayout(order[(pos + 1) % order.Count]);
+    }
+
+    void SwitchLayout(int index)
+    {
+        FinishAll();
+        LayoutIndex = Math.Clamp(index, 0, Layouts.Count - 1);
+        stack.Clear();
+        (Shift, Caps, oneShot, held) = (false, false, Mods.None, Mods.None);
+        Load();
+        shownLayer = "";
+        EmitLayer();
+    }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "fa",
+  "language": "fa",
+  "base": "qwerty",
+  "accents": {"ا": "آأ", "ی": "ئي", "ه": "ۀة", "ک": "ك", "،": ",؛؟"},
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        "ضصثقفغعهخحجچ",
+        "شسیبلاتنمکگ",
+        {"keys": ["ظطزرذدپوژ", {"width": 1.5, "tap": {"type": "backspace"}}]},
+        {
+          "keys": [
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            "،",
+            {"width": 6, "tap": {"type": "space"}},
+            ".",
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    }
+  ]
+}

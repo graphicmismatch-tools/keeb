@@ -1,0 +1,26 @@
+{
+  "name": "ar",
+  "language": "ar",
+  "base": "qwerty",
+  "accents": {"ا": "أإآ", "ي": "ئ", "و": "ؤ", "ه": "ة", "،": ",؛؟"},
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        "ضصثقفغعهخحج",
+        "شسيبلاتنمكط",
+        {"keys": ["ذءؤرىةوزظد", {"width": 1.5, "tap": {"type": "backspace"}}]},
+        {
+          "keys": [
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            "،",
+            {"width": 5, "tap": {"type": "space"}},
+            ".",
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    }
+  ]
+}

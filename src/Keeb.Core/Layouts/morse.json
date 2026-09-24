@@ -1,0 +1,27 @@
+{
+  "name": "morse",
+  "language": "en",
+  "composer": "morse",
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        {
+          "keys": [
+            {"label": "·", "width": 2, "tap": {"type": "text", "text": "."}},
+            {"label": "−", "width": 2, "tap": {"type": "text", "text": "-"}}
+          ],
+          "height": 2
+        },
+        {
+          "keys": [
+            {"width": 1, "tap": {"type": "shift"}},
+            {"width": 2, "tap": {"type": "space"}},
+            {"width": 1, "tap": {"type": "backspace"}}
+          ]
+        },
+        {"keys": [{"tap": {"type": "nextLayout"}}, {"width": 3, "tap": {"type": "enter"}}]}
+      ]
+    }
+  ]
+}

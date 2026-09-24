@@ -1,0 +1,107 @@
+namespace Keeb.Core;
+
+public readonly record struct Point(float X, float Y)
+{
+    public static Point operator -(Point a, Point b) => new(a.X - b.X, a.Y - b.Y);
+    public float Length => MathF.Sqrt(X * X + Y * Y);
+}
+
+public readonly record struct Rect(float X, float Y, float W, float H)
+{
+    public Point Center => new(X + W / 2, Y + H / 2);
+    public bool Contains(Point p) => p.X >= X && p.X < X + W && p.Y >= Y && p.Y < Y + H;
+    /// <summary>0 inside, else the distance to the nearest edge.</summary>
+    public float DistanceTo(Point p)
+    {
+        float dx = MathF.Max(MathF.Max(X - p.X, 0), p.X - (X + W));
+        float dy = MathF.Max(MathF.Max(Y - p.Y, 0), p.Y - (Y + H));
+        return MathF.Sqrt(dx * dx + dy * dy);
+    }
+}
+
+public sealed record KeyBox(Key Key, Rect Rect, int Row);
+
+/// <summary>
+/// Lays out one layer of a layout in an abstract width x height box. Key widths are units of
+/// (width / widest row); narrower rows are centered. Row heights are proportional to Row.Height.
+/// </summary>
+public sealed class Geometry
+{
+    public Layout Layout { get; }
+    public Layer Layer { get; }
+    public float Width { get; }
+    public float Height { get; }
+    /// <summary>Width of a 1-unit key.</summary>
+    public float Unit { get; }
+    public IReadOnlyList<KeyBox> Keys { get; }
+    /// <summary>Center of the key that types each (lower-case) letter; used by swipe and edit distance.</summary>
+    public IReadOnlyDictionary<char, Point> Centers { get; }
+    /// <summary>Letters whose keys touch, including diagonals.</summary>
+    public IReadOnlyDictionary<char, HashSet<char>> Neighbors { get; }
+
+    public Geometry(Layout layout, string layerId, float width, float height)
+    {
+        Layout = layout;
+        Layer = layout.Find(layerId) ?? throw new ArgumentException($"no layer '{layerId}'", nameof(layerId));
+        Width = width;
+        Height = height;
+        var rows = Layer.Rows;
+        float maxUnits = rows.Count == 0 ? 1 : MathF.Max(1, rows.Max(r => r.Keys.Sum(k => k.Width)));
+        float totalH = MathF.Max(rows.Sum(r => r.Height), 1e-6f);
+        Unit = width / maxUnits;
+
+        var keys = new List<KeyBox>();
+        float y = 0;
+        for (int r = 0; r < rows.Count; r++)
+        {
+            float h = height * rows[r].Height / totalH;
+            float x = (width - rows[r].Keys.Sum(k => k.Width) * Unit) / 2;
+            foreach (var k in rows[r].Keys)
+            {
+                if (!k.IsSpacer) keys.Add(new KeyBox(k, new Rect(x, y, k.Width * Unit, h), r));
+                x += k.Width * Unit;
+            }
+            y += h;
+        }
+        Keys = keys;
+
+        var culture = Words.Culture(layout.Language);
+        var centers = new Dictionary<char, Point>();
+        var sizes = new Dictionary<char, Rect>();
+        foreach (var kb in keys)
+            if (kb.Key.Tap is TextAction { Text: [var c] } && Words.IsWordChar(c))
+            {
+                char lc = char.ToLower(c, culture);
+                if (centers.TryAdd(lc, kb.Rect.Center)) sizes[lc] = kb.Rect;
+            }
+        Centers = centers;
+
+        var neighbors = centers.Keys.ToDictionary(c => c, _ => new HashSet<char>());
+        foreach (var a in centers)
+            foreach (var b in centers)
+            {
+                if (a.Key == b.Key) continue;
+                float dx = (a.Value.X - b.Value.X) / sizes[a.Key].W, dy = (a.Value.Y - b.Value.Y) / sizes[a.Key].H;
+                if (dx * dx + dy * dy <= 1.6f * 1.6f) neighbors[a.Key].Add(b.Key);
+            }
+        Neighbors = neighbors;
+    }
+
+    /// <summary>The key under the point, else the nearest one. Null only for an empty layer.</summary>
+    public KeyBox? HitTest(Point p)
+    {
+        KeyBox? best = null;
+        float bestD = float.MaxValue;
+        foreach (var kb in Keys)
+        {
+            if (kb.Rect.Contains(p)) return kb;
+            float d = kb.Rect.DistanceTo(p);
+            if (d < bestD) (best, bestD) = (kb, d);
+        }
+        return best;
+    }
+
+    public KeyBox? HitTest(float x, float y) => HitTest(new Point(x, y));
+
+    public bool Adjacent(char a, char b) => Neighbors.TryGetValue(a, out var n) && n.Contains(b);
+}

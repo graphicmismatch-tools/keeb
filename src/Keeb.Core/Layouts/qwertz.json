@@ -1,0 +1,26 @@
+{
+  "name": "qwertz",
+  "language": "de",
+  "base": "qwerty",
+  "accents": {"s": "ßśš", "a": "àáâæãåā", "o": "ôòóœøōõ", "u": "ûùúū"},
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        "qwertzuiopü",
+        "asdfghjklöä",
+        {"keys": [{"width": 1.5, "tap": {"type": "shift"}}, "yxcvbnm", {"width": 1.5, "tap": {"type": "backspace"}}]},
+        {
+          "keys": [
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            ",",
+            {"width": 5, "tap": {"type": "space"}},
+            ".",
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    }
+  ]
+}

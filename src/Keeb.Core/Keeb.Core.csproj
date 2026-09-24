@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsTrimmable>true</IsTrimmable>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Layouts/*.json" LogicalName="Layouts/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Dict/*.gz" LogicalName="Dict/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Composers/*.json" LogicalName="Composers/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,26 @@
+{
+  "name": "ja-romaji",
+  "language": "ja",
+  "base": "qwerty",
+  "composer": "kanakanji:romaji-hiragana",
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        null,
+        null,
+        null,
+        {
+          "keys": [
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            "、",
+            {"width": 4, "tap": {"type": "space"}},
+            "。",
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "name": "he",
+  "language": "he",
+  "base": "qwerty",
+  "layers": [
+    {
+      "id": "base",
+      "rows": ["קראטוןםפ", "שדגכעיחלךף", {"keys": ["זסבהנמצתץ", {"width": 1.5, "tap": {"type": "backspace"}}]}]
+    }
+  ]
+}

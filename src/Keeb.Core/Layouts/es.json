@@ -1,0 +1,7 @@
+{
+  "name": "es",
+  "language": "es",
+  "base": "qwerty",
+  "accents": {"a": "áàä", "e": "éèë", "i": "íï", "o": "óò", "u": "úü", "n": "ñ", "?": "¿", "!": "¡"},
+  "layers": [{"id": "base", "rows": [null, "asdfghjklñ"]}]
+}

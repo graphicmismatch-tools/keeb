@@ -1,0 +1,28 @@
+{
+  "name": "tr",
+  "language": "tr",
+  "base": "qwerty",
+  "accents": {"a": "â", "i": "î", "u": "û"},
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        "qwertyuıopğü",
+        "asdfghjklşi",
+        {
+          "keys": [{"width": 1.5, "tap": {"type": "shift"}}, "zxcvbnmöç", {"width": 1.5, "tap": {"type": "backspace"}}]
+        },
+        {
+          "keys": [
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            ",",
+            {"width": 6, "tap": {"type": "space"}},
+            ".",
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    }
+  ]
+}

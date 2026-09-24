@@ -1,0 +1,164 @@
+{
+  "name": "qwerty",
+  "language": "en",
+  "accents": {
+    "a": "àáâäæãåā",
+    "c": "çćč",
+    "e": "èéêëēėę",
+    "i": "îïíīįì",
+    "n": "ñń",
+    "o": "ôöòóœøōõ",
+    "u": "ûüùúū",
+    "s": "ßśš",
+    "y": "ÿý",
+    "z": "žźż",
+    "l": "ł",
+    "d": "ð",
+    "g": "ğ",
+    ".": "?!,;:'\"…-",
+    ",": "'\"@#&",
+    "$": "€£¥₹₩₽¢",
+    "-": "_–—·",
+    "+": "±",
+    "(": "[{<",
+    ")": "]}>",
+    "%": "‰",
+    "'": "‘’‚`",
+    "\"": "“”„«»",
+    "!": "¡",
+    "?": "¿",
+    "*": "★†‡",
+    "=": "≠≈∞",
+    "1": "¹½⅓¼",
+    "2": "²⅔",
+    "3": "³¾",
+    "0": "ⁿ∅",
+    "&": "§"
+  },
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        "qwertyuiop",
+        "asdfghjkl",
+        {"keys": [{"width": 1.5, "tap": {"type": "shift"}}, "zxcvbnm", {"width": 1.5, "tap": {"type": "backspace"}}]},
+        {
+          "keys": [
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            ",",
+            {"width": 4, "tap": {"type": "space"}},
+            ".",
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "symbols",
+      "rows": [
+        "1234567890",
+        "@#$%&-+()",
+        {
+          "keys": [
+            {"label": "=\\<", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols2"}},
+            "*\"':;!?",
+            {"width": 1.5, "tap": {"type": "backspace"}}
+          ]
+        },
+        {
+          "keys": [
+            {"label": "ABC", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "base"}},
+            {"label": "☺", "tap": {"type": "layer", "mode": "TO", "target": "emoji"}},
+            ",",
+            {"width": 4, "tap": {"type": "space"}},
+            ".",
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "symbols2",
+      "rows": [
+        "~`|•√π÷×¶∆",
+        "£¥€¢^°={}",
+        {
+          "keys": [
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            "\\©®™℅[]",
+            {"width": 1.5, "tap": {"type": "backspace"}}
+          ]
+        },
+        {
+          "keys": [
+            {"label": "ABC", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "base"}},
+            {"label": "⇆", "width": 1, "tap": {"type": "layer", "mode": "TO", "target": "nav"}},
+            "<",
+            {"width": 4, "tap": {"type": "space"}},
+            ">",
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "emoji",
+      "rows": [
+        "😀😂🥲😊😍😘😎🤔",
+        "👍👎👏🙏💪🙌👋🤝",
+        "❤️🔥✨🎉💯✅❌⭐",
+        "🐶🐱🍕☕🌍🌈☀️🌙",
+        {
+          "keys": [
+            {"label": "ABC", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "base"}},
+            {"width": 5, "tap": {"type": "space"}},
+            {"width": 1.5, "tap": {"type": "backspace"}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nav",
+      "rows": [
+        {
+          "keys": [
+            {"width": 1, "tap": {"type": "keycode", "code": "Esc"}},
+            {"width": 1, "tap": {"type": "keycode", "code": "Tab"}},
+            {"width": 1, "tap": {"type": "keycode", "code": "Home"}},
+            {"width": 1, "tap": {"type": "keycode", "code": "Up"}},
+            {"width": 1, "tap": {"type": "keycode", "code": "End"}},
+            {"width": 1, "tap": {"type": "keycode", "code": "PageUp"}, "label": "PgUp"}
+          ]
+        },
+        {
+          "keys": [
+            {"width": 1, "tap": {"type": "modifier", "modifier": "Ctrl"}},
+            {"width": 1, "tap": {"type": "modifier", "modifier": "Alt"}},
+            {"width": 1, "tap": {"type": "keycode", "code": "Left"}},
+            {"width": 1, "tap": {"type": "keycode", "code": "Down"}},
+            {"width": 1, "tap": {"type": "keycode", "code": "Right"}},
+            {"width": 1, "tap": {"type": "keycode", "code": "PageDown"}, "label": "PgDn"}
+          ]
+        },
+        {
+          "keys": [
+            {"width": 1, "tap": {"type": "modifier", "modifier": "Meta"}},
+            {"tap": {"type": "unicodeHex"}},
+            {"tap": {"type": "leader"}},
+            {"width": 1, "tap": {"type": "keycode", "code": "Delete"}},
+            {"tap": {"type": "capslock"}},
+            {"tap": {"type": "backspace"}}
+          ]
+        },
+        {
+          "keys": [
+            {"label": "ABC", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "base"}},
+            {"width": 3, "tap": {"type": "space"}},
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    }
+  ]
+}

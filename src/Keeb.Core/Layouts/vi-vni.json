@@ -1,0 +1,27 @@
+{
+  "name": "vi-vni",
+  "language": "vi",
+  "base": "qwerty",
+  "composer": "vni",
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        "1234567890",
+        "qwertyuiop",
+        "asdfghjkl",
+        {"keys": [{"width": 1.5, "tap": {"type": "shift"}}, "zxcvbnm", {"width": 1.5, "tap": {"type": "backspace"}}]},
+        {
+          "keys": [
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            ",",
+            {"width": 4, "tap": {"type": "space"}},
+            ".",
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    }
+  ]
+}

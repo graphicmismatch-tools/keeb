@@ -1,0 +1,184 @@
+using Keeb.Core;
+
+public class DictionaryTests
+{
+    static readonly Geometry Qwerty = new(Json.BuiltinLayout("qwerty"), "base", 1000, 400);
+    static readonly Func<char, char, bool> Adj = Qwerty.Adjacent;
+
+    [Fact]
+    public void WeightedDistance()
+    {
+        Assert.Equal(0, Dictionary.Distance("the", "the"));
+        Assert.Equal(0.7f, Dictionary.Distance("teh", "the"), 3);          // transposition
+        Assert.Equal(0.1f, Dictionary.Distance("cafe", "café"), 3);        // accent only
+        Assert.Equal(1f, Dictionary.Distance("cat", "cats"), 3);
+        Assert.True(Dictionary.Distance("cst", "cat", Adj) < Dictionary.Distance("cmt", "cat", Adj)); // s is next to a
+        Assert.Equal(1f, Dictionary.Distance("cst", "cat"), 3);            // without a keyboard it's a plain substitution
+    }
+
+    [Fact]
+    public void ParsesAndCompletesByPrefixIgnoringAccents()
+    {
+        var d = Dictionary.Parse("# comment\ncafé\t50\ncafeteria\t10\ncab\t30\nzebra 5\n", "fr");
+        Assert.Equal(4, d.Count);
+        Assert.Equal(["café", "cafeteria"], d.Complete("cafe").Select(x => x.Word));
+        Assert.Equal(["café", "cab", "cafeteria"], d.Complete("CA").Select(x => x.Word));
+        Assert.Empty(d.Complete("x"));
+        Assert.True(d.Contains("Café"));
+        Assert.False(d.Contains("cafe"));
+    }
+
+    [Fact]
+    public void BundledEnglishAutocorrectsTehAndRevertsOnBackspace()
+    {
+        var kb = new KeyboardState([Json.BuiltinLayout("qwerty")], new Settings());
+        kb.Geometry = Qwerty;
+        kb.Do(new TextAction("t"));
+        kb.Do(new TextAction("e"));
+        var fx = kb.Do(new TextAction("h"));
+        Assert.Contains(new SetComposing("teh"), fx);
+        var strip = Assert.Single(fx.OfType<Suggestions>(), s => s.Words.Count > 0);
+        Assert.Equal("the", strip.Words[strip.Highlight]);
+
+        fx = kb.Do(new SpaceAction());
+        Assert.Equal("the ", Assert.Single(fx.OfType<Commit>()).Text);
+
+        fx = kb.Do(new BackspaceAction());
+        Assert.Contains(new DeleteText(4), fx);
+        Assert.Contains(new SetComposing("teh"), fx);
+
+        fx = kb.Do(new SpaceAction()); // learned: no second correction
+        Assert.Equal("teh ", Assert.Single(fx.OfType<Commit>()).Text);
+        Assert.DoesNotContain(kb.Do(new BackspaceAction()), e => e is DeleteText);
+    }
+
+    [Fact]
+    public void RevertOnlyRightAfterTheCorrection()
+    {
+        var s = new Suggest(Json.BuiltinDictionary("en")!) { Adjacent = Adj };
+        Assert.Equal("the", s.WordEnded("teh", autocorrect: true));
+        s.ForgetRevert();
+        Assert.Null(s.TakeRevert());
+        Assert.Equal("teh", s.WordEnded("teh", autocorrect: false));
+        Assert.Null(s.TakeRevert());
+        Assert.Equal("hello", s.WordEnded("hello", autocorrect: true));
+        Assert.Null(s.TakeRevert());
+    }
+
+    [Fact]
+    public void KeepsKnownWordsAndCase()
+    {
+        var s = new Suggest(Json.BuiltinDictionary("en")!) { Adjacent = Adj };
+        Assert.Null(s.Correction("then"));
+        Assert.Equal("The", s.Correction("Teh"));
+        Assert.Contains("the", s.For("th"));
+        Assert.Equal(3, s.For("th").Count);
+    }
+
+    [Fact]
+    public void CafeSuggestsCafe()
+    {
+        var d = Json.BuiltinDictionary("en")!;
+        if (!d.Contains("café")) d.Add("café", 50_000);
+        var s = new Suggest(d) { Adjacent = Adj };
+        Assert.Contains("café", s.For("cafe"));
+    }
+
+    [Fact]
+    public void NoAutocorrectForNoSpaceLanguages()
+    {
+        var d = Dictionary.Parse("ภาษา\t100\n", "th");
+        var s = new Suggest(d);
+        Assert.NotNull(s.Correction("ภาษ"));
+        Assert.Equal("ภาษ", s.WordEnded("ภาษ", autocorrect: true));
+        Assert.True(Words.IsNoSpaceLanguage("ja-JP"));
+        Assert.True(Words.IsNoSpaceLanguage("zh"));
+        Assert.False(Words.IsNoSpaceLanguage("en-US"));
+    }
+
+    [Fact]
+    public void TurkishCasing()
+    {
+        Assert.Equal("İ", Words.Upper("i", "tr"));
+        Assert.Equal("ı", Words.Lower("I", "tr"));
+        Assert.Equal("I", Words.Upper("i", "en"));
+        Assert.Equal("istanbul", Words.Fold("İstanbul", "tr"));
+        var d = Dictionary.Parse("istanbul\t10\n", "tr");
+        Assert.True(d.Contains("İstanbul"));
+    }
+
+    [Fact]
+    public void WordBoundariesAreUnicode()
+    {
+        Assert.Equal("café", Words.LastWord("hello café"));
+        Assert.Equal("мир", Words.LastWord("привет, мир"));
+        Assert.Equal("don't", Words.LastWord("I don't"));
+        Assert.Equal("", Words.LastWord("done."));
+        Assert.Equal("über", Words.LastWord("(über"));
+        Assert.Equal("café", Words.LastWord("a café")); // combining acute
+        Assert.Equal("नमस्ते", Words.LastWord("hi नमस्ते"));           // virama and matras are marks
+        Assert.True(Words.IsWordChar('ж'));
+        Assert.False(Words.IsWordChar('-'));
+    }
+
+    [Fact]
+    public void FoldKeepsHangulAndStandaloneMarks()
+    {
+        Assert.Equal("한국", Words.Fold("한국"));
+        Assert.Equal("नमस्ते", Words.Fold("नमस्ते"));
+        Assert.Equal("uber", Words.Fold("Über"));
+    }
+
+    [Fact]
+    public void LearningAddsUserWords()
+    {
+        var d = Dictionary.Parse("hello\t100\n", "en");
+        Assert.False(d.Contains("keeb"));
+        d.Learn("keeb");
+        Assert.True(d.Contains("keeb"));
+        Assert.Contains("keeb", d.ExportUserWords());
+        var d2 = Dictionary.Parse("", "en");
+        d2.ImportUserWords(d.ExportUserWords());
+        Assert.True(d2.Contains("keeb"));
+    }
+
+    [Fact]
+    public void BilingualMergeNormalizesFrequency()
+    {
+        var en = Dictionary.Parse("the\t1000000\nhouse\t1000\n", "en");
+        var de = Dictionary.Parse("das\t10\nhaus\t1\n", "de");
+        var both = Dictionary.Merge(en, de);
+        Assert.True(both.Contains("haus") && both.Contains("house"));
+        Assert.True(both.Frequency("das") > both.Frequency("house")); // "das" is as common in German as "the" in English
+    }
+
+    [Fact]
+    public void AospCombinedFormat()
+    {
+        var d = Dictionary.ParseAospCombined("""
+            dictionary=main:es,locale=es,description=x,date=1,version=18
+             word=de,f=225
+              bigram=este,f=1
+             word=la, f=216
+             word=gilipollas,f=100,possibly_offensive=true
+             word=dunno,f=0
+            """, "es");
+        Assert.Equal(2, d.Count);
+        Assert.True(d.Frequency("de") > d.Frequency("la"));
+    }
+
+    [Theory]
+    [InlineData("en", "the")]
+    [InlineData("de", "und")]
+    [InlineData("ru", "что")]
+    [InlineData("es", "que")]
+    [InlineData("hi", "है")]
+    [InlineData("sr", "је")]
+    [InlineData("th", "ที่")]
+    public void BundledDictionariesLoad(string lang, string common)
+    {
+        var d = Json.BuiltinDictionary(lang)!;
+        Assert.True(d.Count >= 5000, $"{lang}: {d.Count}");
+        Assert.True(d.Contains(common));
+    }
+}

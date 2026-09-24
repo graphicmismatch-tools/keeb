@@ -1,0 +1,9 @@
+.dotnet/
+.android-sdk/
+bin/
+obj/
+.dotnet-install.sh
+data/raw/
+*.user
+.vs/
+.idea/

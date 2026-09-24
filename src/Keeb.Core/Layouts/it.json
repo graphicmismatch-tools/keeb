@@ -1,0 +1,6 @@
+{
+  "name": "it",
+  "language": "it",
+  "base": "qwerty",
+  "accents": {"a": "àá", "e": "èé", "i": "ìí", "o": "òó", "u": "ùú"}
+}

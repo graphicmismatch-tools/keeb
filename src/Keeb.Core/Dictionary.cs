@@ -1,0 +1,230 @@
+using System.Globalization;
+using System.Text;
+
+namespace Keeb.Core;
+
+/// <summary>Unicode-aware word helpers. Nothing here assumes [a-z].</summary>
+public static class Words
+{
+    public static bool IsMark(char c) => char.GetUnicodeCategory(c)
+        is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark;
+
+    public static bool IsWordChar(char c) => char.IsLetter(c) || IsMark(c);
+
+    public static bool IsApostrophe(char c) => c is '\'' or '’';
+
+    /// <summary>User-perceived characters (grapheme clusters).</summary>
+    public static List<string> Graphemes(string s)
+    {
+        var list = new List<string>();
+        var e = StringInfo.GetTextElementEnumerator(s);
+        while (e.MoveNext()) list.Add(e.GetTextElement());
+        return list;
+    }
+
+    /// <summary>The word that ends at the end of the text. An apostrophe counts only between two word chars.</summary>
+    public static string LastWord(string text)
+    {
+        int i = text.Length;
+        while (i > 0 && (IsWordChar(text[i - 1]) ||
+               (IsApostrophe(text[i - 1]) && i < text.Length && IsWordChar(text[i]) && i > 1 && IsWordChar(text[i - 2]))))
+            i--;
+        return text[i..];
+    }
+
+    /// <summary>"pt-BR" -> "pt".</summary>
+    public static string PrimaryTag(string language) => language.Split('-', '_')[0].ToLowerInvariant();
+
+    public static CultureInfo Culture(string language)
+    {
+        try { return CultureInfo.GetCultureInfo(language); }
+        catch (CultureNotFoundException) { return CultureInfo.InvariantCulture; }
+    }
+
+    public static string Upper(string s, string language) => Culture(language).TextInfo.ToUpper(s);
+    public static string Lower(string s, string language) => Culture(language).TextInfo.ToLower(s);
+
+    /// <summary>
+    /// Lower-case, then drop the marks that come from decomposing precomposed letters (é -> e, ü -> u).
+    /// Standalone marks such as the Devanagari virama are kept, and Hangul syllables survive (FormC).
+    /// </summary>
+    public static string Fold(string s, string language = "")
+    {
+        var sb = new StringBuilder(s.Length);
+        foreach (var rune in Lower(s, language).EnumerateRunes())
+        {
+            var d = rune.ToString().Normalize(NormalizationForm.FormD);
+            if (d.Length == rune.Utf16SequenceLength) { sb.Append(rune.ToString()); continue; }
+            foreach (char c in d) if (!IsMark(c)) sb.Append(c);
+        }
+        return sb.ToString().Normalize(NormalizationForm.FormC);
+    }
+
+    /// <summary>No spaces between words: autocorrect-on-space makes no sense.</summary>
+    public static bool IsNoSpaceLanguage(string language) =>
+        PrimaryTag(language) is "th" or "ja" or "zh" or "lo" or "km" or "my";
+}
+
+/// <summary>
+/// A word list: word to frequency, with a trie over folded (lower-case, accent-free) words for prefix completion,
+/// plus user words that grow with learning.
+/// </summary>
+public sealed class Dictionary
+{
+    sealed class Node
+    {
+        public Dictionary<char, Node>? Kids;
+        public List<string>? Words; // original spellings that fold to this node
+    }
+
+    readonly Node root = new();
+    readonly Dictionary<string, long> freq = new(StringComparer.Ordinal);   // lower-case word -> base frequency
+    readonly Dictionary<string, string> spelling = new(StringComparer.Ordinal); // lower-case -> as listed
+    readonly Dictionary<string, int> user = new(StringComparer.Ordinal);    // lower-case -> times learned
+    long total;
+
+    public string Language { get; }
+    public int Count => spelling.Count;
+
+    public Dictionary(string language) => Language = language;
+
+    /// <summary>Lines of "word&lt;TAB&gt;frequency" (a space also works). Blank and '#' lines are skipped.</summary>
+    public static Dictionary Parse(string text, string language)
+    {
+        var d = new Dictionary(language);
+        foreach (var raw in text.AsSpan().EnumerateLines())
+        {
+            var line = raw.Trim();
+            if (line.IsEmpty || line[0] == '#') continue;
+            int sep = line.IndexOfAny('\t', ' ');
+            if (sep < 0) d.Add(line.ToString(), 1);
+            else if (long.TryParse(line[(sep + 1)..].Trim(), out var f)) d.Add(line[..sep].ToString(), f);
+        }
+        return d;
+    }
+
+    /// <summary>
+    /// AOSP / HeliBoard "combined" word lists (" word=foo,f=123"), f being a 0..255 log frequency.
+    /// Bigram, shortcut, not_a_word and possibly_offensive entries are skipped.
+    /// </summary>
+    public static Dictionary ParseAospCombined(string text, string language)
+    {
+        var d = new Dictionary(language);
+        foreach (var raw in text.AsSpan().EnumerateLines())
+        {
+            var line = raw.ToString();
+            if (!line.StartsWith(" word=")) continue;
+            var kv = line.Trim().Split(',').Select(p => p.Trim().Split('=', 2)).Where(p => p.Length == 2)
+                .GroupBy(p => p[0]).ToDictionary(g => g.Key, g => g.First()[1]);
+            if (kv.GetValueOrDefault("not_a_word") == "true" || kv.GetValueOrDefault("possibly_offensive") == "true") continue;
+            if (int.TryParse(kv.GetValueOrDefault("f"), out var f) && f > 0)
+                d.Add(kv["word"], (long)Math.Round(Math.Exp(f * Math.Log(1e6) / 255)));
+        }
+        return d;
+    }
+
+    public void Add(string word, long frequency)
+    {
+        var lower = Words.Lower(word, Language);
+        if (spelling.TryGetValue(lower, out var existing) && existing != lower && word == lower) spelling[lower] = word;
+        if (!spelling.ContainsKey(lower))
+        {
+            spelling[lower] = word;
+            var node = root;
+            foreach (char c in Words.Fold(word, Language))
+                node = (node.Kids ??= []).TryGetValue(c, out var n) ? n : (node.Kids[c] = new Node());
+            (node.Words ??= []).Add(lower);
+        }
+        freq[lower] = freq.GetValueOrDefault(lower) + frequency;
+        total += frequency;
+    }
+
+    /// <summary>What one learned use is worth: the average frequency of a listed word.</summary>
+    long UserUnit => Math.Max(1, total / Math.Max(1, freq.Count));
+
+    public long Frequency(string word)
+    {
+        var lower = Words.Lower(word, Language);
+        return freq.GetValueOrDefault(lower) + user.GetValueOrDefault(lower) * UserUnit;
+    }
+
+    /// <summary>Exact (case-insensitive, accent-sensitive) membership, including learned words.</summary>
+    public bool Contains(string word) => Frequency(word) > 0;
+
+    /// <summary>All words as listed, with effective frequency.</summary>
+    public IEnumerable<(string Word, long Freq)> All => spelling.Select(kv => (kv.Value, Frequency(kv.Key)));
+
+    /// <summary>Words that start with the prefix, ignoring case and accents, most frequent first.</summary>
+    public List<(string Word, long Freq)> Complete(string prefix, int max = 10)
+    {
+        var node = root;
+        foreach (char c in Words.Fold(prefix, Language))
+            if (node.Kids is null || !node.Kids.TryGetValue(c, out node)) return [];
+        // ponytail: walks the whole subtree; add per-node max-frequency pruning if 1-letter prefixes get slow on 1M-word lists.
+        var found = new List<(string, long)>();
+        var stack = new Stack<Node>([node]);
+        while (stack.TryPop(out var n))
+        {
+            if (n.Words is not null) found.AddRange(n.Words.Select(w => (spelling[w], Frequency(w))));
+            if (n.Kids is not null) foreach (var k in n.Kids.Values) stack.Push(k);
+        }
+        return [.. found.OrderByDescending(f => f.Item2).Take(max)];
+    }
+
+    /// <summary>Record one use of a word. Unknown words become user words.</summary>
+    public void Learn(string word, int times = 1)
+    {
+        var lower = Words.Lower(word, Language);
+        if (!spelling.ContainsKey(lower)) Add(word, 0);
+        user[lower] = user.GetValueOrDefault(lower) + times;
+    }
+
+    public IReadOnlyDictionary<string, int> UserWords => user;
+
+    /// <summary>User words as "word&lt;TAB&gt;count" lines, for the app to persist.</summary>
+    public string ExportUserWords() => string.Join('\n', user.Select(kv => $"{spelling[kv.Key]}\t{kv.Value}"));
+
+    public void ImportUserWords(string text)
+    {
+        foreach (var (w, f) in Parse(text, Language).All) Learn(w, (int)Math.Min(f, int.MaxValue));
+    }
+
+    /// <summary>Bilingual: both lists, each scaled to the same total so neither language drowns the other.</summary>
+    public static Dictionary Merge(Dictionary a, Dictionary b)
+    {
+        var m = new Dictionary(a.Language);
+        foreach (var d in new[] { a, b })
+        {
+            double scale = 1e9 / Math.Max(1, d.total);
+            foreach (var (lower, f) in d.freq) m.Add(d.spelling[lower], Math.Max(1, (long)(f * scale)));
+            foreach (var (lower, n) in d.user) m.Learn(d.spelling[lower], n);
+        }
+        return m;
+    }
+
+    /// <summary>
+    /// Damerau-Levenshtein (optimal string alignment) with keyboard-aware costs: insert/delete 1, substitution 1,
+    /// substituting a neighboring key 0.5, an accent-only difference 0.1, and a transposition 0.7. Compare lower-case strings.
+    /// </summary>
+    public static float Distance(string a, string b, Func<char, char, bool>? adjacent = null)
+    {
+        var d = new float[a.Length + 1, b.Length + 1];
+        static char Base(char c) => c < 128 ? c : Words.Fold(c.ToString()) is [var f, ..] ? f : c;
+        var fa = a.Select(Base).ToArray();
+        var fb = b.Select(Base).ToArray();
+        for (int i = 0; i <= a.Length; i++) d[i, 0] = i;
+        for (int j = 0; j <= b.Length; j++) d[0, j] = j;
+        for (int i = 1; i <= a.Length; i++)
+            for (int j = 1; j <= b.Length; j++)
+            {
+                char x = a[i - 1], y = b[j - 1];
+                float sub = x == y ? 0
+                    : fa[i - 1] == fb[j - 1] ? 0.1f
+                    : adjacent?.Invoke(x, y) == true ? 0.5f : 1f;
+                float v = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1), d[i - 1, j - 1] + sub);
+                if (i > 1 && j > 1 && x == b[j - 2] && a[i - 2] == y) v = Math.Min(v, d[i - 2, j - 2] + 0.7f);
+                d[i, j] = v;
+            }
+        return d[a.Length, b.Length];
+    }
+}

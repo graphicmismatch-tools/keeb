@@ -1,0 +1,45 @@
+{
+  "name": "t9",
+  "language": "en",
+  "base": "qwerty",
+  "composer": "t9",
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        {
+          "keys": [
+            {"label": "1 .,?!", "tap": {"type": "text", "text": "."}},
+            {"label": "2 abc", "tap": {"type": "text", "text": "2"}},
+            {"label": "3 def", "tap": {"type": "text", "text": "3"}},
+            {"width": 1, "tap": {"type": "backspace"}}
+          ]
+        },
+        {
+          "keys": [
+            {"label": "4 ghi", "tap": {"type": "text", "text": "4"}},
+            {"label": "5 jkl", "tap": {"type": "text", "text": "5"}},
+            {"label": "6 mno", "tap": {"type": "text", "text": "6"}},
+            {"width": 1, "tap": {"type": "space"}}
+          ]
+        },
+        {
+          "keys": [
+            {"label": "7 pqrs", "tap": {"type": "text", "text": "7"}},
+            {"label": "8 tuv", "tap": {"type": "text", "text": "8"}},
+            {"label": "9 wxyz", "tap": {"type": "text", "text": "9"}},
+            {"width": 1, "tap": {"type": "enter"}}
+          ]
+        },
+        {
+          "keys": [
+            {"label": "?123", "width": 1, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"width": 1, "tap": {"type": "shift"}},
+            {"label": "0", "tap": {"type": "text", "text": "0"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}}
+          ]
+        }
+      ]
+    }
+  ]
+}

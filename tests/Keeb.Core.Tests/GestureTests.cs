@@ -1,0 +1,178 @@
+using Keeb.Core;
+
+public class GestureTests
+{
+    // Row 0: a b X c (X flicks and is swipeable); row 1: space(2) backspace d. 400x200, so a key is 100x100.
+    static readonly Layout Pad = Json.LoadLayout("""
+        {"name":"pad","layers":[{"id":"base","rows":[
+          {"keys":["ab",
+            {"tap":{"type":"text","text":"x"},"swipeable":true,"longPress":[{"type":"text","text":"1"},{"type":"text","text":"2"}],
+             "flick":{"N":{"type":"text","text":"n"},"NE":{"type":"text","text":"ne"},"E":{"type":"text","text":"e"},
+                      "SE":{"type":"text","text":"se"},"S":{"type":"text","text":"s"},"SW":{"type":"text","text":"sw"},
+                      "W":{"type":"text","text":"w"},"NW":{"type":"text","text":"nw"},"Return":{"type":"text","text":"r"}}},
+            "c"]},
+          {"keys":[{"tap":{"type":"space"},"width":2},{"tap":{"type":"backspace"}},"d"]}
+        ]}]}
+        """);
+
+    static Gestures New(Settings? s = null) => new(new Geometry(Pad, "base", 400, 200), s ?? new Settings());
+
+    static Gesture Single(List<Gesture> g) => Assert.Single(g);
+
+    [Fact]
+    public void Tap()
+    {
+        var g = New();
+        Assert.Equal(GestureKind.Press, Single(g.Down(1, 50, 50, 0)).Kind);
+        var up = Single(g.Up(1, 55, 52, 80));
+        Assert.Equal(GestureKind.Tap, up.Kind);
+        Assert.Equal(new TextAction("a"), up.Key.Tap);
+        Assert.True(up.Final);
+    }
+
+    [Fact]
+    public void LongPressOpensPopupAndPicksByPosition()
+    {
+        var g = New();
+        g.Down(1, 250, 50, 0);
+        Assert.Empty(g.Tick(300));
+        Assert.Equal(GestureKind.Popup, Single(g.Tick(450)).Kind);
+        Assert.True(g.Pointers[1].PopupOpen);
+        g.Move(1, 360, 50, 500);
+        var up = Single(g.Up(1, 360, 50, 600));
+        Assert.Equal(GestureKind.LongPress, up.Kind);
+        Assert.Equal(1, up.Choice);
+    }
+
+    [Fact]
+    public void LongPressWithoutTickStillCounts()
+    {
+        var g = New();
+        g.Down(1, 250, 50, 0);
+        Assert.Equal(GestureKind.LongPress, Single(g.Up(1, 250, 50, 700)).Kind);
+        g.Down(2, 50, 50, 0); // 'a' has no long-press bindings
+        Assert.Equal(GestureKind.Tap, Single(g.Up(2, 50, 50, 700)).Kind);
+    }
+
+    [Theory]
+    [InlineData(0, FlickDir.E)]
+    [InlineData(45, FlickDir.NE)]
+    [InlineData(90, FlickDir.N)]
+    [InlineData(135, FlickDir.NW)]
+    [InlineData(180, FlickDir.W)]
+    [InlineData(225, FlickDir.SW)]
+    [InlineData(270, FlickDir.S)]
+    [InlineData(315, FlickDir.SE)]
+    [InlineData(20, FlickDir.E)]   // just inside the E sector (boundary at 22.5)
+    [InlineData(25, FlickDir.NE)]
+    [InlineData(-20, FlickDir.E)]
+    [InlineData(-25, FlickDir.SE)]
+    public void FlickSectors(double degrees, FlickDir expected)
+    {
+        var g = New();
+        float dx = (float)(45 * Math.Cos(degrees * Math.PI / 180)), dy = (float)(-45 * Math.Sin(degrees * Math.PI / 180));
+        g.Down(1, 250, 50, 0);
+        g.Move(1, 250 + dx / 2, 50 + dy / 2, 20);
+        var up = Single(g.Up(1, 250 + dx, 50 + dy, 40));
+        Assert.Equal(GestureKind.Flick, up.Kind);
+        Assert.Equal(expected, up.Dir);
+    }
+
+    [Fact]
+    public void ReturnFlick()
+    {
+        var g = New();
+        g.Down(1, 250, 50, 0);
+        g.Move(1, 250, 0, 30);
+        g.Move(1, 250, 30, 60);
+        var up = Single(g.Up(1, 252, 48, 90));
+        Assert.Equal(GestureKind.ReturnFlick, up.Kind);
+        Assert.Equal(FlickDir.N, up.Dir);
+    }
+
+    [Fact]
+    public void FlickKeyDragIsAFlickNotASwipe()
+    {
+        var g = New();
+        g.Down(1, 250, 50, 0);
+        g.Move(1, 150, 50, 20);
+        g.Move(1, 50, 50, 40);
+        var up = Single(g.Up(1, 50, 50, 60));
+        Assert.Equal(GestureKind.Flick, up.Kind);
+        Assert.Equal(FlickDir.W, up.Dir);
+    }
+
+    [Fact]
+    public void WithFlickOffTheSameDragSwipes()
+    {
+        var g = New(new Settings { Flick = false });
+        g.Down(1, 250, 50, 0);
+        g.Move(1, 150, 50, 20);
+        g.Move(1, 50, 50, 40);
+        Assert.Equal(GestureKind.Swipe, Single(g.Up(1, 50, 50, 60)).Kind);
+    }
+
+    [Fact]
+    public void SwipeStartsOnlyAfterLeavingTheKey()
+    {
+        var g = New();
+        g.Down(1, 50, 50, 0);
+        g.Move(1, 90, 60, 10); // still on 'a'
+        Assert.False(g.Pointers[1].Swiping);
+        g.Move(1, 150, 50, 20);
+        Assert.True(g.Pointers[1].Swiping);
+        g.Move(1, 350, 50, 40);
+        var up = Single(g.Up(1, 350, 50, 60));
+        Assert.Equal(GestureKind.Swipe, up.Kind);
+        Assert.True(up.Path.Count >= 4);
+    }
+
+    [Fact]
+    public void SwipeNeedsTheFeature()
+    {
+        var g = New(new Settings { Swipe = false });
+        g.Down(1, 50, 50, 0);
+        g.Move(1, 350, 50, 40);
+        Assert.Equal(GestureKind.Tap, Single(g.Up(1, 350, 50, 60)).Kind);
+    }
+
+    [Fact]
+    public void SpaceTrackpad()
+    {
+        var g = New();
+        g.Down(1, 100, 150, 0);
+        Assert.Empty(g.Move(1, 140, 150, 10)); // crosses the threshold, anchors
+        var step = Single(g.Move(1, 200, 150, 20));
+        Assert.Equal(GestureKind.SpaceTrackpad, step.Kind);
+        Assert.Equal(2, step.Steps);
+        Assert.Equal(-1, Single(g.Move(1, 170, 150, 30)).Steps);
+        Assert.Equal(GestureKind.Release, Single(g.Up(1, 170, 150, 40)).Kind);
+    }
+
+    [Fact]
+    public void BackspaceDragAndRepeat()
+    {
+        var g = New();
+        g.Down(1, 250, 150, 0);
+        g.Move(1, 200, 150, 10);
+        var up = Single(g.Up(1, 160, 150, 20));
+        Assert.Equal(GestureKind.BackspaceDrag, up.Kind);
+        Assert.Equal(3, up.Steps);
+
+        g.Down(2, 250, 150, 1000);
+        Assert.False(Single(g.Tick(1450)).Final);
+        Assert.Empty(g.Tick(1480));
+        Assert.Equal(GestureKind.Tap, Single(g.Tick(1510)).Kind);
+        Assert.Equal(GestureKind.Release, Single(g.Up(2, 250, 150, 1520)).Kind);
+    }
+
+    [Fact]
+    public void PointersAreIndependent()
+    {
+        var g = New();
+        g.Down(1, 50, 50, 0);
+        g.Down(2, 350, 50, 5);
+        Assert.Equal(new TextAction("c"), Single(g.Up(2, 350, 50, 30)).Key.Tap);
+        Assert.Equal(new TextAction("a"), Single(g.Up(1, 50, 50, 40)).Key.Tap);
+    }
+}

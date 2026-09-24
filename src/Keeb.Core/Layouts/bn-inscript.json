@@ -1,0 +1,66 @@
+{
+  "name": "bn-inscript",
+  "language": "bn",
+  "base": "qwerty",
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        {"keys": ["ৌ", "ৈ", "া", "ী", "ূ", "ব", "হ", "গ", "দ", "জ", "ড"]},
+        {"keys": ["ো", "ে", "্", "ি", "ু", "প", "র", "ক", "ত", "চ", "ট"]},
+        {
+          "keys": [
+            {"label": "⇧", "width": 1.5, "tap": {"type": "layer", "mode": "OSL", "target": "shift"}},
+            "ং",
+            "ম",
+            "ন",
+            "ব",
+            "ল",
+            "স",
+            "য",
+            {"width": 1.5, "tap": {"type": "backspace"}}
+          ]
+        },
+        {
+          "keys": [
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            ",",
+            {"width": 4, "tap": {"type": "space"}},
+            "।",
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shift",
+      "rows": [
+        {"keys": ["ঔ", "ঐ", "আ", "ঈ", "ঊ", "ভ", "ঙ", "ঘ", "ধ", "ঝ", "ঢ"]},
+        {"keys": ["ও", "এ", "অ", "ই", "উ", "ফ", "ৰ", "খ", "থ", "ছ", "ঠ"]},
+        {
+          "keys": [
+            {"label": "⇧", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "base"}},
+            "ঁ",
+            "ণ",
+            "শ",
+            "ষ",
+            "য",
+            "়",
+            {"width": 1.5, "tap": {"type": "backspace"}}
+          ]
+        },
+        {
+          "keys": [
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            ",",
+            {"width": 4, "tap": {"type": "space"}},
+            ".",
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    }
+  ]
+}

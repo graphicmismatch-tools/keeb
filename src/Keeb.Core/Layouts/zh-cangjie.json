@@ -1,0 +1,63 @@
+{
+  "name": "zh-cangjie",
+  "language": "zh-TW",
+  "base": "qwerty",
+  "composer": "cangjie",
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        {
+          "keys": [
+            {"label": "手", "tap": {"type": "text", "text": "q"}},
+            {"label": "田", "tap": {"type": "text", "text": "w"}},
+            {"label": "水", "tap": {"type": "text", "text": "e"}},
+            {"label": "口", "tap": {"type": "text", "text": "r"}},
+            {"label": "廿", "tap": {"type": "text", "text": "t"}},
+            {"label": "卜", "tap": {"type": "text", "text": "y"}},
+            {"label": "山", "tap": {"type": "text", "text": "u"}},
+            {"label": "戈", "tap": {"type": "text", "text": "i"}},
+            {"label": "人", "tap": {"type": "text", "text": "o"}},
+            {"label": "心", "tap": {"type": "text", "text": "p"}}
+          ]
+        },
+        {
+          "keys": [
+            {"label": "日", "tap": {"type": "text", "text": "a"}},
+            {"label": "尸", "tap": {"type": "text", "text": "s"}},
+            {"label": "木", "tap": {"type": "text", "text": "d"}},
+            {"label": "火", "tap": {"type": "text", "text": "f"}},
+            {"label": "土", "tap": {"type": "text", "text": "g"}},
+            {"label": "竹", "tap": {"type": "text", "text": "h"}},
+            {"label": "十", "tap": {"type": "text", "text": "j"}},
+            {"label": "大", "tap": {"type": "text", "text": "k"}},
+            {"label": "中", "tap": {"type": "text", "text": "l"}}
+          ]
+        },
+        {
+          "keys": [
+            {"width": 1.5, "tap": {"type": "shift"}},
+            {"label": "重", "tap": {"type": "text", "text": "z"}},
+            {"label": "難", "tap": {"type": "text", "text": "x"}},
+            {"label": "金", "tap": {"type": "text", "text": "c"}},
+            {"label": "女", "tap": {"type": "text", "text": "v"}},
+            {"label": "月", "tap": {"type": "text", "text": "b"}},
+            {"label": "弓", "tap": {"type": "text", "text": "n"}},
+            {"label": "一", "tap": {"type": "text", "text": "m"}},
+            {"width": 1.5, "tap": {"type": "backspace"}}
+          ]
+        },
+        {
+          "keys": [
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            "，",
+            {"width": 4, "tap": {"type": "space"}},
+            "。",
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    }
+  ]
+}

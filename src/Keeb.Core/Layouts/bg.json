@@ -1,0 +1,28 @@
+{
+  "name": "bg",
+  "language": "bg",
+  "base": "qwerty",
+  "accents": {"и": "ѝ"},
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        "явертъуиопшщ",
+        "асдфгхйклю",
+        {
+          "keys": [{"width": 1.5, "tap": {"type": "shift"}}, "зьцжбнмч", {"width": 1.5, "tap": {"type": "backspace"}}]
+        },
+        {
+          "keys": [
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            ",",
+            {"width": 6, "tap": {"type": "space"}},
+            ".",
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    }
+  ]
+}

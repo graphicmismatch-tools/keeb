@@ -1,0 +1,180 @@
+using Keeb.Core;
+
+public class KeyboardStateTests
+{
+    static readonly Layout Layered = Json.LoadLayout("""
+        {"name":"layered","language":"en","layers":[
+          {"id":"base","rows":[{"keys":["ab",
+            {"id":"mo","tap":{"type":"layer","mode":"MO","target":"sym"}},
+            {"id":"tg","tap":{"type":"layer","mode":"TG","target":"sym"}},
+            {"id":"osl","tap":{"type":"layer","mode":"OSL","target":"sym"}},
+            {"tap":{"type":"shift"}}, {"tap":{"type":"space"}}, {"tap":{"type":"backspace"}}, {"tap":{"type":"enter"}},
+            {"tap":{"type":"nextLayout"}}]}]},
+          {"id":"sym","rows":[{"keys":["12", {"tap":{"type":"layer","mode":"TO","target":"base"}}]}]}
+        ]}
+        """);
+
+    // No dictionaries: typing commits straight away.
+    static KeyboardState New(params Layout[] layouts) => new(layouts.Length == 0 ? [Layered] : layouts, new Settings(), _ => null, _ => null);
+
+    static Key K(Layout l, string name) => l.Layers.SelectMany(x => x.Rows).SelectMany(r => r.Keys).First(k => k.Name == name);
+
+    static string Committed(IEnumerable<Effect> fx) => string.Concat(fx.OfType<Commit>().Select(c => c.Text));
+
+    [Fact]
+    public void MomentaryLayerWhileHeld()
+    {
+        var kb = New();
+        var fx = kb.Handle(new(GestureKind.Press, 1, K(Layered, "mo"), 0));
+        Assert.Contains(new ShowLayout(0, "sym"), fx);
+        Assert.Equal("sym", kb.Layer.Id);
+        kb.Handle(new(GestureKind.Press, 2, K(Layered, "1"), 10));
+        Assert.Equal("1", Committed(kb.Handle(new(GestureKind.Tap, 2, K(Layered, "1"), 20) { Final = true })));
+        Assert.Equal("sym", kb.Layer.Id);
+        fx = kb.Handle(new(GestureKind.Tap, 1, K(Layered, "mo"), 30) { Final = true });
+        Assert.Contains(new ShowLayout(0, "base"), fx);
+        Assert.Equal("base", kb.Layer.Id);
+    }
+
+    [Fact]
+    public void ToggleLayer()
+    {
+        var kb = New();
+        kb.Do(new LayerAction(LayerMode.TG, "sym"));
+        Assert.Equal("sym", kb.Layer.Id);
+        kb.Do(new TextAction("1"));
+        Assert.Equal("sym", kb.Layer.Id);
+        kb.Do(new LayerAction(LayerMode.TG, "sym"));
+        Assert.Equal("base", kb.Layer.Id);
+        kb.Do(new LayerAction(LayerMode.TG, "sym"));
+        kb.Do(new LayerAction(LayerMode.TO, "base"));
+        Assert.Equal("base", kb.Layer.Id);
+    }
+
+    [Fact]
+    public void OneShotLayerLastsOneKey()
+    {
+        var kb = New();
+        kb.Do(new LayerAction(LayerMode.OSL, "sym"));
+        Assert.Equal("sym", kb.Layer.Id);
+        var fx = kb.Do(new TextAction("2"));
+        Assert.Equal("2", Committed(fx));
+        Assert.Contains(new ShowLayout(0, "base"), fx);
+        Assert.Equal("base", kb.Layer.Id);
+    }
+
+    [Fact]
+    public void ShiftIsOneShotCapsSticks()
+    {
+        var kb = New();
+        kb.Do(new ShiftAction());
+        Assert.Equal("B", kb.LabelFor(K(Layered, "b")));
+        Assert.Equal("A", Committed(kb.Do(new TextAction("a"))));
+        Assert.Equal("a", Committed(kb.Do(new TextAction("a"))));
+        kb.Do(new CapsLockAction());
+        Assert.Equal("AB", Committed(kb.Do(new TextAction("a"))) + Committed(kb.Do(new TextAction("b"))));
+        kb.Do(new CapsLockAction());
+        Assert.Equal("a", Committed(kb.Do(new TextAction("a"))));
+    }
+
+    [Fact]
+    public void DoubleTapShiftIsCaps()
+    {
+        var kb = New();
+        var shift = K(Layered, "ShiftAction");
+        kb.Handle(new(GestureKind.Tap, 1, shift, 1000) { Final = true });
+        kb.Handle(new(GestureKind.Tap, 1, shift, 1200) { Final = true });
+        Assert.True(kb.Caps);
+        kb.Handle(new(GestureKind.Tap, 1, shift, 3000) { Final = true });
+        Assert.False(kb.Caps);
+        Assert.False(kb.Shift);
+    }
+
+    [Fact]
+    public void TurkishShiftUsesTheLayoutLanguage()
+    {
+        var kb = New(Json.BuiltinLayout("tr"));
+        kb.Do(new ShiftAction());
+        Assert.Equal("İ", Committed(kb.Do(new TextAction("i"))));
+        kb.Do(new ShiftAction());
+        Assert.Equal("I", Committed(kb.Do(new TextAction("ı"))));
+    }
+
+    [Fact]
+    public void OneShotModifierSendsAKey()
+    {
+        var kb = New();
+        kb.Do(new ModifierAction(Mods.Ctrl));
+        Assert.Contains(new SendKey("c", Mods.Ctrl), kb.Do(new TextAction("c")));
+        Assert.Equal("c", Committed(kb.Do(new TextAction("c"))));
+        Assert.Contains(new SendKey("Left", Mods.None), kb.Do(new KeyCodeAction(KeyCode.Left)));
+    }
+
+    [Fact]
+    public void NextLayoutCyclesEnabledLayouts()
+    {
+        var kb = new KeyboardState([Layered, Json.BuiltinLayout("ru"), Json.BuiltinLayout("el")],
+            new Settings { EnabledLayouts = ["layered", "el"] }, _ => null, _ => null);
+        Assert.Contains(new ShowLayout(2, "base"), kb.Do(new NextLayoutAction()));
+        Assert.Equal("el", kb.Layout.Name);
+        kb.Do(new NextLayoutAction());
+        Assert.Equal("layered", kb.Layout.Name);
+    }
+
+    [Fact]
+    public void MacroAndToggleFeature()
+    {
+        var kb = New();
+        Assert.Equal("ab", Committed(kb.Do(new MacroAction([new TextAction("a"), new TextAction("b")]))));
+        var fx = kb.Do(new ToggleFeatureAction(Feature.Swipe));
+        Assert.False(kb.Settings.Swipe);
+        Assert.Contains(fx, e => e is SettingsChanged);
+    }
+
+    [Fact]
+    public void UnicodeHexEntry()
+    {
+        var kb = New();
+        kb.Do(new UnicodeHexAction());
+        foreach (var c in "1F600") kb.Do(new TextAction(c.ToString()));
+        Assert.Equal("😀", Committed(kb.Do(new SpaceAction())));
+        Assert.Equal("a", Committed(kb.Do(new TextAction("a")))); // back to normal
+    }
+
+    [Fact]
+    public void BackspaceWithNothingComposingDeletesInTheEditor()
+    {
+        var kb = New();
+        Assert.Contains(new DeleteBackward(), kb.Do(new BackspaceAction()));
+    }
+
+    [Fact]
+    public void EffectiveSettingsForSensitiveFields()
+    {
+        var s = new Settings { EnabledLayouts = ["a"] };
+        var e = s.Effective(inputIsSensitive: true);
+        Assert.False(e.Suggestions);
+        Assert.False(e.Autocorrect);
+        Assert.False(e.Learning);
+        Assert.True(e.Flick);
+        Assert.True(s.Suggestions);
+        e.EnabledLayouts.Add("b");
+        Assert.Single(s.EnabledLayouts);
+        Assert.True(s.Effective(false).Suggestions);
+
+        var kb = new KeyboardState([Json.BuiltinLayout("qwerty")], new Settings());
+        kb.StartInput(inputIsSensitive: true);
+        foreach (var c in "teh") Assert.DoesNotContain(kb.Do(new TextAction(c.ToString())), f => f is SetComposing);
+        Assert.Equal(" ", Committed(kb.Do(new SpaceAction())));
+    }
+
+    [Fact]
+    public void KanaCycleOnTheComposingKana()
+    {
+        var kb = new KeyboardState([Json.BuiltinLayout("ja-hiragana-flick")], new Settings(), _ => null,
+            _ => Keeb.Core.Composers.ConversionDictionary.ParseSkk("かんじ /漢字/\n"));
+        kb.Do(new TextAction("か"));
+        Assert.Contains(new SetComposing("が"), kb.Do(new KanaCycleAction()));
+        Assert.Contains(new SetComposing("か"), kb.Do(new KanaCycleAction()));
+    }
+}

@@ -1,0 +1,45 @@
+{
+  "name": "ka",
+  "language": "ka",
+  "base": "qwerty",
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        "ქწერტყუიოპ",
+        "ასდფგჰჯკლ",
+        {
+          "keys": [
+            {"label": "⇧", "width": 1.5, "tap": {"type": "layer", "mode": "OSL", "target": "shift"}},
+            "ზხცვბნმ",
+            {"width": 1.5, "tap": {"type": "backspace"}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shift",
+      "rows": [
+        "ქჭეღთყუიოპ",
+        "აშდფგჰჟკლ",
+        {
+          "keys": [
+            {"label": "⇧", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "base"}},
+            "ძხჩვბნმ",
+            {"width": 1.5, "tap": {"type": "backspace"}}
+          ]
+        },
+        {
+          "keys": [
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            ",",
+            {"width": 4, "tap": {"type": "space"}},
+            ".",
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    }
+  ]
+}

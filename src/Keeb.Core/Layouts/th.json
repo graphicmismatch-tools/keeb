@@ -1,0 +1,75 @@
+{
+  "name": "th",
+  "language": "th",
+  "base": "qwerty",
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        {"keys": ["ๅ", "/", "-", "ภ", "ถ", "ุ", "ึ", "ค", "ต", "จ", "ข", "ช"]},
+        {"keys": ["ๆ", "ไ", "ำ", "พ", "ะ", "ั", "ี", "ร", "น", "ย", "บ", "ล"]},
+        {"keys": ["ฟ", "ห", "ก", "ด", "เ", "้", "่", "า", "ส", "ว", "ง"]},
+        {
+          "keys": [
+            {"label": "⇧", "width": 1.5, "tap": {"type": "layer", "mode": "OSL", "target": "shift"}},
+            "ผ",
+            "ป",
+            "แ",
+            "อ",
+            "ิ",
+            "ื",
+            "ท",
+            "ม",
+            "ใ",
+            "ฝ",
+            {"width": 1.5, "tap": {"type": "backspace"}}
+          ]
+        },
+        {
+          "keys": [
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            ",",
+            {"width": 6, "tap": {"type": "space"}},
+            ".",
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shift",
+      "rows": [
+        {"keys": ["+", "๑", "๒", "๓", "๔", "ู", "฿", "๕", "๖", "๗", "๘", "๙"]},
+        {"keys": ["๐", "\"", "ฎ", "ฑ", "ธ", "ํ", "๊", "ณ", "ฯ", "ญ", "ฐ", ","]},
+        {"keys": ["ฤ", "ฆ", "ฏ", "โ", "ฌ", "็", "๋", "ษ", "ศ", "ซ", "."]},
+        {
+          "keys": [
+            {"label": "⇧", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "base"}},
+            "(",
+            ")",
+            "ฉ",
+            "ฮ",
+            "ฺ",
+            "์",
+            "?",
+            "ฒ",
+            "ฬ",
+            "ฦ",
+            {"width": 1.5, "tap": {"type": "backspace"}}
+          ]
+        },
+        {
+          "keys": [
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            ",",
+            {"width": 6, "tap": {"type": "space"}},
+            ".",
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    }
+  ]
+}

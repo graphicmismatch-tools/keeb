@@ -1,0 +1,27 @@
+{
+  "name": "hy",
+  "language": "hy",
+  "base": "qwerty",
+  "accents": {"ե": "և"},
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        "քոեռտըւիօպ",
+        "ասդֆգհյկլ",
+        {"keys": [{"width": 1.5, "tap": {"type": "shift"}}, "զղցվբնմ", {"width": 1.5, "tap": {"type": "backspace"}}]},
+        "էթժծձխճշչջրփ",
+        {
+          "keys": [
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            ",",
+            {"width": 6, "tap": {"type": "space"}},
+            ".",
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    }
+  ]
+}

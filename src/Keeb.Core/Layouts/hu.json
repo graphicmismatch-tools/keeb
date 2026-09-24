@@ -1,0 +1,6 @@
+{
+  "name": "hu",
+  "language": "hu",
+  "base": "qwertz",
+  "accents": {"a": "á", "e": "é", "i": "í", "o": "óöő", "u": "úüű"}
+}

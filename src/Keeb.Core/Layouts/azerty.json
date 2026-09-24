@@ -1,0 +1,16 @@
+{
+  "name": "azerty",
+  "language": "fr",
+  "base": "qwerty",
+  "accents": {"e": "éèêëē", "a": "àâæáä", "c": "çćč", "u": "ùûüú", "i": "îïí", "o": "ôœöó", "y": "ÿ"},
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        "azertyuiop",
+        "qsdfghjklm",
+        {"keys": [{"width": 1.5, "tap": {"type": "shift"}}, "wxcvbn'", {"width": 1.5, "tap": {"type": "backspace"}}]}
+      ]
+    }
+  ]
+}

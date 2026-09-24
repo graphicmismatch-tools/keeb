@@ -1,0 +1,64 @@
+{
+  "name": "km",
+  "language": "km",
+  "base": "qwerty",
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        "កខគឃងចឆជឈញ",
+        "ដឋឌឍណតថទធន",
+        "បផពភមយរលវស",
+        {
+          "keys": [
+            {"label": "⇧", "width": 1.5, "tap": {"type": "layer", "mode": "OSL", "target": "shift"}},
+            "ហឡអ",
+            "្",
+            "ា",
+            "ិ",
+            "ី",
+            "ុ",
+            "ូ",
+            "េ",
+            {"width": 1.5, "tap": {"type": "backspace"}}
+          ]
+        },
+        {
+          "keys": [
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            ",",
+            {"width": 5, "tap": {"type": "space"}},
+            ".",
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shift",
+      "rows": [
+        {"keys": ["ឹ", "ឺ", "ួ", "ើ", "ឿ", "ៀ", "ែ", "ៃ", "ោ", "ៅ"]},
+        {"keys": ["ំ", "ះ", "ៈ", "់", "៉", "៊", "៍", "៌", "៎", "៏"]},
+        "ឥឦឧឩឪឫឬឭឮឯ",
+        {
+          "keys": [
+            {"label": "⇧", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "base"}},
+            "ឰឱឳ។៕៖ៗ៛",
+            {"width": 1.5, "tap": {"type": "backspace"}}
+          ]
+        },
+        {
+          "keys": [
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            ",",
+            {"width": 5, "tap": {"type": "space"}},
+            ".",
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "name": "da",
+  "language": "da",
+  "base": "qwerty",
+  "accents": {"e": "éè", "o": "öó", "a": "äá"},
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        "qwertyuiopå",
+        "asdfghjklæø",
+        null,
+        {
+          "keys": [
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            ",",
+            {"width": 5, "tap": {"type": "space"}},
+            ".",
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    }
+  ]
+}

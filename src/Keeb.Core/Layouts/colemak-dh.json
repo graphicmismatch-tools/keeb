@@ -1,0 +1,15 @@
+{
+  "name": "colemak-dh",
+  "language": "en",
+  "base": "qwerty",
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        "qwfpbjluy'",
+        "arstgmneio",
+        {"keys": [{"width": 1.5, "tap": {"type": "shift"}}, "zxcdvkh", {"width": 1.5, "tap": {"type": "backspace"}}]}
+      ]
+    }
+  ]
+}

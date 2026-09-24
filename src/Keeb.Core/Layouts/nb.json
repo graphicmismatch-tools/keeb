@@ -1,0 +1,26 @@
+{
+  "name": "nb",
+  "language": "nb",
+  "base": "qwerty",
+  "accents": {"e": "éèê", "o": "òóô", "a": "äà"},
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        "qwertyuiopå",
+        "asdfghjkløæ",
+        null,
+        {
+          "keys": [
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            ",",
+            {"width": 5, "tap": {"type": "space"}},
+            ".",
+            {"width": 1.5, "tap": {"type": "enter"}}
+          ]
+        }
+      ]
+    }
+  ]
+}
