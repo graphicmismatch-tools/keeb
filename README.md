@@ -33,9 +33,11 @@ dotnet build src/Keeb.App -t:InstallAndroidDependencies -f net10.0-android \
   -p:AndroidSdkDirectory=$AndroidSdkDirectory -p:AcceptAndroidSDKLicenses=True
 
 dotnet test                                        # core tests
-dotnet build src/Keeb.App -f net10.0-android       # → src/Keeb.App/bin/Debug/net10.0-android/dev.keeb.app-Signed.apk
-.android-sdk/platform-tools/adb install -r src/Keeb.App/bin/Debug/net10.0-android/dev.keeb.app-Signed.apk
+dotnet publish src/Keeb.App -f net10.0-android -c Release -p:AndroidPackageFormat=apk
+.android-sdk/platform-tools/adb install -r src/Keeb.App/bin/Release/net10.0-android/publish/dev.keeb.app-Signed.apk
 ```
+
+Use the Release build. A Debug build installed with plain `adb install` leaves out the app's assemblies, so it won't start.
 
 To start using it, open the **keeb** app and tap **Enable keeb in system settings**. Then tap **Switch keyboard**, and choose which layouts the 🌐 key cycles through.
 
