@@ -219,7 +219,7 @@ public sealed class KeyboardState
         CapsLockAction => "⇪",
         BackspaceAction => "⌫",
         EnterAction => "⏎",
-        SpaceAction => "",
+        SpaceAction => Layout.Name, // like Gboard: the space bar says which layout is active
         LayerAction l => l.Target,
         NextLayoutAction => "🌐",
         ToggleFeatureAction f => f.Feature.ToString(),

@@ -71,10 +71,12 @@ public sealed class KeyboardDrawable : IDrawable
             canvas.DrawRoundedRectangle(rect, Radius);
         }
 
-        float size = MathF.Min(rect.Height * 0.42f, rect.Width * 0.5f);
+        var label = KeyLabel(key);
+        float size = FitSize(label, rect.Width, rect.Height * 0.42f);
         canvas.FontColor = C(theme.Text);
         canvas.FontSize = size;
-        canvas.DrawString(KeyLabel(key), rect, HorizontalAlignment.Center, VerticalAlignment.Center);
+        canvas.DrawString(label, rect, HorizontalAlignment.Center, VerticalAlignment.Center);
+        size = MathF.Min(rect.Height * 0.42f, rect.Width * 0.5f); // hints scale with the key, not the label
 
         canvas.FontColor = C(theme.HintText);
         canvas.FontSize = size * 0.45f;
@@ -96,6 +98,13 @@ public sealed class KeyboardDrawable : IDrawable
         }
     }
 
+    /// <summary>Largest font size up to max that fits the label on one line (≈0.6 em per character).</summary>
+    static float FitSize(string label, float width, float max)
+    {
+        int n = Math.Max(1, System.Globalization.StringInfo.ParseCombiningCharacters(label).Length);
+        return MathF.Min(max, width * 0.85f / (n * 0.6f));
+    }
+
     static (float dx, float dy) Offset(FlickDir d) => d switch
     {
         FlickDir.N => (0, -1), FlickDir.NE => (1, -1), FlickDir.E => (1, 0), FlickDir.SE => (1, 1),
@@ -112,8 +121,9 @@ public sealed class KeyboardDrawable : IDrawable
             canvas.FillColor = C(i == p.Choice ? theme.Accent : theme.Popup);
             canvas.FillRoundedRectangle(cell, Radius);
             canvas.FontColor = C(theme.Text);
-            canvas.FontSize = MathF.Min(c.H, c.W) * 0.45f;
-            canvas.DrawString(ActionLabel(items[i]), cell, HorizontalAlignment.Center, VerticalAlignment.Center);
+            var text = ActionLabel(items[i]);
+            canvas.FontSize = FitSize(text, c.W, c.H * 0.45f);
+            canvas.DrawString(text, cell, HorizontalAlignment.Center, VerticalAlignment.Center);
         }
     }
 
@@ -125,8 +135,9 @@ public sealed class KeyboardDrawable : IDrawable
         canvas.FillColor = C(theme.Popup);
         canvas.FillRoundedRectangle(cell, Radius);
         canvas.FontColor = C(theme.Text);
-        canvas.FontSize = r.H * 0.5f;
-        canvas.DrawString(KeyLabel(box.Key), cell, HorizontalAlignment.Center, VerticalAlignment.Center);
+        var label = KeyLabel(box.Key);
+        canvas.FontSize = FitSize(label, r.W, r.H * 0.5f);
+        canvas.DrawString(label, cell, HorizontalAlignment.Center, VerticalAlignment.Center);
     }
 
     static void DrawTrail(ICanvas canvas, Theme theme, IReadOnlyList<CPoint> path)

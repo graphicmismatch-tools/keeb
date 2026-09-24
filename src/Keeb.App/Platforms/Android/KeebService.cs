@@ -33,7 +33,7 @@ public sealed class KeebService : InputMethodService
     Gestures? gestures;
     readonly KeyboardDrawable drawable = new();
     KeyboardView? view;
-    LinearLayout? bar;
+    LinearLayout? bar, root;
     Handler handler = null!;
     bool ignoreNextSelection, sensitive;
     EditorInfo? editor;
@@ -72,6 +72,9 @@ public sealed class KeebService : InputMethodService
         view = new KeyboardView(this, this) { Drawable = drawable };
         int height = (int)(Resources!.DisplayMetrics!.HeightPixels * (Resources.Configuration!.Orientation == Android.Content.Res.Orientation.Landscape ? 0.45 : 0.32));
         root.AddView(view, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, height));
+        // Android 15 draws the IME edge-to-edge: keep the bottom row clear of the navigation bar.
+        root.SetOnApplyWindowInsetsListener(new NavBarPadding());
+        this.root = root;
         return root;
     }
 
@@ -173,6 +176,9 @@ public sealed class KeebService : InputMethodService
         if (gestures is null) gestures = new Gestures(geo, kb.Effective);
         else { gestures.Geometry = geo; gestures.Settings = kb.Effective; }
         drawable.Geometry = geo;
+        var bg = AColor.ParseColor(kb.Layout.Theme?.Background ?? new Theme().Background);
+        root?.SetBackgroundColor(bg); // fills the nav-bar padding and the empty suggestion strip
+        bar?.SetBackgroundColor(bg);
         drawable.Pointers = gestures.Pointers;
         drawable.KeyPreview = kb.Effective.KeyPreview;
         drawable.ShowLongPressHints = kb.Effective.LongPress;
@@ -199,7 +205,7 @@ public sealed class KeebService : InputMethodService
                 case DeleteText d: ic?.DeleteSurroundingText(d.Length, 0); edited = true; break;
                 case DeleteWordsBackward d: ic?.DeleteSurroundingText(WordsBefore(ic, d.Count), 0); edited = true; break;
                 case SendKey k: SendKeyEffect(ic, k); edited = true; break;
-                case MoveCursor m: for (int n = 0; n < Math.Abs(m.Dx); n++) Key(m.Dx < 0 ? Keycode.DpadLeft : Keycode.DpadRight); break;
+                case MoveCursor m: MoveCursorBy(ic, m.Dx); break;
                 case Enter: DoEnter(ic); edited = true; break;
                 case ShowLayout: if (view is { Width: > 0 } v) Relayout(v.Width, v.Height); break;
                 case Redraw: view?.Invalidate(); break;
@@ -217,6 +223,25 @@ public sealed class KeebService : InputMethodService
         long t = Now;
         ic?.SendKeyEvent(new KeyEvent(t, t, KeyEventActions.Down, code, 0, meta));
         ic?.SendKeyEvent(new KeyEvent(t, t, KeyEventActions.Up, code, 0, meta));
+    }
+
+    /// <summary>
+    /// Moves the caret inside the field. Arrow key events would walk focus out of the field at either end,
+    /// so the position is set directly and clamped, stepping over surrogate pairs.
+    /// </summary>
+    static void MoveCursorBy(IInputConnection? ic, int dx)
+    {
+        var et = ic?.GetExtractedText(new ExtractedTextRequest(), 0);
+        if (et?.Text is null) return;
+        var text = et.Text.ToString();
+        int pos = Math.Clamp(et.StartOffset + et.SelectionEnd, 0, et.StartOffset + text.Length);
+        for (int n = 0; n < Math.Abs(dx); n++)
+        {
+            int i = pos - et.StartOffset;
+            if (dx < 0 && i > 0) pos -= i > 1 && char.IsLowSurrogate(text[i - 1]) && char.IsHighSurrogate(text[i - 2]) ? 2 : 1;
+            else if (dx > 0 && i < text.Length) pos += i + 1 < text.Length && char.IsHighSurrogate(text[i]) ? 2 : 1;
+        }
+        ic!.SetSelection(pos, pos);
     }
 
     static int WordsBefore(IInputConnection? ic, int count)
@@ -297,6 +322,16 @@ public sealed class KeebService : InputMethodService
         }
     }
 
+
+    sealed class NavBarPadding : Java.Lang.Object, AView.IOnApplyWindowInsetsListener
+    {
+        public WindowInsets OnApplyWindowInsets(AView v, WindowInsets insets)
+        {
+            int bottom = OperatingSystem.IsAndroidVersionAtLeast(30) ? insets.GetInsets(WindowInsets.Type.NavigationBars()).Bottom : insets.SystemWindowInsetBottom;
+            v.SetPadding(0, 0, 0, bottom);
+            return insets;
+        }
+    }
 
     sealed class KeyboardView(Context context, KeebService ime) : PlatformGraphicsView(context)
     {
