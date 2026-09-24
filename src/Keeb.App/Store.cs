@@ -1,0 +1,118 @@
+using Keeb.Core;
+using Keeb.Core.Composers;
+using Layout = Keeb.Core.Layout;
+
+namespace Keeb.App;
+
+/// <summary>
+/// Everything keeb persists, as plain files in the app's private dir (shared by the settings app and the IME):
+///   settings.json, layouts/NAME.json (user layouts, override built-ins by name),
+///   dict/LANG.txt (imported word lists, replace the built-in), conv/NAME.* (imported SKK/CEDICT), learned/LANG.txt.
+/// </summary>
+public sealed class Store(string dir)
+{
+    string P(params string[] parts) => Path.Combine([dir, .. parts]);
+    string SettingsPath => P("settings.json");
+
+    public DateTime Stamp => new[] { SettingsPath, P("layouts"), P("dict"), P("conv") }
+        .Select(p => File.Exists(p) ? File.GetLastWriteTimeUtc(p) : Directory.Exists(p) ? Directory.GetLastWriteTimeUtc(p) : default)
+        .Max();
+
+    public Settings LoadSettings() =>
+        File.Exists(SettingsPath) ? Json.LoadSettings(File.ReadAllText(SettingsPath)) : new Settings { EnabledLayouts = ["qwerty"] };
+
+    public void Save(Settings s) => Write(SettingsPath, Json.Save(s));
+
+    public IEnumerable<string> UserLayoutNames =>
+        Directory.Exists(P("layouts")) ? Directory.EnumerateFiles(P("layouts"), "*.json").Select(Path.GetFileNameWithoutExtension).OfType<string>().Order() : [];
+
+    public IEnumerable<string> LayoutNames => UserLayoutNames.Union(Json.BuiltinLayoutNames).Order();
+
+    public bool IsUserLayout(string name) => File.Exists(P("layouts", name + ".json"));
+
+    /// <summary>A user layout wins over the built-in of the same name; bases resolve the same way.</summary>
+    public Layout? Layout(string name)
+    {
+        var path = P("layouts", name + ".json");
+        if (File.Exists(path)) return Json.LoadLayout(File.ReadAllText(path), Layout);
+        return Json.BuiltinLayoutNames.Contains(name) ? Json.BuiltinLayout(name) : null;
+    }
+
+    public List<Layout> EnabledLayouts(Settings s)
+    {
+        var list = s.EnabledLayouts.Select(n => { try { return Layout(n); } catch { return null; } }).OfType<Layout>().ToList();
+        return list.Count > 0 ? list : [Json.BuiltinLayout("qwerty")];
+    }
+
+    public void Save(Layout layout) => Write(P("layouts", Safe(layout.Name) + ".json"), Json.Save(layout));
+    public void DeleteLayout(string name) => File.Delete(P("layouts", name + ".json"));
+
+    /// <summary>Validates before saving so a bad import never breaks the keyboard.</summary>
+    public Layout ImportLayout(string json)
+    {
+        var layout = Json.LoadLayout(json, Layout);
+        if (layout.Validate() is [_, ..] errors) throw new FormatException(string.Join("\n", errors));
+        Save(layout);
+        return layout;
+    }
+
+    // ---- Dictionaries ----
+
+    readonly List<Dictionary> loaded = [];
+
+    /// <summary>For KeyboardState: an imported list or the built-in one, plus the user's learned words.</summary>
+    public Dictionary? Dictionary(string language)
+    {
+        var lang = Words.PrimaryTag(language);
+        var imported = P("dict", lang + ".txt");
+        var d = File.Exists(imported) ? ParseWordList(File.ReadAllText(imported), lang) : Json.BuiltinDictionary(lang);
+        if (d is null) return null;
+        if (File.Exists(P("learned", lang + ".txt"))) d.ImportUserWords(File.ReadAllText(P("learned", lang + ".txt")));
+        lock (loaded) loaded.Add(d);
+        return d;
+    }
+
+    /// <summary>Accepts "word&lt;TAB&gt;freq", "word freq" or AOSP combined ("word=foo,f=123").</summary>
+    public static Dictionary ParseWordList(string text, string lang) =>
+        text.Contains(" word=") || text.StartsWith("dictionary=") ? Core.Dictionary.ParseAospCombined(text, lang)
+        : Core.Dictionary.Parse(text, lang);
+
+    public void ImportWordList(string lang, string text)
+    {
+        ParseWordList(text, lang); // throws on garbage before we overwrite anything
+        Write(P("dict", Words.PrimaryTag(lang) + ".txt"), text);
+    }
+
+    public void SaveLearned()
+    {
+        lock (loaded)
+            foreach (var d in loaded.Where(d => d.UserWords.Count > 0))
+                Write(P("learned", d.Language + ".txt"), d.ExportUserWords());
+    }
+
+    public void ForgetLearned() { if (Directory.Exists(P("learned"))) Directory.Delete(P("learned"), true); }
+
+    /// <summary>Imported SKK (ja) / CEDICT (zh-pinyin) file if present, else the bundled table.</summary>
+    public ConversionDictionary? Conversion(string name)
+    {
+        if (File.Exists(P("conv", name + ".skk"))) return ConversionDictionary.ParseSkk(File.ReadAllText(P("conv", name + ".skk")));
+        if (File.Exists(P("conv", name + ".cedict"))) return ConversionDictionary.ParseCedict(File.ReadAllText(P("conv", name + ".cedict")));
+        return Json.BuiltinConversion(name);
+    }
+
+    public void ImportConversion(string name, string format, string text)
+    {
+        _ = format == "skk" ? ConversionDictionary.ParseSkk(text) : ConversionDictionary.ParseCedict(text);
+        Write(P("conv", $"{name}.{format}"), text);
+    }
+
+    static string Safe(string name) => string.Concat(name.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' ? c : '_'));
+
+    static void Write(string path, string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var tmp = path + ".tmp";
+        File.WriteAllText(tmp, text);
+        File.Move(tmp, path, true); // atomic: the IME never reads a half-written file
+    }
+}

@@ -70,4 +70,9 @@
 		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
 	</ItemGroup>
 
+	<ItemGroup>
+	  <ProjectReference Include="..\Keeb.Core\Keeb.Core.csproj" />
+	  <ProjectReference Include="..\Keeb.Render\Keeb.Render.csproj" />
+	</ItemGroup>
+
 </Project>

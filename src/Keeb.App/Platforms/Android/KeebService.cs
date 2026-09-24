@@ -1,0 +1,310 @@
+using Android.App;
+using Android.Content;
+using Android.InputMethodServices;
+using Android.Media;
+using Android.OS;
+using Android.Text;
+using Android.Views;
+using Android.Views.InputMethods;
+using Android.Widget;
+using Keeb.Core;
+using Keeb.Render;
+using Microsoft.Maui.Graphics.Platform;
+using AColor = Android.Graphics.Color;
+using AView = Android.Views.View;
+using Effect = Keeb.Core.Effect;
+using Keycode = Android.Views.Keycode;
+using Orientation = Android.Widget.Orientation;
+
+namespace Keeb.App;
+
+/// <summary>
+/// The IME. A thin shell: touches go to Keeb.Core Gestures → KeyboardState, Effects come back and are applied to
+/// the InputConnection; drawing is Keeb.Render's KeyboardDrawable. No MAUI runtime is loaded here.
+/// </summary>
+[Service(Name = "dev.keeb.app.KeebService", Label = "keeb", Permission = "android.permission.BIND_INPUT_METHOD", Exported = true)]
+[IntentFilter(["android.view.InputMethod"])]
+[MetaData("android.view.im", Resource = "@xml/method")]
+public sealed class KeebService : InputMethodService
+{
+    Store store = null!;
+    DateTime stamp;
+    KeyboardState? kb;
+    Gestures? gestures;
+    readonly KeyboardDrawable drawable = new();
+    KeyboardView? view;
+    LinearLayout? bar;
+    Handler handler = null!;
+    bool ignoreNextSelection, sensitive;
+    EditorInfo? editor;
+    float density = 1;
+
+    static long Now => SystemClock.UptimeMillis();
+
+    public override void OnCreate()
+    {
+        base.OnCreate();
+        store = new Store(FilesDir!.AbsolutePath);
+        handler = new Handler(Looper.MainLooper!);
+        density = Resources!.DisplayMetrics!.Density;
+        Build();
+    }
+
+    void Build()
+    {
+        stamp = store.Stamp;
+        var settings = store.LoadSettings();
+        var layouts = store.EnabledLayouts(settings);
+        // Number/phone fields jump to the numpad even when it isn't in the globe cycle.
+        if (layouts.All(l => l.Name != "numpad") && store.Layout("numpad") is { } numpad) layouts.Add(numpad);
+        // ponytail: dictionaries load on the UI thread on first use of a language (Mozc ja ~1-2 s); move to a Task if it janks.
+        kb = new KeyboardState(layouts, settings, store.Dictionary, store.Conversion);
+        drawable.KeyLabel = k => k.Tap is EnterAction ? EnterLabel() : kb.LabelFor(k);
+        drawable.ActionLabel = kb.LabelFor;
+    }
+
+    public override AView OnCreateInputView()
+    {
+        var root = new LinearLayout(this) { Orientation = Orientation.Vertical };
+        bar = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        root.AddView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, (int)(40 * density)));
+        view = new KeyboardView(this, this) { Drawable = drawable };
+        int height = (int)(Resources!.DisplayMetrics!.HeightPixels * (Resources.Configuration!.Orientation == Android.Content.Res.Orientation.Landscape ? 0.45 : 0.32));
+        root.AddView(view, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, height));
+        return root;
+    }
+
+    public override void OnStartInputView(EditorInfo? info, bool restarting)
+    {
+        base.OnStartInputView(info, restarting);
+        if (store.Stamp != stamp) Build(); // the settings app changed something
+        editor = info;
+        var type = info?.InputType ?? InputTypes.Null;
+        var cls = type & InputTypes.MaskClass;
+        var variation = type & InputTypes.MaskVariation;
+        sensitive = variation is InputTypes.TextVariationPassword or InputTypes.TextVariationVisiblePassword or InputTypes.TextVariationWebPassword
+            || (cls == InputTypes.ClassNumber && variation == InputTypes.NumberVariationPassword)
+            || (type & InputTypes.TextFlagNoSuggestions) != 0
+            || ((info?.ImeOptions ?? 0) & (ImeFlags)0x1000000) != 0; // IME_FLAG_NO_PERSONALIZED_LEARNING
+        Apply(kb!.StartInput(sensitive));
+        if (cls is InputTypes.ClassNumber or InputTypes.ClassPhone or InputTypes.ClassDatetime)
+        {
+            int numpad = kb.Layouts.ToList().FindIndex(l => l.Name == "numpad");
+            if (numpad >= 0) Apply(kb.SelectLayout(numpad));
+        }
+        handler.RemoveCallbacksAndMessages(null);
+        Tick();
+    }
+
+    public override void OnFinishInputView(bool finishingInput)
+    {
+        base.OnFinishInputView(finishingInput);
+        handler.RemoveCallbacksAndMessages(null);
+        if (!sensitive) store.SaveLearned();
+    }
+
+    public override void OnUpdateSelection(int oldSelStart, int oldSelEnd, int newSelStart, int newSelEnd, int candidatesStart, int candidatesEnd)
+    {
+        base.OnUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd);
+        // ponytail: "was this our own edit?" is one flag per batch; a field that reformats text on its own can slip through.
+        if (ignoreNextSelection) { ignoreNextSelection = false; return; }
+        if (kb is not null && (newSelStart != newSelEnd || candidatesStart < 0 || newSelEnd != candidatesEnd)) Apply(kb.Reset());
+    }
+
+    void Tick()
+    {
+        if (kb is null || gestures is null) { handler.PostDelayed(Tick, 30); return; }
+        long ms = Now;
+        foreach (var g in gestures.Tick(ms)) OnGesture(g);
+        Apply(kb.Tick(ms));
+        handler.PostDelayed(Tick, 30);
+    }
+
+    // ---- Touch ----
+
+    internal void OnTouch(MotionEvent e)
+    {
+        if (gestures is null) return;
+        int i = e.ActionIndex;
+        float X(int idx) => e.GetX(idx) / density;
+        float Y(int idx) => e.GetY(idx) / density;
+        long ms = e.EventTime;
+        switch (e.ActionMasked)
+        {
+            case MotionEventActions.Down or MotionEventActions.PointerDown:
+                Feed(gestures.Down(e.GetPointerId(i), X(i), Y(i), ms));
+                break;
+            case MotionEventActions.Move:
+                for (int p = 0; p < e.PointerCount; p++) Feed(gestures.Move(e.GetPointerId(p), X(p), Y(p), ms));
+                break;
+            case MotionEventActions.Up or MotionEventActions.PointerUp:
+                Feed(gestures.Up(e.GetPointerId(i), X(i), Y(i), ms));
+                break;
+            case MotionEventActions.Cancel:
+                for (int p = 0; p < e.PointerCount; p++) Feed(gestures.Up(e.GetPointerId(p), X(p), Y(p), ms));
+                break;
+        }
+        view?.Invalidate();
+    }
+
+    void Feed(List<Gesture> list) { foreach (var g in list) OnGesture(g); }
+
+    void OnGesture(Gesture g)
+    {
+        if (g.Kind == GestureKind.Press)
+        {
+            if (kb!.Effective.Haptics) view?.PerformHapticFeedback(FeedbackConstants.KeyboardTap);
+            if (kb.Effective.Sound) (GetSystemService(AudioService) as AudioManager)?.PlaySoundEffect(SoundEffect.KeyClick);
+        }
+        Apply(kb!.Handle(g));
+        view?.Invalidate();
+    }
+
+    internal void OnSizeChanged(int w, int h)
+    {
+        if (kb is null || w == 0 || h == 0) return;
+        Relayout(w, h);
+    }
+
+    void Relayout(int w, int h)
+    {
+        var geo = new Geometry(kb!.Layout, kb.Layer.Id, w / density, h / density);
+        kb.Geometry = geo;
+        if (gestures is null) gestures = new Gestures(geo, kb.Effective);
+        else { gestures.Geometry = geo; gestures.Settings = kb.Effective; }
+        drawable.Geometry = geo;
+        drawable.Pointers = gestures.Pointers;
+        drawable.KeyPreview = kb.Effective.KeyPreview;
+        drawable.ShowLongPressHints = kb.Effective.LongPress;
+        drawable.ShowFlickHints = kb.Effective.Flick;
+        view?.Invalidate();
+    }
+
+    // ---- Effects → editor ----
+
+    void Apply(List<Effect> effects)
+    {
+        if (effects.Count == 0) return;
+        var ic = CurrentInputConnection;
+        bool edited = false;
+        ic?.BeginBatchEdit();
+        foreach (var fx in effects)
+        {
+            switch (fx)
+            {
+                case Commit c: ic?.CommitText(c.Text, 1); edited = true; break;
+                case SetComposing s: ic?.SetComposingText(s.Text, 1); edited = true; break;
+                case FinishComposing: ic?.FinishComposingText(); break;
+                case DeleteBackward d: for (int n = 0; n < d.Count; n++) Key(Keycode.Del); edited = true; break;
+                case DeleteText d: ic?.DeleteSurroundingText(d.Length, 0); edited = true; break;
+                case DeleteWordsBackward d: ic?.DeleteSurroundingText(WordsBefore(ic, d.Count), 0); edited = true; break;
+                case SendKey k: SendKeyEffect(ic, k); edited = true; break;
+                case MoveCursor m: for (int n = 0; n < Math.Abs(m.Dx); n++) Key(m.Dx < 0 ? Keycode.DpadLeft : Keycode.DpadRight); break;
+                case Enter: DoEnter(ic); edited = true; break;
+                case ShowLayout: if (view is { Width: > 0 } v) Relayout(v.Width, v.Height); break;
+                case Redraw: view?.Invalidate(); break;
+                case Suggestions s: ShowSuggestions(s); break;
+                case SettingsChanged s: store.Save(s.Settings); stamp = store.Stamp; if (view is { Width: > 0 } sv) Relayout(sv.Width, sv.Height); break;
+            }
+        }
+        ic?.EndBatchEdit();
+        if (edited) ignoreNextSelection = true;
+    }
+
+    void Key(Keycode code, MetaKeyStates meta = 0)
+    {
+        var ic = CurrentInputConnection;
+        long t = Now;
+        ic?.SendKeyEvent(new KeyEvent(t, t, KeyEventActions.Down, code, 0, meta));
+        ic?.SendKeyEvent(new KeyEvent(t, t, KeyEventActions.Up, code, 0, meta));
+    }
+
+    static int WordsBefore(IInputConnection? ic, int count)
+    {
+        var text = ic?.GetTextBeforeCursor(256, 0)?.ToString() ?? "";
+        int i = text.Length;
+        for (int n = 0; n < count && i > 0; n++)
+        {
+            while (i > 0 && char.IsWhiteSpace(text[i - 1])) i--;
+            while (i > 0 && !char.IsWhiteSpace(text[i - 1])) i--;
+        }
+        return text.Length - i;
+    }
+
+    void SendKeyEffect(IInputConnection? ic, SendKey k)
+    {
+        MetaKeyStates meta = 0;
+        if (k.Mods.HasFlag(Mods.Ctrl)) meta |= MetaKeyStates.CtrlOn | MetaKeyStates.CtrlLeftOn;
+        if (k.Mods.HasFlag(Mods.Alt)) meta |= MetaKeyStates.AltOn | MetaKeyStates.AltLeftOn;
+        if (k.Mods.HasFlag(Mods.Meta)) meta |= MetaKeyStates.MetaOn | MetaKeyStates.MetaLeftOn;
+        if (Enum.TryParse<KeyCode>(k.Code, out var named)) { Key(Map(named), meta); return; }
+        if (meta == 0) { ic?.CommitText(k.Code, 1); return; }
+        // A character with modifiers (Ctrl+C): find its key through the virtual key map.
+        var events = KeyCharacterMap.Load(-1)!.GetEvents(k.Code.ToLowerInvariant().ToCharArray());
+        var down = events?.FirstOrDefault(e => e.Action == KeyEventActions.Down);
+        if (down is not null) Key(down.KeyCode, meta);
+        else ic?.CommitText(k.Code, 1);
+    }
+
+    static Keycode Map(KeyCode c) => c switch
+    {
+        KeyCode.Left => Keycode.DpadLeft, KeyCode.Right => Keycode.DpadRight, KeyCode.Up => Keycode.DpadUp, KeyCode.Down => Keycode.DpadDown,
+        KeyCode.Home => Keycode.MoveHome, KeyCode.End => Keycode.MoveEnd, KeyCode.PageUp => Keycode.PageUp, KeyCode.PageDown => Keycode.PageDown,
+        KeyCode.Tab => Keycode.Tab, KeyCode.Esc => Keycode.Escape, KeyCode.Delete => Keycode.ForwardDel, KeyCode.Insert => Keycode.Insert,
+        >= KeyCode.F1 and <= KeyCode.F12 => Keycode.F1 + (c - KeyCode.F1),
+        _ => Keycode.Unknown,
+    };
+
+    ImeAction EditorAction => editor is null ? ImeAction.None
+        : (editor.ImeOptions & ImeFlags.NoEnterAction) != 0 ? ImeAction.None
+        : (ImeAction)((int)editor.ImeOptions & (int)ImeAction.ImeMaskAction);
+
+    void DoEnter(IInputConnection? ic)
+    {
+        bool multiline = editor is not null && (editor.InputType & InputTypes.TextFlagMultiLine) != 0;
+        var action = EditorAction;
+        if (!multiline && action is not (ImeAction.None or ImeAction.Unspecified)) ic?.PerformEditorAction(action);
+        else Key(Keycode.Enter);
+    }
+
+    string EnterLabel() => EditorAction switch
+    {
+        ImeAction.Go => "Go", ImeAction.Search => "🔍", ImeAction.Send => "Send", ImeAction.Next => "Next",
+        ImeAction.Done => "Done", ImeAction.Previous => "Prev", _ => "⏎",
+    };
+
+    // ---- Suggestion strip ----
+
+    void ShowSuggestions(Suggestions s)
+    {
+        if (bar is null) return;
+        bar.RemoveAllViews();
+        var theme = kb!.Layout.Theme ?? new Theme();
+        bar.SetBackgroundColor(AColor.ParseColor(theme.Background));
+        for (int i = 0; i < Math.Min(3, s.Words.Count); i++)
+        {
+            int index = i;
+            var tv = new TextView(this)
+            {
+                Text = s.Words[i],
+                Gravity = GravityFlags.Center,
+                TextSize = 16,
+            };
+            tv.SetTextColor(AColor.ParseColor(i == s.Highlight ? theme.Accent : theme.Text));
+            if (i == s.Highlight) tv.SetTypeface(null, Android.Graphics.TypefaceStyle.Bold);
+            tv.Click += (_, _) => Apply(kb.PickSuggestion(index));
+            bar.AddView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MatchParent, 1));
+        }
+    }
+
+
+    sealed class KeyboardView(Context context, KeebService ime) : PlatformGraphicsView(context)
+    {
+        public override bool OnTouchEvent(MotionEvent? e) { if (e is not null) ime.OnTouch(e); return true; }
+        protected override void OnSizeChanged(int w, int h, int oldw, int oldh)
+        {
+            base.OnSizeChanged(w, h, oldw, oldh);
+            ime.OnSizeChanged(w, h);
+        }
+    }
+}
