@@ -1,0 +1,166 @@
+# keeb
+
+An on-screen keyboard where the keyboard itself is data, in the spirit of QMK/VIA. Every key, layer, gesture, flick angle, theme and input method is set in a layout file, and you can edit it all visually on the phone. Typing, suggestions and learning happen entirely on the device, and the app does not have the internet permission.
+
+- **Typing styles.** Gboard-style keys with long-press popups, flick keys in the Thumbkey/MessagEase/Japanese 12-key style, and swipe typing.
+- **Suggestions.** A suggestion row with autocomplete and autocorrect. Backspace right after an autocorrect undoes it, and new words are learned.
+- **QMK behaviors.** Layers (MO/TG/TO/OSL), mod-tap, tap-dance, combos, leader sequences, macros, Ctrl/Alt/Meta, arrow keys and F-keys.
+- **Gestures.** Drag on the space bar to move the cursor, and swipe left from backspace to delete whole words.
+- **Languages.** 66 built-in layouts across Latin, Cyrillic, Greek, Hebrew, Arabic, Persian, Urdu, 9 Indic scripts, Thai, Burmese, Khmer, Amharic, Georgian, Armenian, Korean, Japanese and Chinese.
+- **On/off switches.** Every feature can be turned off: suggestions, autocorrect, swipe, flick, long-press, learning, haptics, sound, key preview, space trackpad and behaviors.
+- **Privacy.** In password fields, and in fields that ask for no suggestions or no personalized learning, suggestions, swipe and learning are always off, whatever the switches say.
+
+## Layout of the repo
+
+| Project | What it is |
+|---|---|
+| `src/Keeb.Core` | All the logic, in plain .NET with no platform code: layouts, gestures, behaviors, composers, dictionaries, swipe and settings. The iOS version will reuse it unchanged. |
+| `src/Keeb.Render` | `KeyboardDrawable`, which draws the keyboard with Microsoft.Maui.Graphics. The keyboard itself, the editor preview and a future iOS extension all use it. |
+| `src/Keeb.App` | The MAUI app: settings and the visual editor. It also contains the Android keyboard service, `Platforms/Android/KeebService.cs`, which is plain Android code and doesn't load MAUI. |
+| `tests/Keeb.Core.Tests` | xUnit tests for everything in Core. |
+| `tools/build-dicts.cs` | Rebuilds the bundled dictionaries from their sources. |
+
+## Build
+
+The toolchain lives in the repo and is gitignored. You need JDK 17 or newer.
+
+```sh
+curl -sSL https://dot.net/v1/dotnet-install.sh -o .dotnet-install.sh
+bash .dotnet-install.sh --channel 10.0 --install-dir .dotnet
+. ./env.sh
+dotnet workload install maui-android
+dotnet build src/Keeb.App -t:InstallAndroidDependencies -f net10.0-android \
+  -p:AndroidSdkDirectory=$AndroidSdkDirectory -p:AcceptAndroidSDKLicenses=True
+
+dotnet test                                        # core tests
+dotnet build src/Keeb.App -f net10.0-android       # → src/Keeb.App/bin/Debug/net10.0-android/dev.keeb.app-Signed.apk
+.android-sdk/platform-tools/adb install -r src/Keeb.App/bin/Debug/net10.0-android/dev.keeb.app-Signed.apk
+```
+
+To start using it, open the **keeb** app and tap **Enable keeb in system settings**. Then tap **Switch keyboard**, and choose which layouts the 🌐 key cycles through.
+
+## Layout files
+
+A layout is JSON. You can edit it with the visual editor (tap a key to edit it, drag a key to move it), in the editor's JSON page, or by importing a file.
+
+```jsonc
+{
+  "name": "my-de",
+  "language": "de",                 // BCP-47: drives the dictionary, casing and autocorrect rules
+  "base": "qwertz",                 // optional: inherit everything, override below
+  "composer": null,                 // optional input method, see below
+  "accents": { "a": "äàá", "s": "ß" },  // long-press alternatives for plain text keys
+  "flickZones": { "N": { "from": 45, "to": 135 } },  // optional, see "Flick angles"
+  "theme": { "background": "#FF1E1F24", "key": "#FF3A3C43", "accent": "#FF6FA8FF" },
+  "layers": [
+    { "id": "base", "rows": [
+      "qwertzuiopü",                // shorthand: one plain key per character
+      null,                         // with a base: keep the base layout's row
+      { "height": 1, "keys": [
+        { "tap": { "type": "shift" }, "width": 1.5 },
+        "yxcvbnm",
+        { "tap": { "type": "backspace" }, "width": 1.5 }
+      ]}
+    ]}
+  ],
+  "combos":  [ { "keys": ["j", "k"], "action": { "type": "keycode", "code": "Esc" } } ],
+  "leaders": [ { "sequence": "sig", "action": { "type": "text", "text": "— graphicmismatch" } } ]
+}
+```
+
+A key can have these fields:
+- `tap`: what a normal tap does.
+- `label`: the text shown on the key.
+- `width`: in key units.
+- `longPress`: a list of actions for the long-press popup.
+- `flick`: an action for each direction, `N`/`NE`/`E`/`SE`/`S`/`SW`/`W`/`NW`, plus `Return` for a flick out and back.
+- `flickZones`: angle ranges for this key only.
+- `swipeable`: whether swipe typing can start on the key.
+- `behavior`: a mod-tap or tap-dance behavior.
+- `id`: the key's name, used by combos and leader sequences.
+
+Action types are `text`, `keycode`, `shift`, `capslock`, `backspace`, `enter`, `space`, `layer` (with `mode` set to MO/TG/TO/OSL and a `target`), `nextLayout`, `toggleFeature`, `modifier`, `macro`, `unicodeHex`, `leader`, `convert`, `kanaCycle` and `none`.
+
+### Short action syntax (used by the editor)
+
+| Write | Means |
+|---|---|
+| `a`, `ß`, `@@x` | type that text (`@@` types a literal `@`) |
+| `@shift` `@caps` `@bksp` `@enter` `@space` `@next` | the special keys; `@next` is the 🌐 key |
+| `@mo:nav` `@tg:sym` `@to:base` `@osl:sym` | switch layers, with QMK meanings |
+| `@key:Left` `@key:Tab` `@key:F5` | send a key |
+| `@mod:Ctrl` | one-shot modifier |
+| `@toggle:Swipe` | turn a feature on/off from the keyboard |
+| `@macro:h\|i\|@enter` | run a sequence of actions |
+| `@hex` `@leader` `@convert` `@kana` `@none` | Unicode hex entry, leader key, kanji/hanzi convert, the ゛゜小 key, nothing |
+| `@modtap:@mo:nav:200` | a behavior: tap types the key, holding for 200 ms or more gives the hold action |
+| `@dance:a\|b\|c` | a behavior: 1, 2 or 3 taps give different actions |
+
+### Flick angles
+
+By default the eight flick directions each cover 45°. `flickZones` lets you set any direction's angle range, either for the whole layout or for a single key. A key's own zones replace the layout's. Angles are in degrees measured counter-clockwise from east: 0 is east, 90 north, 180 west, 270 south. A range that crosses east is written `315-45`.
+
+A drag that lands in no zone counts as a tap, so gaps between zones act as dead zones. If zones overlap, the first match in the order N, NE, E, SE, S, SW, W, NW wins.
+
+The editor uses the same short form: `N=45-135 E=315-45 S=225-315 W=135-225`.
+
+## Input methods (`composer`)
+
+| Composer | What it does |
+|---|---|
+| `hangul` | Korean 2-beolsik: jamo are combined into syllables as you type |
+| `translit:itrans-hi` | ITRANS phonetic typing, e.g. `namaste` → नमस्ते |
+| `translit:itrans-hi@bn` | The same table output in Bengali; also `@pa` `@gu` `@or` `@ta` `@te` `@kn` `@ml` |
+| `translit:latin-ru`, `translit:sera-am` | Phonetic Russian, and Amharic (Ge'ez) |
+| `telex`, `vni` | Vietnamese, with tone marks placed automatically |
+| `kanakanji:romaji-hiragana` | Japanese: romaji → hiragana → kanji, with candidates shown in the suggestion row |
+| `kanakanji` | Kanji conversion only, for the direct kana layouts (flick and JIS) |
+| `pinyin`, `zhuyin`, `cangjie` | Chinese |
+| `compose` | Dead keys / X11-style compose sequences, e.g. `'` `e` → é |
+| `multitap`, `t9` | Phone keypad: cycle letters by tapping repeatedly, or dictionary-predicted T9 |
+| `morse` | Dot and dash keys; a pause commits the letter |
+| `hex` | Type a Unicode code point in hex |
+
+Composer tables are JSON in `src/Keeb.Core/Composers/`. To add a transliteration scheme, write a new table there.
+
+## Dictionaries
+
+Bundled word lists cover about 37 languages, capped at 20k words each. Japanese conversion uses the Mozc dictionary, and Chinese uses CC-CEDICT and Unihan. `src/Keeb.Core/Dict/SOURCES.md` records where each came from, and `THIRD_PARTY_NOTICES.md` holds the licenses.
+
+To get better suggestions, or to add a language that has none, go to **Settings → Dictionaries → Import word list**. It accepts these formats:
+
+- `word<TAB>frequency` (or separated by a space), one word per line; `#` starts a comment. A higher frequency means a more common word, and a bare word counts as frequency 1.
+- AOSP/HeliBoard `.combined` lists (the lines look like ` word=hello,f=200`). Unzip `.gz` files first.
+
+For Japanese and Chinese, use **Import SKK** or **Import CC-CEDICT**. SKK files are often EUC-JP encoded, so convert them to UTF-8 first (`iconv -f euc-jp -t utf-8`).
+
+Where to get bigger lists (check each file's license before you redistribute it; using a file privately is fine):
+
+| Source | Covers | License |
+|---|---|---|
+| [Helium314/aosp-dictionaries](https://codeberg.org/Helium314/aosp-dictionaries) `wordlists/` | Many languages, in AOSP combined format | Varies per file (Apache, CC-BY, GPL) |
+| [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) `content/2018/<lang>/<lang>_full.txt` | About 60 languages, from subtitles | CC-BY-SA 4.0 |
+| [rspeer/wordfreq](https://github.com/rspeer/wordfreq) | About 40 languages, very clean. Export with `python -c "import wordfreq; [print(w, int(wordfreq.word_frequency(w,'de')*1e9)) for w in wordfreq.top_n_list('de', 100000)]"` | Apache-2.0 (data CC-BY-SA 4.0) |
+| [wolfgarbe/SymSpell](https://github.com/wolfgarbe/SymSpell) `frequency_dictionary_en_82_765.txt` | English | MIT |
+| [skk-dev/dict](https://github.com/skk-dev/dict) `SKK-JISYO.L` | Japanese kana→kanji, larger than the bundled one | GPL-2.0+ (fine to import, not bundled) |
+| [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) | Chinese, full version | CC-BY-SA 4.0 |
+
+Run `dotnet run tools/build-dicts.cs` to rebuild the bundled data.
+
+## iOS
+
+Core and Render are plain .NET, so an iOS keyboard extension is a thin shell. It would be a `net10.0-ios` app-extension project that hosts `KeyboardDrawable` in a `PlatformGraphicsView`, sends touches to `Gestures` and `KeyboardState`, and applies the resulting effects through `textDocumentProxy`. Keyboard extensions have a strict memory limit, and the Japanese dictionary loads as tens of MB, so it would need a slimmer on-disk index there.
+
+## Roadmap
+
+- **Chorded input** (GKOS, ASETNIOP), **braille** 6-dot typing, **8VIM**-style circle gestures, and **Plover steno** dictionaries. These fit the existing structure: multi-finger tracking and composers are already in place.
+- **Better conversion**: editing segment boundaries for kana→kanji, and SKK okuri-ari entries.
+- **Faster lookups**: trie-based candidate search for swipe and corrections. Right now they scan the whole word list, which is marked `ponytail:` in the code.
+- **Out of scope**, each for one reason:
+  - **Dasher** is a whole different interface.
+  - **Handwriting** needs an on-device ML model.
+  - **Voice** isn't on-device on most phones.
+
+## License
+
+MIT © graphicmismatch. Bundled data keeps its own license; see `THIRD_PARTY_NOTICES.md`.
