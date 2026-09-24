@@ -38,6 +38,7 @@ public sealed class KeebService : InputMethodService
     bool ignoreNextSelection, sensitive;
     EditorInfo? editor;
     float density = 1;
+    int? textLayout; // the layout to return to after a number field
 
     static long Now => SystemClock.UptimeMillis();
 
@@ -87,11 +88,10 @@ public sealed class KeebService : InputMethodService
             || (type & InputTypes.TextFlagNoSuggestions) != 0
             || ((info?.ImeOptions ?? 0) & (ImeFlags)0x1000000) != 0; // IME_FLAG_NO_PERSONALIZED_LEARNING
         Apply(kb!.StartInput(sensitive));
-        if (cls is InputTypes.ClassNumber or InputTypes.ClassPhone or InputTypes.ClassDatetime)
-        {
-            int numpad = kb.Layouts.ToList().FindIndex(l => l.Name == "numpad");
-            if (numpad >= 0) Apply(kb.SelectLayout(numpad));
-        }
+        int numpad = kb.Layouts.ToList().FindIndex(l => l.Name == "numpad");
+        bool numeric = cls is InputTypes.ClassNumber or InputTypes.ClassPhone or InputTypes.ClassDatetime;
+        if (numeric && numpad >= 0 && kb.LayoutIndex != numpad) { textLayout = kb.LayoutIndex; Apply(kb.SelectLayout(numpad)); }
+        else if (!numeric && kb.LayoutIndex == numpad && textLayout is { } back) { textLayout = null; Apply(kb.SelectLayout(back)); }
         handler.RemoveCallbacksAndMessages(null);
         Tick();
     }

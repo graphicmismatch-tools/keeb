@@ -49,3 +49,20 @@ public class GeometryTests
         Assert.Empty(sym.Centers);
     }
 }
+
+public class PopupTests
+{
+    [Fact]
+    public void PopupAtTheRightEdgeStaysOnScreenAndPicksWhatIsDrawn()
+    {
+        var qwerty = Json.BuiltinLayout("qwerty");
+        var geo = new Geometry(qwerty, "base", 1000, 400);
+        var p = geo.Keys.First(k => k.Key.Tap is TextAction { Text: "p" });
+        var cells = Enumerable.Range(0, 6).Select(i => geo.PopupCell(p, 6, i)).ToList();
+        Assert.All(cells, c => Assert.True(c.X >= 0 && c.X + c.W <= 1000.01f));
+        for (int i = 0; i < 6; i++) Assert.Equal(i, geo.PopupChoice(p, 6, cells[i].Center.X));
+        // More items than fit across: cells shrink instead of running off.
+        var many = Enumerable.Range(0, 30).Select(i => geo.PopupCell(p, 30, i)).ToList();
+        Assert.True(many[^1].X + many[^1].W <= 1000.01f);
+    }
+}

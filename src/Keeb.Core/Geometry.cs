@@ -103,5 +103,24 @@ public sealed class Geometry
 
     public KeyBox? HitTest(float x, float y) => HitTest(new Point(x, y));
 
+    /// <summary>
+    /// Cell i of a key's long-press popup: a row above the key starting at its X, shifted left so it stays on screen,
+    /// and narrowed if the whole row wouldn't fit. The classifier and every renderer must use this.
+    /// </summary>
+    public Rect PopupCell(KeyBox box, int count, int i)
+    {
+        var r = box.Rect;
+        float w = count * r.W > Width ? Width / count : r.W;
+        float x = Math.Clamp(r.X, 0, MathF.Max(0, Width - count * w));
+        return new Rect(x + i * w, MathF.Max(0, r.Y - r.H), w, r.H);
+    }
+
+    /// <summary>The popup cell under x (clamped to the ends).</summary>
+    public int PopupChoice(KeyBox box, int count, float x)
+    {
+        var first = PopupCell(box, count, 0);
+        return Math.Clamp((int)MathF.Floor((x - first.X) / first.W), 0, count - 1);
+    }
+
     public bool Adjacent(char a, char b) => Neighbors.TryGetValue(a, out var n) && n.Contains(b);
 }

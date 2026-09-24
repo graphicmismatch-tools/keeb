@@ -102,19 +102,17 @@ public sealed class KeyboardDrawable : IDrawable
         FlickDir.S => (0, 1), FlickDir.SW => (-1, 1), FlickDir.W => (-1, 0), _ => (-1, -1),
     };
 
-    // Must match Gestures: popup items start at the key's X, one key width each, selection = floor((x - X) / W).
     void DrawPopup(ICanvas canvas, Theme theme, Geometry geo, Gestures.Pointer p)
     {
         var items = geo.Layout.LongPressFor(p.Box.Key);
-        var r = p.Box.Rect;
-        float y = MathF.Max(0, r.Y - r.H);
         for (int i = 0; i < items.Count; i++)
         {
-            var cell = new RectF(r.X + i * r.W, y, r.W, r.H);
+            var c = geo.PopupCell(p.Box, items.Count, i);
+            var cell = new RectF(c.X, c.Y, c.W, c.H);
             canvas.FillColor = C(i == p.Choice ? theme.Accent : theme.Popup);
             canvas.FillRoundedRectangle(cell, Radius);
             canvas.FontColor = C(theme.Text);
-            canvas.FontSize = r.H * 0.4f;
+            canvas.FontSize = MathF.Min(c.H, c.W) * 0.45f;
             canvas.DrawString(ActionLabel(items[i]), cell, HorizontalAlignment.Center, VerticalAlignment.Center);
         }
     }

@@ -99,7 +99,7 @@ public sealed class Gestures(Geometry geometry, Settings settings)
         switch (ptr.mode)
         {
             case Mode.Popup:
-                ptr.Choice = Math.Clamp((int)MathF.Floor((x - ptr.Box.Rect.X) / ptr.Box.Rect.W), 0, Geometry.Layout.LongPressFor(key).Count - 1);
+                ptr.Choice = Geometry.PopupChoice(ptr.Box, Geometry.Layout.LongPressFor(key).Count, x);
                 break;
             case Mode.Trackpad:
                 int steps = Steps(x - ptr.anchorX);

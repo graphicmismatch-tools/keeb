@@ -92,18 +92,23 @@ public sealed class EditorPage : ContentPage
     {
         undo.Push(Json.Save(layout));
         try { edit(); }
-        catch (Exception e) { layout = Json.LoadLayout(undo.Pop()); _ = DisplayAlertAsync("Invalid", e.Message, "OK"); }
+        catch (Exception e)
+        {
+            Restore(undo.Pop()); // the inspector's closures point at the old objects; rebuild it on the restored ones
+            _ = DisplayAlertAsync("Invalid", e.Message, "OK");
+        }
         Redraw();
     }
 
-    void Undo()
+    void Undo() { if (undo.Count > 0) Restore(undo.Pop()); }
+
+    /// <summary>Reload a snapshot, keeping the same key slot selected.</summary>
+    void Restore(string json)
     {
-        if (undo.Count == 0) return;
-        var keyPos = selected is null ? null : Locate(selected) is { } loc ? (Layer.Rows.IndexOf(loc.row), loc.index) : ((int, int)?)null;
-        layout = Json.LoadLayout(undo.Pop());
+        var slot = selected is not null && Locate(selected) is { } loc ? (Layer.Rows.IndexOf(loc.row), loc.index) : ((int, int)?)null;
+        layout = Json.LoadLayout(json);
         RefreshLayers();
-        // Keep the same slot selected across the reload.
-        Select(keyPos is var (r, k) && r < Layer.Rows.Count && k < Layer.Rows[r].Keys.Count ? Layer.Rows[r].Keys[k] : null);
+        Select(slot is var (r, k) && r < Layer.Rows.Count && k < Layer.Rows[r].Keys.Count ? Layer.Rows[r].Keys[k] : null);
     }
 
     void Redraw()
@@ -151,7 +156,7 @@ public sealed class EditorPage : ContentPage
 
         inspector.Add(Field("Tap", ActionSyntax.Format(key.Tap), s => key.Tap = ActionSyntax.Parse(s)));
         inspector.Add(Field("Label (blank = from tap)", key.Label ?? "", s => key.Label = s.Length == 0 ? null : s));
-        inspector.Add(Field("Width", key.Width.ToString("0.##"), s => key.Width = Math.Clamp(float.Parse(s), 0.1f, 20)));
+        inspector.Add(Field("Width", key.Width.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture), s => key.Width = Math.Clamp(float.Parse(s, System.Globalization.CultureInfo.InvariantCulture), 0.1f, 20)));
         inspector.Add(Field("Long-press (space separated)", string.Join(' ', key.LongPress.Select(ActionSyntax.Format)),
             s => key.LongPress = [.. s.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(ActionSyntax.Parse)]));
         inspector.Add(Field("Behavior (@modtap:@mo:nav:200, @dance:a|b)", ActionSyntax.FormatBehavior(key.Behavior), s => key.Behavior = ActionSyntax.ParseBehavior(s)));
@@ -176,7 +181,7 @@ public sealed class EditorPage : ContentPage
         inspector.Add(Field("Flick angles for this key (blank = layout's). Degrees, 0 = east, counter-clockwise: N=45-135 E=315-45",
             ActionSyntax.FormatZones(key.FlickZones), s => key.FlickZones = ActionSyntax.ParseZones(s)));
 
-        inspector.Add(Field("Row height", row.Height.ToString("0.##"), s => row.Height = Math.Clamp(float.Parse(s), 0.2f, 5)));
+        inspector.Add(Field("Row height", row.Height.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture), s => row.Height = Math.Clamp(float.Parse(s, System.Globalization.CultureInfo.InvariantCulture), 0.2f, 5)));
         inspector.Add(Wrap(
             Btn("+ key ←", () => Insert(0)), Btn("+ key →", () => Insert(1)), Btn("Delete key", () => Change(() => { Locate(key)!.Value.row.Keys.Remove(key); selected = null; }))));
         inspector.Add(Wrap(
