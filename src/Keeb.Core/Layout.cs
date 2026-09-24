@@ -26,6 +26,8 @@ public sealed class Layout
     public List<Layer> Layers { get; set; } = [];
     public List<Combo> Combos { get; set; } = [];
     public List<LeaderSequence> Leaders { get; set; } = [];
+    /// <summary>Angle range of each flick direction for every key (a key's own FlickZones win). Null = eight 45° sectors.</summary>
+    public Dictionary<FlickDir, FlickZone>? FlickZones { get; set; }
 
     public Layer? Find(string id) => Layers.Find(l => l.Id == id);
 
@@ -95,6 +97,8 @@ public sealed class Key
     public Dictionary<FlickDir, KeyAction> Flick { get; set; } = [];
     public bool Swipeable { get; set; }
     public KeyBehavior? Behavior { get; set; }
+    /// <summary>Per-key flick angle ranges; overrides Layout.FlickZones.</summary>
+    public Dictionary<FlickDir, FlickZone>? FlickZones { get; set; }
 
     [JsonIgnore] public string Name => Id ?? Label ?? (Tap as TextAction)?.Text ?? Tap.GetType().Name;
     [JsonIgnore] public bool IsSpacer => Label is null && Tap is NoneAction && Flick.Count == 0;
@@ -102,11 +106,26 @@ public sealed class Key
     /// <summary>What a shorthand string expands to: a text key, swipeable when it's a letter.</summary>
     public static Key Plain(string grapheme) => new() { Tap = new TextAction(grapheme), Swipeable = grapheme.All(Words.IsWordChar) };
 
-    [JsonIgnore] internal bool IsPlain => Tap is TextAction t && Id is null && Label is null && Width == 1 && LongPress.Count == 0
+    [JsonIgnore] internal bool IsPlain => Tap is TextAction t && Id is null && Label is null && Width == 1 && LongPress.Count == 0 && FlickZones is null
         && Flick.Count == 0 && Behavior is null && Words.Graphemes(t.Text).Count == 1 && Swipeable == t.Text.All(Words.IsWordChar);
 }
 
 public enum FlickDir { N, NE, E, SE, S, SW, W, NW, Return }
+
+/// <summary>
+/// Degrees counter-clockwise from east (0 = E, 90 = N, 180 = W, 270 = S), From → To going counter-clockwise,
+/// so {From: 315, To: 45} is the 90° wedge around east; From == To is the whole circle. An angle in no zone is
+/// not a flick (the key taps). When zones overlap, the first matching direction in N, NE, E … order wins.
+/// </summary>
+public sealed record FlickZone(float From, float To)
+{
+    public bool Contains(float deg)
+    {
+        float span = Norm(To - From), off = Norm(deg - From);
+        return span == 0 ? true : off <= span;
+    }
+    public static float Norm(float deg) => ((deg % 360) + 360) % 360;
+}
 
 /// <summary>Colors as "#RRGGBB" or "#AARRGGBB".</summary>
 public sealed class Theme

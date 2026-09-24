@@ -176,3 +176,41 @@ public class GestureTests
         Assert.Equal(new TextAction("a"), Single(g.Up(1, 50, 50, 40)).Key.Tap);
     }
 }
+
+public class FlickZoneTests
+{
+    // One key, 4-way flick (Thumbkey-style). Default sectors would make a NE drag an unbound NE flick;
+    // wide custom zones map it to N, and a gap between zones is a dead zone that taps.
+    static Layout Pad(string zones) => Json.LoadLayout("""
+        {"name":"z","flickZones":ZONES,"layers":[{"id":"base","rows":[{"keys":[
+          {"tap":{"type":"text","text":"o"},"flick":{"N":{"type":"text","text":"n"},"E":{"type":"text","text":"e"}}}]}]}]}
+        """.Replace("ZONES", zones));
+
+    static Gesture Drag(Layout l, double degrees)
+    {
+        var g = new Gestures(new Geometry(l, "base", 100, 100), new Settings());
+        g.Down(1, 50, 50, 0);
+        var r = degrees * Math.PI / 180;
+        return Assert.Single(g.Up(1, 50 + 40 * (float)Math.Cos(r), 50 - 40 * (float)Math.Sin(r), 50));
+    }
+
+    [Fact]
+    public void CustomZonesWidenDirections()
+    {
+        var l = Pad("""{"N":{"from":20,"to":160},"E":{"from":-20,"to":20}}""");
+        Assert.Equal(FlickDir.N, Drag(l, 30).Dir);           // default sectors would say NE
+        Assert.Equal(GestureKind.Flick, Drag(l, 150).Kind);
+        Assert.Equal(FlickDir.E, Drag(l, 350).Dir);           // wraps through 0°
+        Assert.Equal(GestureKind.Tap, Drag(l, 270).Kind);     // no zone: dead zone taps
+    }
+
+    [Fact]
+    public void KeyZonesOverrideLayoutZones()
+    {
+        var l = Pad("""{"N":{"from":80,"to":100}}""");
+        l.Layers[0].Rows[0].Keys[0].FlickZones = new() { [FlickDir.N] = new FlickZone(10, 170) };
+        Assert.Equal(FlickDir.N, Drag(l, 30).Dir);
+        Assert.Equal(l.Name, Json.LoadLayout(Json.Save(l)).Name);
+        Assert.NotNull(Json.LoadLayout(Json.Save(l)).Layers[0].Rows[0].Keys[0].FlickZones);
+    }
+}

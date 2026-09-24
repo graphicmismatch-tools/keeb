@@ -140,9 +140,10 @@ public sealed class Gestures(Geometry geometry, Settings settings)
         if (ptr.mode == Mode.Popup) return [G(GestureKind.LongPress) with { Choice = ptr.Choice }];
         if (IsFlickKey(key))
         {
-            if (ptr.MaxDist >= FlickDistance && d.Length < FlickDistance / 2)
-                return [G(GestureKind.ReturnFlick) with { Dir = Direction(ptr.MaxPoint - ptr.Start) }];
-            if (d.Length >= FlickDistance) return [G(GestureKind.Flick) with { Dir = Direction(d) }];
+            var zones = key.FlickZones ?? Geometry.Layout.FlickZones;
+            if (ptr.MaxDist >= FlickDistance && d.Length < FlickDistance / 2 && Direction(ptr.MaxPoint - ptr.Start, zones) is { } back)
+                return [G(GestureKind.ReturnFlick) with { Dir = back }];
+            if (d.Length >= FlickDistance && Direction(d, zones) is { } dir) return [G(GestureKind.Flick) with { Dir = dir }];
         }
         if (ms - ptr.DownMs >= LongPressMs && HasPopup(key)) return [G(GestureKind.LongPress)];
         return [G(GestureKind.Tap)];
@@ -177,6 +178,18 @@ public sealed class Gestures(Geometry geometry, Settings settings)
     }
 
     int Steps(float distance) => (int)Math.Round(distance / TrackpadStep, 3); // rounding first: 60/30.000002 is 2 steps
+
+    /// <summary>
+    /// The direction whose zone holds the drag's angle, or null for a dead zone. No zones: the default 8 sectors.
+    /// </summary>
+    public static FlickDir? Direction(Point d, IReadOnlyDictionary<FlickDir, FlickZone>? zones)
+    {
+        if (zones is null || zones.Count == 0) return Direction(d);
+        float deg = FlickZone.Norm((float)(Math.Atan2(-d.Y, d.X) * 180 / Math.PI));
+        foreach (var dir in Enum.GetValues<FlickDir>())
+            if (dir != FlickDir.Return && zones.TryGetValue(dir, out var z) && z.Contains(deg)) return dir;
+        return null;
+    }
 
     /// <summary>8 sectors of 45 degrees. Screen y grows downward, so N is dy &lt; 0.</summary>
     public static FlickDir Direction(Point d)
