@@ -605,7 +605,13 @@
               "width": 1.5
             },
             {
-              "width": 3,
+              "tap": {
+                "type": "util",
+                "util": "Clipboard"
+              }
+            },
+            {
+              "width": 2,
               "tap": {
                 "type": "space"
               }

@@ -29,8 +29,8 @@ public sealed record Enter : Effect;
 public sealed record ShowLayout(int LayoutIndex, string LayerId) : Effect;
 /// <summary>Labels changed (shift, modifiers): redraw.</summary>
 public sealed record Redraw : Effect;
-/// <summary>The suggestion strip. Highlight is the autocorrect candidate, or -1.</summary>
-public sealed record Suggestions(IReadOnlyList<string> Words, int Highlight = -1) : Effect;
+/// <summary>The suggestion strip. Highlight is the autocorrect candidate, or -1. Clips: recent copies, which can be many and long.</summary>
+public sealed record Suggestions(IReadOnlyList<string> Words, int Highlight = -1, bool Clips = false) : Effect;
 public sealed record SettingsChanged(Settings Settings) : Effect;
 /// <summary>What the text field is for; email and web address fields get their own keys and no autocorrect.</summary>
 public enum FieldKind { Text, Email, Url }
@@ -66,6 +66,10 @@ public sealed class KeyboardState
     string prevWord = "";               // the word before the cursor, for next-word prediction and learning pairs
     bool spaceFollows;                  // the word was reopened (Resume) and a space already comes after it
     bool predicted;                     // the strip shows next-word predictions
+    bool showingClips;                  // the strip shows clipboard history
+    readonly List<(string Text, long Ms)> clips = [];
+    /// <summary>Clipboard history keeps this many copies, for this long.</summary>
+    public const int ClipLimit = 20, ClipMs = 3_600_000;
     List<string> suggestions = [];
     UnicodeHex? hex;
     Mods oneShot, held;
@@ -239,6 +243,12 @@ public sealed class KeyboardState
     {
         fx = [];
         Suggest?.ForgetRevert();
+        if (showingClips)
+        {
+            if (index < suggestions.Count) { FinishAll(); CommitText(suggestions[index]); }
+            SetSuggestions([]);
+            return fx;
+        }
         if (Composer is not null && index < Composer.Candidates.Count) EmitComposer(Composer.Pick(index));
         else if (index < suggestions.Count)
         {
@@ -263,6 +273,18 @@ public sealed class KeyboardState
         if (!Suggest.Dictionary.Forget(w)) return (fx, null);
         if (word.Length > 0) UpdateSuggestions(); else SetSuggestions([.. suggestions.Where(s => s != w)]);
         return (fx, w);
+    }
+
+    /// <summary>
+    /// Something was copied (the platform filters out clips marked sensitive). Kept in memory only, newest first,
+    /// at most ClipLimit for ClipMs; nothing is kept while clipboard history is off.
+    /// </summary>
+    public void AddClip(string text, long ms)
+    {
+        if (!settings.Clipboard || string.IsNullOrWhiteSpace(text)) return;
+        clips.RemoveAll(c => c.Text == text || ms - c.Ms >= ClipMs);
+        clips.Insert(0, (text, ms));
+        if (clips.Count > ClipLimit) clips.RemoveRange(ClipLimit, clips.Count - ClipLimit);
     }
 
     /// <summary>Switch to Layouts[index] (e.g. the numpad for number fields).</summary>
@@ -406,7 +428,7 @@ public sealed class KeyboardState
         Util.DeleteWord => "⌫ word", Util.DeleteWordForward => "word ⌦", Util.CapsWord => "Caps word", Util.ToggleCase => "Aa",
         Util.Repeat => "Repeat", Util.MacroRecord => "Rec", Util.MacroPlay => "Play", Util.MediaPlayPause => "⏯",
         Util.MediaNext => "⏭", Util.MediaPrevious => "⏮", Util.VolumeUp => "Vol+", Util.VolumeDown => "Vol−", Util.VolumeMute => "Mute",
-        Util.HideKeyboard => "Hide", Util.SwitchKeyboard => "IME", Util.OpenSettings => "Settings",
+        Util.HideKeyboard => "Hide", Util.SwitchKeyboard => "IME", Util.OpenSettings => "Settings", Util.Clipboard => "Clips",
         _ => u.ToString(),
     };
 
@@ -554,6 +576,14 @@ public sealed class KeyboardState
                 fx.Add(new SendKey(u == Util.WordLeft ? "Left" : "Right", Mods | Mods.Ctrl));
                 break;
             case Util.DeleteWord: FinishAll(); fx.Add(new DeleteWordsBackward(1)); break;
+            case Util.Clipboard:
+                FinishAll();
+                clips.RemoveAll(c => now - c.Ms >= ClipMs);
+                if (!Effective.Clipboard || clips.Count == 0) { SetSuggestions([]); break; }
+                suggestions = [.. clips.Select(c => c.Text)];
+                showingClips = true;
+                fx.Add(new Suggestions(suggestions, -1, Clips: true));
+                break;
             default: FinishAll(); fx.Add(new Utility(u)); break; // the platform does the rest
         }
     }
@@ -674,7 +704,7 @@ public sealed class KeyboardState
             : Shift ? [.. words.Select(w => Words.Upper(w[..1], lang) + w[1..])] : words; // shift capitalizes, not SHOUTS
         if (Shift && !Caps) { Shift = autoShift = false; fx.Add(new Redraw()); }
         word = words[0];
-        swiped = true;
+        (swiped, showingClips) = (true, false);
         fx.Add(new SetComposing(word));
         suggestions = words;
         fx.Add(new Suggestions(words, 0));
@@ -710,12 +740,13 @@ public sealed class KeyboardState
             highlight = list.IndexOf(fix);
             if (highlight < 0) { list.Insert(0, fix); highlight = 0; if (list.Count > 3) list.RemoveAt(3); }
         }
-        suggestions = list;
+        (suggestions, showingClips) = (list, false);
         fx.Add(new Suggestions(list, highlight));
     }
 
     void SetSuggestions(List<string> list)
     {
+        showingClips = false;
         suggestions = list;
         fx.Add(new Suggestions(list));
     }

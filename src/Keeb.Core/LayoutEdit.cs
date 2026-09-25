@@ -135,7 +135,7 @@ public static class Keycodes
         var keys = Enum.GetValues<KeyCode>().Select(k => (KeyAction)new KeyCodeAction(k)).ToList();
         var layers = layout.Layers.SelectMany(l => Enum.GetValues<LayerMode>().Select(m => (KeyAction)new LayerAction(m, l.Id)))
             .Append(new NextLayoutAction()).ToList();
-        Util[] editing = [Util.Cut, Util.Copy, Util.Paste, Util.PastePlain, Util.SelectAll, Util.Undo, Util.Redo, Util.Find,
+        Util[] editing = [Util.Cut, Util.Copy, Util.Paste, Util.PastePlain, Util.Clipboard, Util.SelectAll, Util.Undo, Util.Redo, Util.Find,
             Util.WordLeft, Util.WordRight, Util.DeleteWord, Util.DeleteWordForward, Util.CapsWord, Util.ToggleCase];
         Util[] media = [Util.MediaPlayPause, Util.MediaPrevious, Util.MediaNext, Util.VolumeDown, Util.VolumeMute, Util.VolumeUp];
         Util[] system = [Util.Repeat, Util.MacroRecord, Util.MacroPlay, Util.HideKeyboard, Util.SwitchKeyboard, Util.OpenSettings];

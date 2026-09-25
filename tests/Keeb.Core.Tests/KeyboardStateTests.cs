@@ -412,4 +412,31 @@ public class KeyboardStateTests
         Assert.Empty(kb.Resume("the ", false)); // no word before the cursor
         Assert.Empty(New().Resume("the wrold", false)); // no dictionary, nothing to suggest
     }
+
+    [Fact]
+    public void ClipboardHistory()
+    {
+        var kb = New();
+        kb.AddClip("first", 0);
+        kb.AddClip("second", 10);
+        kb.AddClip("first", 20); // copied again: moves to the front
+        var fx = kb.Do(new UtilAction(Util.Clipboard));
+        Assert.Equal(["first", "second"], Assert.Single(fx.OfType<Suggestions>(), s => s.Clips).Words);
+        Assert.Equal("second", Committed(kb.PickSuggestion(1))); // pasted as is: no space, not learned
+        Assert.Empty(kb.CurrentSuggestions);
+
+        kb.Tick(KeyboardState.ClipMs + 30); // an hour later
+        Assert.DoesNotContain(kb.Do(new UtilAction(Util.Clipboard)), e => e is Suggestions { Words.Count: > 0 });
+
+        var password = New();
+        password.AddClip("secret", 0);
+        password.StartInput(inputIsSensitive: true);
+        Assert.DoesNotContain(password.Do(new UtilAction(Util.Clipboard)), e => e is Suggestions { Words.Count: > 0 });
+
+        var off = New();
+        off.Settings = new Settings { Clipboard = false };
+        off.AddClip("nope", 0);
+        off.Settings = new Settings();
+        Assert.DoesNotContain(off.Do(new UtilAction(Util.Clipboard)), e => e is Suggestions { Words.Count: > 0 }); // never kept
+    }
 }

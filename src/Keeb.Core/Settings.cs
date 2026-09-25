@@ -1,6 +1,6 @@
 namespace Keeb.Core;
 
-public enum Feature { Suggestions, Autocorrect, Swipe, Flick, LongPress, Learning, Haptics, Sound, KeyPreview, SpaceTrackpad, Behaviors, AutoCaps, SmartPunctuation, Predictions }
+public enum Feature { Suggestions, Autocorrect, Swipe, Flick, LongPress, Learning, Haptics, Sound, KeyPreview, SpaceTrackpad, Behaviors, AutoCaps, SmartPunctuation, Predictions, Clipboard }
 
 public sealed class Settings
 {
@@ -25,6 +25,8 @@ public sealed class Settings
     public bool SmartPunctuation { get; set; } = true;
     /// <summary>After a word, suggest the next one: from the bundled word pairs and the pairs you type.</summary>
     public bool Predictions { get; set; } = true;
+    /// <summary>Remember recent copies (in memory, for an hour) for the clipboard key.</summary>
+    public bool Clipboard { get; set; } = true;
     /// <summary>Space around every key's face in dp; layouts and keys can override it (Layout.KeyMargin, Key.Margin).</summary>
     /// <summary>Draw the key preview over the pressed key instead of above it.</summary>
     public bool KeyPreviewOnKey { get; set; }
@@ -67,7 +69,7 @@ public sealed class Settings
             Feature.Flick => Flick, Feature.LongPress => LongPress, Feature.Learning => Learning,
             Feature.Haptics => Haptics, Feature.Sound => Sound, Feature.KeyPreview => KeyPreview,
             Feature.SpaceTrackpad => SpaceTrackpad, Feature.Behaviors => Behaviors,
-            Feature.AutoCaps => AutoCaps, Feature.SmartPunctuation => SmartPunctuation, Feature.Predictions => Predictions,
+            Feature.AutoCaps => AutoCaps, Feature.SmartPunctuation => SmartPunctuation, Feature.Predictions => Predictions, Feature.Clipboard => Clipboard,
             _ => throw new ArgumentOutOfRangeException(nameof(f)),
         };
         set
@@ -88,6 +90,7 @@ public sealed class Settings
                 case Feature.AutoCaps: AutoCaps = value; break;
                 case Feature.SmartPunctuation: SmartPunctuation = value; break;
                 case Feature.Predictions: Predictions = value; break;
+                case Feature.Clipboard: Clipboard = value; break;
                 default: throw new ArgumentOutOfRangeException(nameof(f));
             }
         }
@@ -95,14 +98,14 @@ public sealed class Settings
 
     /// <summary>
     /// The settings to actually use for the current field. Password, no-suggestion and no-personalized-learning
-    /// fields force suggestions, autocorrect, swipe (which needs the dictionary) and learning off.
+    /// fields force suggestions, autocorrect, swipe (which needs the dictionary), learning and clipboard history off.
     /// </summary>
     public Settings Effective(bool inputIsSensitive)
     {
         var s = (Settings)MemberwiseClone();
         s.EnabledLayouts = [.. EnabledLayouts];
         s.CustomTheme = CustomTheme?.Clone();
-        if (inputIsSensitive) s.Suggestions = s.Autocorrect = s.Swipe = s.Learning = false;
+        if (inputIsSensitive) s.Suggestions = s.Autocorrect = s.Swipe = s.Learning = s.Clipboard = false;
         return s;
     }
 }

@@ -293,6 +293,8 @@ public enum Util
     MediaPlayPause, MediaNext, MediaPrevious, VolumeUp, VolumeDown, VolumeMute,
     // The keyboard itself
     HideKeyboard, SwitchKeyboard, OpenSettings,
+    // Recent copies in the suggestion strip
+    Clipboard,
 }
 
 /// <summary>QMK semantics. MO: active while held. TG: toggle. TO: switch, clearing the stack. OSL: for the next key only.</summary>

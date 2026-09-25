@@ -28,6 +28,7 @@ public sealed class MainPage : ContentPage
         [Feature.Behaviors] = ("Advanced key behaviors", "Mod-tap, tap-dance, combos and leader keys", "layers"),
         [Feature.AutoCaps] = ("Auto-capitalize", "Capitals at the start of a sentence", "match_case"),
         [Feature.Predictions] = ("Next-word predictions", "Suggest the next word after a space", "arrow_forward"),
+        [Feature.Clipboard] = ("Clipboard history", "Keep your last 20 copies for an hour, in memory only. Never in password fields", "content_paste"),
         [Feature.SmartPunctuation] = ("Smart punctuation", "Double space types a period; punctuation after a suggestion replaces its space", "edit"),
     };
 

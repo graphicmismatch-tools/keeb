@@ -51,6 +51,14 @@ public sealed class KeebService : InputMethodService
         handler = new Handler(Looper.MainLooper!);
         density = Resources!.DisplayMetrics!.Density;
         Build();
+        if (GetSystemService(ClipboardService) is Android.Content.ClipboardManager clipboard)
+            clipboard.PrimaryClipChanged += (_, _) =>
+            {
+                // A default keyboard may read the clipboard. Clips an app marks sensitive (passwords, API 33+) are never kept.
+                if (clipboard.PrimaryClip is not { ItemCount: > 0 } clip
+                    || clip.Description?.Extras?.GetBoolean("android.content.extra.IS_SENSITIVE") == true) return;
+                kb?.AddClip(clip.GetItemAt(0)?.CoerceToText(this)?.ToString() ?? "", Now);
+            };
     }
 
     void Build()
@@ -498,6 +506,7 @@ public sealed class KeebService : InputMethodService
         var theme = KeyTheme;
         bar.SetBackgroundColor(AColor.ParseColor(theme.Background));
         bar.LayoutDirection = Words.Culture(kb!.Layout.Language).TextInfo.IsRightToLeft ? Android.Views.LayoutDirection.Rtl : Android.Views.LayoutDirection.Ltr;
+        if (s.Clips) { ShowClips(s.Words, theme); return; }
         for (int i = 0; i < Math.Min(3, s.Words.Count); i++)
         {
             int index = i;
@@ -522,6 +531,32 @@ public sealed class KeebService : InputMethodService
         }
     }
 
+
+    /// <summary>Clipboard history: every clip, one line each, in a row that scrolls sideways.</summary>
+    void ShowClips(IReadOnlyList<string> clips, Theme theme)
+    {
+        var row = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        for (int i = 0; i < clips.Count; i++)
+        {
+            int index = i;
+            var tv = new TextView(this)
+            {
+                Text = clips[i].ReplaceLineEndings(" ").Trim(),
+                Gravity = GravityFlags.Center,
+                TextSize = 15,
+                Ellipsize = TextUtils.TruncateAt.End,
+            };
+            tv.SetSingleLine(true);
+            tv.SetMaxWidth((int)(180 * density));
+            tv.SetPadding((int)(12 * density), 0, (int)(12 * density), 0);
+            tv.SetTextColor(AColor.ParseColor(theme.Text));
+            tv.Click += (_, _) => Apply(kb!.PickSuggestion(index));
+            row.AddView(tv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.MatchParent));
+        }
+        var scroll = new HorizontalScrollView(this) { HorizontalScrollBarEnabled = false };
+        scroll.AddView(row, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.MatchParent));
+        bar!.AddView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
+    }
 
     sealed class NavBarPadding : Java.Lang.Object, AView.IOnApplyWindowInsetsListener
     {

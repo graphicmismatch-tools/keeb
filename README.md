@@ -9,7 +9,7 @@ An on-screen keyboard where the keyboard itself is data, in the spirit of QMK/VI
 - **Email and web fields.** The comma key types `@` in email fields and `/` in web address fields, and autocorrect, smart punctuation and predictions stay off there.
 - **Gestures.** Drag on the space bar to move the cursor, and swipe left from backspace to delete whole words.
 - **Languages.** 66 built-in layouts across Latin, Cyrillic, Greek, Hebrew, Arabic, Persian, Urdu, 9 Indic scripts, Thai, Burmese, Khmer, Amharic, Georgian, Armenian, Korean, Japanese and Chinese.
-- **On/off switches.** Every feature can be turned off: suggestions, autocorrect, auto-capitalize, smart punctuation, next-word predictions, swipe, flick, long-press, learning, haptics, sound, key preview, space trackpad and behaviors.
+- **On/off switches.** Every feature can be turned off: suggestions, autocorrect, auto-capitalize, smart punctuation, next-word predictions, clipboard history, swipe, flick, long-press, learning, haptics, sound, key preview, space trackpad and behaviors.
 - **Spell checker.** keeb can be the system spell checker, so its word lists and your learned words underline typos in every app, whatever keyboard you use. Pick it under **Android Settings → System → Languages → Spell checker** (the path varies by phone).
 - **Screen readers.** With TalkBack on, every key is read aloud by name ("Shift on", "Delete", "Search"), and typing works by lifting your finger or double-tapping, whichever you set in TalkBack.
 - **Backup.** **Settings → Backup** saves settings, your layouts, imported lists and learned words as one zip, through the share sheet, so you pick where it goes. **Restore** puts it all back on a new phone.
@@ -137,6 +137,7 @@ Action types are `text`, `keycode`, `shift`, `capslock`, `backspace`, `enter`, `
 | `@macro:h\|i\|@enter` | run a sequence of actions |
 | `@hex` `@leader` `@convert` `@kana` `@none` | Unicode hex entry, leader key, kanji/hanzi convert, the ゛゜小 key, nothing |
 | `@cut` `@copy` `@paste` `@pasteplain` `@selectall` `@undo` `@redo` `@find` | editing (QMK `KC_CUT`, `KC_COPY`, `KC_PSTE`, `KC_UNDO`, `KC_AGIN`, `KC_FIND`) |
+| `@clipboard` | clipboard history: your last 20 copies in the suggestion row, kept in memory for an hour |
 | `@wordleft` `@wordright` `@deleteword` `@deletewordforward` | move or delete by word |
 | `@capsword` | QMK Caps Word: capitals until the word ends |
 | `@togglecase` | cycle the selection, or the word before the cursor: lower → UPPER → Title |
@@ -151,7 +152,7 @@ In JSON, a utility is `{ "type": "util", "util": "Copy" }`.
 
 The built-in layouts have two utility layers:
 - **nav**: open it by long-pressing **?123**, or from the second symbols page. It has arrows, Home/End, PgUp/PgDn, undo/redo, word jumps, select all, cut, copy, paste, delete word, Caps Word and case toggle.
-- **tools**: open it from nav. It has media and volume keys, Repeat, macro record and play, find, plain-text paste, switching keyboards, hiding the keyboard, and settings.
+- **tools**: open it from nav. It has media and volume keys, Repeat, macro record and play, find, plain-text paste, clipboard history, switching keyboards, hiding the keyboard, and settings.
 
 ### Flick angles
 
