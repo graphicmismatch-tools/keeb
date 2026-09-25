@@ -23,6 +23,8 @@ public sealed class Settings
     /// <summary>Draw the key preview over the pressed key instead of above it.</summary>
     public bool KeyPreviewOnKey { get; set; }
     public float KeyMargin { get; set; } = 3;
+    /// <summary>Keyboard height as a multiple of the normal one (about a third of the screen upright).</summary>
+    public float Height { get; set; } = 1;
     /// <summary>Space inside every key's face around its label in dp; layouts and keys can override it.</summary>
     public float KeyPadding { get; set; }
     /// <summary>Label sizes for every key; layouts and keys can override each part.</summary>

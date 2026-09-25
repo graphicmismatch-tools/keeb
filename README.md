@@ -158,6 +158,10 @@ A drag that lands in no zone counts as a tap, so gaps between zones act as dead 
 
 The editor uses the same short form: `N=45-135 E=315-45 S=225-315 W=135-225`.
 
+## Keyboard height
+
+**Settings → Look → Keyboard height** scales the keys: 1 is normal (about a third of the screen upright), from 0.6 to 1.6. The keyboard never takes more than 70% of the screen.
+
 ## Themes
 
 One theme colors both the keyboard and the settings app. Pick it under **Settings → Look → Theme**, which shows a live keyboard preview. The choices are:

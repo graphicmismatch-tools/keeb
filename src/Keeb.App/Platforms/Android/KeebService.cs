@@ -78,18 +78,29 @@ public sealed class KeebService : InputMethodService
         view = new KeyboardView(this, this) { Drawable = drawable };
         view.Access = new KeyAccess(view, this);
         ViewCompat.SetAccessibilityDelegate(view, view.Access);
-        int height = (int)(Resources!.DisplayMetrics!.HeightPixels * (Resources.Configuration!.Orientation == Android.Content.Res.Orientation.Landscape ? 0.45 : 0.32));
-        root.AddView(view, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, height));
+        root.AddView(view, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, KeyboardHeight));
         // Android 15 draws the IME edge-to-edge: keep the bottom row clear of the navigation bar.
         root.SetOnApplyWindowInsetsListener(new NavBarPadding());
         this.root = root;
         return root;
     }
 
+    /// <summary>The keys' height in pixels: a share of the screen, times the height setting, at most 70% of it.</summary>
+    int KeyboardHeight
+    {
+        get
+        {
+            int screen = Resources!.DisplayMetrics!.HeightPixels;
+            double share = Resources.Configuration!.Orientation == Android.Content.Res.Orientation.Landscape ? 0.45 : 0.32;
+            return (int)(screen * Math.Min(0.7, share * Math.Clamp(kb?.Settings.Height ?? 1, 0.5f, 2f)));
+        }
+    }
+
     public override void OnStartInputView(EditorInfo? info, bool restarting)
     {
         base.OnStartInputView(info, restarting);
         if (store.Stamp != stamp) Build(); // the settings app changed something
+        if (view?.LayoutParameters is { } lp && lp.Height != KeyboardHeight) { lp.Height = KeyboardHeight; view.LayoutParameters = lp; }
         editor = info;
         var type = info?.InputType ?? InputTypes.Null;
         var cls = type & InputTypes.MaskClass;

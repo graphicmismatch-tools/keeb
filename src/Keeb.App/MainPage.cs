@@ -57,6 +57,7 @@ public sealed class MainPage : ContentPage
                     UI.Header("Look"),
                     theme,
                     UI.Card(
+                        UI.Row("Keyboard height", "1 is normal. Smaller leaves more room for the app, larger gives bigger keys", Number(settings.Height, 0.6f, 1.6f, v => settings.Height = v), "keyboard"),
                         UI.Row("Key margin", "Space around each key, in dp. Layouts and keys can override it", Number(settings.KeyMargin, 0, 40, v => settings.KeyMargin = v), "open_with"),
                         UI.Row("Key padding", "Space inside each key around its label, in dp", Number(settings.KeyPadding, 0, 40, v => settings.KeyPadding = v), "open_with"),
                         UI.Nav("match_case", "Label sizes", "Legends, flick characters, hints, popups and preview", LabelSizes)),
