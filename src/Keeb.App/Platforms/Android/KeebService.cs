@@ -134,8 +134,21 @@ public sealed class KeebService : InputMethodService
         base.OnUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd);
         // ponytail: "was this our own edit?" is one flag per batch; a field that reformats text on its own can slip through.
         if (ignoreNextSelection) { ignoreNextSelection = false; return; }
-        if (kb is not null && (newSelStart != newSelEnd || candidatesStart < 0 || newSelEnd != candidatesEnd)) { Apply(kb.Reset()); UpdateCaps(); }
+        cursor = newSelEnd;
+        if (kb is not null && (newSelStart != newSelEnd || candidatesStart < 0 || newSelEnd != candidatesEnd))
+        {
+            var fx = kb.Reset();
+            // Landed at the end of a word (a tap, the space-bar cursor): reopen it so a typo can be fixed from the strip.
+            // One batch with the reset: two would each report a selection, and each report would undo the other.
+            if (newSelStart == newSelEnd && CurrentInputConnection is { } ic
+                && ic.GetTextAfterCursor(1, 0)?.ToString() is var after && (after is not { Length: > 0 } || !Words.IsWordChar(after[0])))
+                fx.AddRange(kb.Resume(ic.GetTextBeforeCursor(48, 0)?.ToString() ?? "", after == " "));
+            Apply(fx);
+            UpdateCaps();
+        }
     }
+
+    int cursor; // the caret, from the last selection update
 
     /// <summary>Auto-capitalize: the field says, from its own capitalization flags, whether the cursor wants a capital.</summary>
     void UpdateCaps()
@@ -274,6 +287,7 @@ public sealed class KeebService : InputMethodService
                 case DeleteWordsBackward d: ic?.DeleteSurroundingText(WordsBefore(ic, d.Count), 0); edited = true; break;
                 case SendKey k: SendKeyEffect(ic, k); edited = true; break;
                 case MoveCursor m: MoveCursorBy(ic, m.Dx); break;
+                case MarkComposing m: ic?.SetComposingRegion(cursor - m.Length, cursor); break;
                 case Enter: DoEnter(ic); edited = true; break;
                 case ShowLayout: if (view is { Width: > 0 } v) Relayout(v.Width, v.Height); break;
                 case Redraw: view?.Invalidate(); view?.Access?.InvalidateRoot(); break; // shift state is in the descriptions

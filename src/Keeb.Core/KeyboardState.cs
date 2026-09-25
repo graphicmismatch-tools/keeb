@@ -19,6 +19,8 @@ public sealed record DeleteText(int Length) : Effect;
 public sealed record DeleteWordsBackward(int Count) : Effect;
 /// <summary>A key event: a KeyCode name ("Left", "Tab", "Enter") or a single character, with modifiers.</summary>
 public sealed record SendKey(string Code, Mods Mods) : Effect;
+/// <summary>The Length characters before the cursor become the composing (underlined) word again.</summary>
+public sealed record MarkComposing(int Length) : Effect;
 /// <summary>Move the cursor by Dx characters (space-bar trackpad).</summary>
 public sealed record MoveCursor(int Dx) : Effect;
 /// <summary>The enter key: the shell performs the field's IME action or sends a newline.</summary>
@@ -62,6 +64,7 @@ public sealed class KeyboardState
     string word = "", lastCommitted = "", shownLayer = "";
     string tail = "";                   // the last few characters keeb typed, for double-space period
     string prevWord = "";               // the word before the cursor, for next-word prediction and learning pairs
+    bool spaceFollows;                  // the word was reopened (Resume) and a space already comes after it
     bool predicted;                     // the strip shows next-word predictions
     List<string> suggestions = [];
     UnicodeHex? hex;
@@ -149,7 +152,7 @@ public sealed class KeyboardState
         fx = [];
         bool composing = word.Length > 0 || Composer?.Composing.Length > 0 || hex is not null;
         Composer?.Flush();
-        (word, hex, swiped, lastCommitted, autoSpace, tail, prevWord) = ("", null, false, "", false, "", "");
+        (word, hex, swiped, lastCommitted, autoSpace, tail, prevWord, spaceFollows) = ("", null, false, "", false, "", "", false);
         if (predicted) { predicted = false; SetSuggestions([]); }
         Suggest?.ForgetRevert();
         if (composing) { fx.Add(new FinishComposing()); SetSuggestions([]); }
@@ -203,6 +206,22 @@ public sealed class KeyboardState
     }
 
     /// <summary>
+    /// The cursor landed at the end of a word the user didn't just type (a tap, the space-bar cursor): make it the
+    /// composing word again, with suggestions, so a typo can be fixed by picking one. <paramref name="spaceAfter"/>:
+    /// a space already follows, so finishing the word steps over it instead of adding another.
+    /// </summary>
+    public List<Effect> Resume(string before, bool spaceAfter)
+    {
+        fx = [];
+        var w = Words.LastWord(before);
+        if (!Tracking || word.Length > 0 || hex is not null || w.Length == 0) return fx;
+        (word, swiped, spaceFollows, autoSpace, tail, prevWord) = (w, false, spaceAfter, false, "", "");
+        fx.Add(new MarkComposing(w.Length));
+        UpdateSuggestions();
+        return fx;
+    }
+
+    /// <summary>
     /// From the editor after each edit and cursor move: whether the cursor is where the field wants a capital
     /// (Android getCursorCapsMode, which follows the field's capitalization flags). Turns Shift on or off;
     /// a Shift the user pressed is left alone. Skipped for composers, where capitals change what a key means.
@@ -225,7 +244,7 @@ public sealed class KeyboardState
         {
             var w = suggestions[index];
             Learn(w);
-            CommitText(w + " ");
+            CommitWord(w);
             (word, swiped, autoSpace) = ("", false, true);
             WordDone(w);
         }
@@ -601,7 +620,7 @@ public sealed class KeyboardState
         if (word.Length == 0) { CommitText(" "); return; }
         var final = Suggest!.WordEnded(word, Effective.Autocorrect && !swiped);
         Learn(final);
-        CommitText(final + " ");
+        CommitWord(final);
         (word, swiped) = ("", false);
         WordDone(final);
     }
@@ -661,6 +680,16 @@ public sealed class KeyboardState
         fx.Add(new Suggestions(words, 0));
     }
 
+    /// <summary>Commits a finished word and its space; a reopened word steps over the space that's already there.</summary>
+    void CommitWord(string w)
+    {
+        if (!spaceFollows) { CommitText(w + " "); return; }
+        spaceFollows = false;
+        CommitText(w);
+        fx.Add(new MoveCursor(1));
+        tail = w + " ";
+    }
+
     /// <summary>A word was committed with its space: learn the pair it makes, then predict what comes next.</summary>
     void WordDone(string w)
     {
@@ -717,6 +746,7 @@ public sealed class KeyboardState
     {
         if (hex is not null) { CommitText(hex.Flush()); hex = null; }
         if (Composer is not null && Composer.Composing.Length > 0) { CommitText(Composer.Flush()); SetSuggestions([]); }
+        spaceFollows = false;
         if (word.Length > 0)
         {
             Learn(word);

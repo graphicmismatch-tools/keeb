@@ -396,4 +396,20 @@ public class KeyboardStateTests
         Assert.DoesNotContain("helo", kb.CurrentSuggestions);
         Assert.Null(kb.ForgetSuggestion(kb.CurrentSuggestions.ToList().IndexOf("hello")).Forgotten); // listed words stay
     }
+
+    [Fact]
+    public void ReopensTheWordBeforeTheCursor()
+    {
+        var kb = new KeyboardState([Layered], new Settings(), l => Dictionary.Parse("world\t100\nwould\t90\n", l), _ => null);
+        var fx = kb.Resume("the wrold", spaceAfter: true);
+        Assert.Contains(new MarkComposing(5), fx);
+        Assert.Equal("wrold", kb.Word);
+        Assert.Contains("world", kb.CurrentSuggestions);
+        fx = kb.PickSuggestion(kb.CurrentSuggestions.ToList().IndexOf("world"));
+        Assert.Equal("world", Committed(fx)); // the space is already there: step over it
+        Assert.Contains(new MoveCursor(1), fx);
+
+        Assert.Empty(kb.Resume("the ", false)); // no word before the cursor
+        Assert.Empty(New().Resume("the wrold", false)); // no dictionary, nothing to suggest
+    }
 }
