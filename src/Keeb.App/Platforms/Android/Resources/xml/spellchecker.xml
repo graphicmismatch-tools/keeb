@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One subtype per bundled word list (not th: it has no spaces between words to check). -->
+<spell-checker xmlns:android="http://schemas.android.com/apk/res/android"
+    android:label="keeb"
+    android:settingsActivity="dev.keeb.app.MainActivity">
+    <subtype android:label="ar" android:subtypeLocale="ar" />
+    <subtype android:label="bg" android:subtypeLocale="bg" />
+    <subtype android:label="bn" android:subtypeLocale="bn" />
+    <subtype android:label="cs" android:subtypeLocale="cs" />
+    <subtype android:label="da" android:subtypeLocale="da" />
+    <subtype android:label="de" android:subtypeLocale="de" />
+    <subtype android:label="el" android:subtypeLocale="el" />
+    <subtype android:label="en" android:subtypeLocale="en" />
+    <subtype android:label="es" android:subtypeLocale="es" />
+    <subtype android:label="fa" android:subtypeLocale="fa" />
+    <subtype android:label="fi" android:subtypeLocale="fi" />
+    <subtype android:label="fr" android:subtypeLocale="fr" />
+    <subtype android:label="he" android:subtypeLocale="he" />
+    <subtype android:label="hi" android:subtypeLocale="hi" />
+    <subtype android:label="hu" android:subtypeLocale="hu" />
+    <subtype android:label="hy" android:subtypeLocale="hy" />
+    <subtype android:label="id" android:subtypeLocale="id" />
+    <subtype android:label="it" android:subtypeLocale="it" />
+    <subtype android:label="ka" android:subtypeLocale="ka" />
+    <subtype android:label="ml" android:subtypeLocale="ml" />
+    <subtype android:label="ms" android:subtypeLocale="ms" />
+    <subtype android:label="nb" android:subtypeLocale="nb" />
+    <subtype android:label="nl" android:subtypeLocale="nl" />
+    <subtype android:label="pl" android:subtypeLocale="pl" />
+    <subtype android:label="pt" android:subtypeLocale="pt" />
+    <subtype android:label="ro" android:subtypeLocale="ro" />
+    <subtype android:label="ru" android:subtypeLocale="ru" />
+    <subtype android:label="sr" android:subtypeLocale="sr" />
+    <subtype android:label="sv" android:subtypeLocale="sv" />
+    <subtype android:label="ta" android:subtypeLocale="ta" />
+    <subtype android:label="te" android:subtypeLocale="te" />
+    <subtype android:label="tl" android:subtypeLocale="tl" />
+    <subtype android:label="tr" android:subtypeLocale="tr" />
+    <subtype android:label="uk" android:subtypeLocale="uk" />
+    <subtype android:label="ur" android:subtypeLocale="ur" />
+    <subtype android:label="vi" android:subtypeLocale="vi" />
+</spell-checker>
