@@ -3,53 +3,69 @@ using Layout = Keeb.Core.Layout;
 
 namespace Keeb.App;
 
-/// <summary>Settings: enable the keyboard, feature toggles, which layouts the globe key cycles, imports, notices.</summary>
+/// <summary>Settings: setup, look, features, which layouts the globe key cycles, dictionaries, notices.</summary>
 public sealed class MainPage : ContentPage
 {
     public static readonly Store Store = new(FileSystem.AppDataDirectory);
     Settings settings = Store.LoadSettings();
     readonly VerticalStackLayout layoutList = [];
+    readonly VerticalStackLayout setup = [];
+    readonly ContentView theme = new();
+
+    static readonly Dictionary<Feature, (string Title, string? Help, string Icon)> FeatureText = new()
+    {
+        [Feature.Suggestions] = ("Suggestions", "Word suggestions above the keys", "menu_book"),
+        [Feature.Autocorrect] = ("Autocorrect", "Fix typos on space; backspace undoes it", "spellcheck"),
+        [Feature.Swipe] = ("Swipe typing", "Slide across letters to type a word", "swipe"),
+        [Feature.Flick] = ("Flick keys", "Drag outward on flick keys for more characters", "tune"),
+        [Feature.LongPress] = ("Long-press popups", "Hold a key for accents and symbols", "more_vert"),
+        [Feature.Learning] = ("Learn new words", "Remember words you use (never in password fields)", "save"),
+        [Feature.Haptics] = ("Vibrate on keypress", null, "vibration"),
+        [Feature.Sound] = ("Sound on keypress", null, "volume_up"),
+        [Feature.KeyPreview] = ("Key preview", "Show the letter above your finger", "visibility"),
+        [Feature.SpaceTrackpad] = ("Space bar cursor", "Slide on space to move the cursor", "arrow_forward"),
+        [Feature.Behaviors] = ("Advanced key behaviors", "Mod-tap, tap-dance, combos and leader keys", "layers"),
+    };
 
     public MainPage()
     {
         Title = "keeb";
-        var toggles = new VerticalStackLayout();
+        var features = new List<View>();
         foreach (var f in Enum.GetValues<Feature>())
         {
-            var sw = new Switch { IsToggled = settings[f] };
-            sw.Toggled += (_, e) => { settings[f] = e.Value; Save(); };
-            toggles.Add(Row(Split(f.ToString()), sw));
+            var (title, help, icon) = FeatureText[f];
+            features.Add(UI.Toggle(title, help, settings[f], on => { settings[f] = on; Save(); }, icon));
         }
-        var bilingual = new Entry { Placeholder = "e.g. de", Text = settings.BilingualWith, WidthRequest = 100 };
+        var bilingual = new Entry { Placeholder = "e.g. de", Text = settings.BilingualWith, WidthRequest = 90 };
         bilingual.Unfocused += (_, _) => { settings.BilingualWith = string.IsNullOrWhiteSpace(bilingual.Text) ? null : bilingual.Text.Trim(); Save(); };
-        toggles.Add(Row("Second language for suggestions", bilingual));
+        features.Add(UI.Row("Second language", "Also suggest words from this language", bilingual, "translate"));
 
         Content = new ScrollView
         {
             Content = new VerticalStackLayout
             {
-                Padding = 16, Spacing = 8,
+                Padding = new(16, 8, 16, 32), Spacing = 8,
                 Children =
                 {
-                    Header("Setup"),
-                    Button("Enable keeb in system settings", EnableKeyboard),
-                    Button("Switch keyboard", PickKeyboard),
-                    new Entry { Placeholder = "Try it here" },
-                    new Entry { Placeholder = "Try a password field (no suggestions or learning)", IsPassword = true },
-                    Header("Features"), toggles,
-                    Header("Layouts (checked = in the 🌐 cycle, in order)"), layoutList,
-                    Button("New layout", () => NewLayout()),
-                    Button("Import layout (.json)", ImportLayout),
-                    Header("Dictionaries"),
-                    Button("Import word list (word<TAB>freq or AOSP .combined)", ImportWordList),
-                    Button("Import SKK dictionary (Japanese kana→kanji)", () => ImportConversion("ja", "skk")),
-                    Button("Import CC-CEDICT (Chinese pinyin)", () => ImportConversion("zh-pinyin", "cedict")),
-                    Button("Forget learned words", async () =>
-                    {
-                        if (await DisplayAlertAsync("Forget learned words?", "This can't be undone.", "Forget", "Cancel")) Store.ForgetLearned();
-                    }),
-                    Header("About"),
-                    Button("License and third-party notices", ShowNotices),
+                    UI.Header("Get started"), setup,
+                    UI.Header("Look"),
+                    theme,
+                    UI.Header("Typing"), UI.Card([.. features]),
+                    UI.Header("Layouts"),
+                    UI.Muted("Checked layouts are in the 🌐 cycle, in the order you check them."),
+                    UI.Card(layoutList),
+                    new HorizontalStackLayout { Spacing = 8, Children = { UI.Flat("New layout", () => NewLayout()), UI.Flat("Import…", ImportLayout) } },
+                    UI.Header("Dictionaries"),
+                    UI.Card(
+                        UI.Nav("upload_file", "Import word list", "word<TAB>frequency, or AOSP .combined", ImportWordList),
+                        UI.Nav("upload_file", "Import SKK dictionary", "Japanese kana → kanji", () => ImportConversion("ja", "skk")),
+                        UI.Nav("upload_file", "Import CC-CEDICT", "Chinese pinyin", () => ImportConversion("zh-pinyin", "cedict")),
+                        UI.Nav("delete", "Forget learned words", "Can't be undone", async () =>
+                        {
+                            if (await DisplayAlertAsync("Forget learned words?", "This can't be undone.", "Forget", "Cancel")) Store.ForgetLearned();
+                        })),
+                    UI.Header("About"),
+                    UI.Card(UI.Nav("info", "License and notices", "MIT © graphicmismatch, plus bundled data", ShowNotices)),
                 },
             },
         };
@@ -59,26 +75,64 @@ public sealed class MainPage : ContentPage
     {
         base.OnAppearing();
         settings = Store.LoadSettings();
+        Look.Apply(settings); // also repaints the system bars once the activity exists
+        theme.Content = UI.Card(UI.Nav("palette", "Theme", ThemePage.DisplayName(settings.ThemeName), async () => await Navigation.PushAsync(new ThemePage())));
+        RefreshSetup();
         RefreshLayouts();
+    }
+
+    /// <summary>Two steps, each shown done or as a button, plus fields to try it.</summary>
+    void RefreshSetup()
+    {
+        var (enabled, selected) = KeyboardStatus();
+        setup.Clear();
+        setup.Add(UI.Card(
+            Step(1, "Turn on keeb", "In system keyboard settings", enabled, EnableKeyboard),
+            UI.Divider(),
+            Step(2, "Switch to keeb", "Pick it as your keyboard", selected, PickKeyboard),
+            UI.Divider(),
+            new Entry { Placeholder = "Try it here" },
+            new Entry { Placeholder = "Password field (no suggestions or learning)", IsPassword = true }));
+    }
+
+    View Step(int n, string title, string help, bool done, Func<Task> act) =>
+        done ? UI.Row(title, "Done", UI.Icon("check_circle", 24, "AccentText"))
+             : UI.Row($"{n}. {title}", help, UI.Primary("Open", async () => { await act(); await Task.Delay(300); RefreshSetup(); }));
+
+    static (bool Enabled, bool Selected) KeyboardStatus()
+    {
+#if ANDROID
+        var ctx = Platform.AppContext;
+        var imm = ctx.GetSystemService(Android.Content.Context.InputMethodService) as Android.Views.InputMethods.InputMethodManager;
+        bool enabled = imm?.EnabledInputMethodList?.Any(i => i.PackageName == ctx.PackageName) == true;
+        var current = Android.Provider.Settings.Secure.GetString(ctx.ContentResolver, Android.Provider.Settings.Secure.DefaultInputMethod);
+        return (enabled, current?.StartsWith(ctx.PackageName + "/") == true);
+#else
+        return (false, false);
+#endif
     }
 
     void RefreshLayouts()
     {
         layoutList.Clear();
+        bool first = true;
         foreach (var name in Store.LayoutNames)
         {
+            if (!first) layoutList.Add(UI.Divider());
+            first = false;
             var check = new CheckBox { IsChecked = settings.EnabledLayouts.Contains(name) };
+            SemanticProperties.SetDescription(check, $"Use {name}");
             check.CheckedChanged += (_, e) =>
             {
                 settings.EnabledLayouts.Remove(name);
                 if (e.Value) settings.EnabledLayouts.Add(name);
                 Save();
             };
-            var label = new Label { Text = Display(name) + (Store.IsUserLayout(name) ? " ✎" : ""), VerticalOptions = LayoutOptions.Center, HorizontalOptions = LayoutOptions.Fill };
-            var more = new Button { Text = "⋯", WidthRequest = 48 };
-            more.Clicked += async (_, _) => await LayoutMenu(name);
-            var grid = new Grid { ColumnDefinitions = [new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto)] };
-            grid.Add(check, 0); grid.Add(label, 1); grid.Add(more, 2);
+            var text = new VerticalStackLayout { VerticalOptions = LayoutOptions.Center, Children = { new Label { Text = name + (Store.IsUserLayout(name) ? "  ✎" : "") } } };
+            if (Language(name) is { } lang) text.Add(UI.Muted(lang));
+            UI.Tap(text, () => check.IsChecked = !check.IsChecked);
+            var grid = new Grid { ColumnDefinitions = [new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto)], ColumnSpacing = 8 };
+            grid.Add(check, 0); grid.Add(text, 1); grid.Add(UI.IconButton("more_vert", $"{name} options", () => LayoutMenu(name)), 2);
             layoutList.Add(grid);
         }
     }
@@ -179,32 +233,20 @@ public sealed class MainPage : ContentPage
     }
 
     /// <summary>
-    /// "ja-romaji" → "ja-romaji · 日本語". Built-ins are named by language code; a user layout's name is free text
-    /// ("my-layout" is not Burmese), so its Language field decides.
+    /// The language's own name ("日本語") for a layout, or null. Built-ins are named by language code; a user layout's
+    /// name is free text ("my-layout" is not Burmese), so its Language field decides.
     /// </summary>
-    static string Display(string name)
+    static string? Language(string name)
     {
         string code;
         try { code = Store.IsUserLayout(name) ? Store.Layout(name)?.Language ?? "" : name.Split('-')[0]; }
-        catch { return name; } // a broken user layout still gets listed so it can be fixed or deleted
-        if (code.Length is < 2 or > 3) return name;
+        catch { return null; } // a broken user layout is still listed so it can be fixed or deleted
+        if (code.Length is < 2 or > 3) return null;
         try
         {
             var culture = System.Globalization.CultureInfo.GetCultureInfo(code);
-            return culture.ThreeLetterISOLanguageName == "" || culture.NativeName == code ? name : $"{name} · {culture.NativeName}";
+            return culture.ThreeLetterISOLanguageName == "" || culture.NativeName == code ? null : culture.NativeName;
         }
-        catch (System.Globalization.CultureNotFoundException) { return name; }
-    }
-
-    static string Split(string pascal) => string.Concat(pascal.Select((c, i) => i > 0 && char.IsUpper(c) ? " " + c : c.ToString()));
-    static Label Header(string text) => new() { Text = text, FontSize = 20, FontAttributes = FontAttributes.Bold, Margin = new(0, 12, 0, 0) };
-    static Button Button(string text, Func<Task> onClick) { var b = new Button { Text = text }; b.Clicked += async (_, _) => await onClick(); return b; }
-
-    static Grid Row(string label, View control)
-    {
-        var g = new Grid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Auto)] };
-        g.Add(new Label { Text = label, VerticalOptions = LayoutOptions.Center }, 0);
-        g.Add(control, 1);
-        return g;
+        catch (System.Globalization.CultureNotFoundException) { return null; }
     }
 }

@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Keeb.Core\Keeb.Core.csproj" />
+    <ProjectReference Include="..\..\src\Keeb.Render\Keeb.Render.csproj" />
   </ItemGroup>
 
 </Project>

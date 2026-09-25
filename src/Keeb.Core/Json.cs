@@ -29,7 +29,7 @@ public static class Json
 
     /// <summary>
     /// Parses a layout and resolves its Base (by default against the built-in layouts), so the result is self-contained:
-    /// Base is null, Theme is set, and no row is null.
+    /// Base is null and no row is null.
     /// </summary>
     public static Layout LoadLayout(string json, Func<string, Layout?>? resolveBase = null)
     {
@@ -38,7 +38,6 @@ public static class Json
         if (layout.Base is null)
         {
             foreach (var l in layout.Layers) l.Rows.RemoveAll(r => r is null);
-            layout.Theme ??= new();
             return layout;
         }
         var parent = resolveBase(layout.Base) ?? throw new JsonException($"base layout '{layout.Base}' not found");
@@ -57,7 +56,7 @@ public static class Json
         merged.Language = layout.Language;
         merged.Font = layout.Font ?? merged.Font;
         merged.Composer = layout.Composer ?? merged.Composer;
-        merged.Theme = layout.Theme ?? merged.Theme ?? new();
+        merged.Theme = layout.Theme ?? merged.Theme;
         foreach (var (k, v) in layout.Accents) merged.Accents[k] = v;
         merged.Combos.AddRange(layout.Combos);
         merged.Leaders.AddRange(layout.Leaders);

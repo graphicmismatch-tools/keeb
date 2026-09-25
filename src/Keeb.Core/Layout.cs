@@ -18,7 +18,7 @@ public sealed class Layout
     /// A layer with the same id replaces rows by index; a null row keeps the base row. Resolved (and cleared) on load.
     /// </summary>
     public string? Base { get; set; }
-    /// <summary>Null means the default colors; never null after Json.LoadLayout.</summary>
+    /// <summary>This layout's own colors. Null (the norm) means the theme chosen in Settings; see Themes.Resolve.</summary>
     public Theme? Theme { get; set; }
     /// <summary>Long-press alternatives for text keys without their own LongPress: "e": "èéêëē".</summary>
     public Dictionary<string, string> Accents { get; set; } = [];
@@ -130,14 +130,19 @@ public sealed record FlickZone(float From, float To)
 /// <summary>Colors as "#RRGGBB" or "#AARRGGBB".</summary>
 public sealed class Theme
 {
-    public string Background { get; set; } = "#FF1E1F24";
-    public string Key { get; set; } = "#FF3A3C43";
-    public string ModKey { get; set; } = "#FF2A2C31";
-    public string KeyPressed { get; set; } = "#FF5A5D66";
-    public string Text { get; set; } = "#FFE8E8EA";
-    public string HintText { get; set; } = "#FF9A9CA3";
-    public string Accent { get; set; } = "#FF6FA8FF";
-    public string Popup { get; set; } = "#FF4A4D55";
+    // Defaults are the "dark" preset (Themes.Dark).
+    public string Background { get; set; } = "#FF121316";
+    public string Key { get; set; } = "#FF2B2D33";
+    public string ModKey { get; set; } = "#FF1F2126";
+    public string KeyPressed { get; set; } = "#FF4A4E57";
+    public string Text { get; set; } = "#FFF5F6F7";
+    public string HintText { get; set; } = "#FFB9BDC6";
+    public string Accent { get; set; } = "#FF8AB4F8";
+    /// <summary>Text and icons drawn on Accent (the selected popup cell).</summary>
+    public string OnAccent { get; set; } = "#FF0B1B33";
+    public string Popup { get; set; } = "#FF3A3D45";
+
+    public Theme Clone() => (Theme)MemberwiseClone();
 }
 
 // ---- Actions: what a key does. Polymorphic JSON with a "type" discriminator. ----

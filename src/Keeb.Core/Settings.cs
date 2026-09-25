@@ -20,6 +20,10 @@ public sealed class Settings
     public List<string> EnabledLayouts { get; set; } = [];
     /// <summary>Second language whose dictionary is merged with the active layout's language, e.g. "de". Null means off.</summary>
     public string? BilingualWith { get; set; }
+    /// <summary>Keyboard and app colors: "auto" (light/dark with the system), a preset name (Themes.Presets), or "custom".</summary>
+    public string ThemeName { get; set; } = Themes.Auto;
+    /// <summary>The colors used when ThemeName is "custom".</summary>
+    public Theme? CustomTheme { get; set; }
 
     public bool this[Feature f]
     {
@@ -59,6 +63,7 @@ public sealed class Settings
     {
         var s = (Settings)MemberwiseClone();
         s.EnabledLayouts = [.. EnabledLayouts];
+        s.CustomTheme = CustomTheme?.Clone();
         if (inputIsSensitive) s.Suggestions = s.Autocorrect = s.Swipe = s.Learning = false;
         return s;
     }

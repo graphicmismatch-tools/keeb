@@ -14,8 +14,12 @@ public sealed class KeyboardDrawable : IDrawable
 {
     public Geometry? Geometry { get; set; }
     /// <summary>Label for a key's tap (shift-aware when backed by KeyboardState.LabelFor).</summary>
-    public Func<Key, string> KeyLabel { get; set; } = k => k.Label ?? DefaultLabel(k.Tap);
+    public Func<Key, string> KeyLabel { get; set; }
     public Func<KeyAction, string> ActionLabel { get; set; } = DefaultLabel;
+    /// <summary>Icon name (see Icons) for an action, or null to draw its label. Keys with an explicit Label keep it.</summary>
+    public Func<KeyAction, string?> Icon { get; set; } = a => Icons.For(a);
+    /// <summary>Colors to draw with; null falls back to the layout's own theme, then the default dark one.</summary>
+    public Theme? Theme { get; set; }
     /// <summary>Live touches, for pressed keys, popups and the swipe trail. Null in the editor.</summary>
     public IReadOnlyDictionary<int, Gestures.Pointer>? Pointers { get; set; }
     public bool ShowFlickHints { get; set; } = true;
@@ -28,10 +32,13 @@ public sealed class KeyboardDrawable : IDrawable
     public float Gap { get; set; } = 3;
     public float Radius { get; set; } = 6;
 
+    public KeyboardDrawable() =>
+        KeyLabel = k => k.Label ?? (k.Tap is SpaceAction ? Geometry?.Layout.Name ?? "" : DefaultLabel(k.Tap)); // like the IME: space shows the layout
+
     public void Draw(ICanvas canvas, RectF dirty)
     {
         if (Geometry is not { } geo) return;
-        var theme = geo.Layout.Theme ?? new Theme();
+        var theme = Theme ?? geo.Layout.Theme ?? new Theme();
         canvas.FillColor = C(theme.Background);
         canvas.FillRectangle(0, 0, geo.Width, geo.Height);
         if (geo.Layout.Font is { } font) canvas.Font = new Font(font);
@@ -71,12 +78,21 @@ public sealed class KeyboardDrawable : IDrawable
             canvas.DrawRoundedRectangle(rect, Radius);
         }
 
-        var label = KeyLabel(key);
-        float size = FitSize(label, rect.Width, rect.Height * 0.42f);
-        canvas.FontColor = C(theme.Text);
-        canvas.FontSize = size;
-        canvas.DrawString(label, rect, HorizontalAlignment.Center, VerticalAlignment.Center);
-        size = MathF.Min(rect.Height * 0.42f, rect.Width * 0.5f); // hints scale with the key, not the label
+        float size = MathF.Min(rect.Height * 0.42f, rect.Width * 0.5f); // hints scale with the key, not the label
+        if (key.Label is null && Icon(key.Tap) is { } icon)
+        {
+            canvas.FillColor = C(theme.Text);
+            Icons.Draw(canvas, icon, rect, MathF.Min(rect.Height * 0.5f, rect.Width * 0.6f));
+        }
+        else
+        {
+            var label = KeyLabel(key);
+            // The space bar's label (the layout name) is a quiet hint, not a key legend.
+            bool quiet = key.Tap is SpaceAction && key.Label is null;
+            canvas.FontColor = C(quiet ? theme.HintText : theme.Text);
+            canvas.FontSize = FitSize(label, rect.Width, rect.Height * (quiet ? 0.3f : 0.42f));
+            canvas.DrawString(label, rect, HorizontalAlignment.Center, VerticalAlignment.Center);
+        }
 
         canvas.FontColor = C(theme.HintText);
         canvas.FontSize = size * 0.45f;
@@ -94,9 +110,18 @@ public sealed class KeyboardDrawable : IDrawable
         else if (ShowLongPressHints && Geometry!.Layout.LongPressFor(key) is [var first, ..])
         {
             var corner = new RectF(rect.Right - rect.Width * 0.4f, rect.Y + 1, rect.Width * 0.38f, rect.Height * 0.35f);
-            var hint = ActionLabel(first);
-            canvas.FontSize = FitSize(hint, corner.Width, size * 0.45f);
-            canvas.DrawString(hint, corner, HorizontalAlignment.Right, VerticalAlignment.Top);
+            if (Icon(first) is { } hintIcon)
+            {
+                canvas.FillColor = C(theme.HintText);
+                float s = MathF.Min(corner.Height, corner.Width) * 0.8f;
+                Icons.Draw(canvas, hintIcon, new RectF(corner.Right - s - 2, corner.Y + 2, s, s), s);
+            }
+            else
+            {
+                var hint = ActionLabel(first);
+                canvas.FontSize = FitSize(hint, corner.Width, size * 0.45f);
+                canvas.DrawString(hint, corner, HorizontalAlignment.Right, VerticalAlignment.Top);
+            }
         }
     }
 
@@ -120,9 +145,10 @@ public sealed class KeyboardDrawable : IDrawable
         {
             var c = geo.PopupCell(p.Box, items.Count, i);
             var cell = new RectF(c.X, c.Y, c.W, c.H);
-            canvas.FillColor = C(i == p.Choice ? theme.Accent : theme.Popup);
+            bool chosen = i == p.Choice;
+            canvas.FillColor = C(chosen ? theme.Accent : theme.Popup);
             canvas.FillRoundedRectangle(cell, Radius);
-            canvas.FontColor = C(theme.Text);
+            canvas.FontColor = C(chosen ? theme.OnAccent : theme.Text);
             var text = ActionLabel(items[i]);
             canvas.FontSize = FitSize(text, c.W, c.H * 0.45f);
             canvas.DrawString(text, cell, HorizontalAlignment.Center, VerticalAlignment.Center);

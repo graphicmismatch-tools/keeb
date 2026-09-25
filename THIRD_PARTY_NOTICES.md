@@ -15,6 +15,8 @@ GPL/LGPL data (for example SKK-JISYO, rime tables and the GPL AOSP word lists) i
 | CC-CEDICT, published by MDBG | `Dict/zh-pinyin.conv.gz` (with the FrequencyWords `zh_cn` list for ranking) | https://www.mdbg.net/chinese/dictionary?page=cc-cedict | CC BY-SA 4.0 |
 | Unicode Unihan database (kCangjie, kHanyuPinlu, kMandarin) | `Dict/zh-cangjie.conv.gz`, `Composers/zhuyin-pinyin.json` (derived), ranking of `zh-pinyin` | https://www.unicode.org/Public/UCD/latest/ucd/Unihan.zip | Unicode License v3 (notice below) |
 
+| Material Symbols Rounded icons, © Google | path data in `src/Keeb.Render/Icons.cs` (keyboard keys and app UI) | https://github.com/google/material-design-icons | Apache License 2.0 |
+
 The composer tables `compose`, `morse`, `itrans-hi`, `latin-ru`, `romaji-*`, `vi-*` and `sera-am` were written for keeb and are MIT.
 
 ## Attribution for the CC BY / CC BY-SA data

@@ -22,7 +22,7 @@ public class LayoutTests
         var layout = Json.BuiltinLayout(name);
         Assert.Equal(name, layout.Name);
         Assert.Null(layout.Base);
-        Assert.NotNull(layout.Theme);
+        Assert.Null(layout.Theme); // built-ins follow the theme chosen in Settings
         Assert.Empty(layout.Validate());
 
         var json = Json.Save(layout);

@@ -62,8 +62,9 @@ public sealed class KeebService : InputMethodService
         var current = kb?.Layout.Name;
         kb = new KeyboardState(layouts, settings, store.Dictionary, store.Conversion);
         if (layouts.FindIndex(l => l.Name == current) is var keep and > 0) kb.SelectLayout(keep); // stay on the layout in use
-        drawable.KeyLabel = k => k.Tap is EnterAction ? EnterLabel() : kb.LabelFor(k);
+        drawable.KeyLabel = kb.LabelFor;
         drawable.ActionLabel = kb.LabelFor;
+        drawable.Icon = a => Icons.For(a, kb.Shift, kb.Caps, EnterIcon());
     }
 
     public override AView OnCreateInputView()
@@ -179,7 +180,8 @@ public sealed class KeebService : InputMethodService
         if (gestures is null) gestures = new Gestures(geo, kb.Effective);
         else { gestures.Geometry = geo; gestures.Settings = kb.Effective; }
         drawable.Geometry = geo;
-        var bg = AColor.ParseColor(kb.Layout.Theme?.Background ?? new Theme().Background);
+        drawable.Theme = KeyTheme;
+        var bg = AColor.ParseColor(KeyTheme.Background);
         root?.SetBackgroundColor(bg); // fills the nav-bar padding and the empty suggestion strip
         bar?.SetBackgroundColor(bg);
         drawable.Pointers = gestures.Pointers;
@@ -295,21 +297,31 @@ public sealed class KeebService : InputMethodService
         else Key(Keycode.Enter);
     }
 
-    string EnterLabel() => EditorAction switch
+    string EnterIcon() => EditorAction switch
     {
-        ImeAction.Go => "Go", ImeAction.Search => "🔍", ImeAction.Send => "Send", ImeAction.Next => "Next",
-        ImeAction.Done => "Done", ImeAction.Previous => "Prev", _ => "⏎",
+        ImeAction.Search => "search", ImeAction.Send => "send", ImeAction.Go or ImeAction.Next => "arrow_forward",
+        ImeAction.Previous => "arrow_back", ImeAction.Done => "check", _ => "keyboard_return",
     };
 
+    bool SystemDark => (Resources!.Configuration!.UiMode & Android.Content.Res.UiMode.NightMask) == Android.Content.Res.UiMode.NightYes;
+
+    /// <summary>The colors in use: the layout's own, else the theme picked in settings ("auto" follows the system).</summary>
+    Theme KeyTheme => Themes.Resolve(kb!.Layout, kb.Settings, SystemDark);
+
+    public override void OnConfigurationChanged(Android.Content.Res.Configuration? newConfig)
+    {
+        base.OnConfigurationChanged(newConfig!);
+        if (view is { Width: > 0 } v) Relayout(v.Width, v.Height); // dark mode toggled: re-resolve "auto"
+    }
     // ---- Suggestion strip ----
 
     void ShowSuggestions(Suggestions s)
     {
         if (bar is null) return;
         bar.RemoveAllViews();
-        var theme = kb!.Layout.Theme ?? new Theme();
+        var theme = KeyTheme;
         bar.SetBackgroundColor(AColor.ParseColor(theme.Background));
-        bar.LayoutDirection = Words.Culture(kb.Layout.Language).TextInfo.IsRightToLeft ? Android.Views.LayoutDirection.Rtl : Android.Views.LayoutDirection.Ltr;
+        bar.LayoutDirection = Words.Culture(kb!.Layout.Language).TextInfo.IsRightToLeft ? Android.Views.LayoutDirection.Rtl : Android.Views.LayoutDirection.Ltr;
         for (int i = 0; i < Math.Min(3, s.Words.Count); i++)
         {
             int index = i;

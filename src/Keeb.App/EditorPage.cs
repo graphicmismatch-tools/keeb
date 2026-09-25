@@ -116,6 +116,7 @@ public sealed class EditorPage : ContentPage
         if (preview.Width > 0 && layout.Find(layerId) is not null)
             drawable.Geometry = new Geometry(layout, layerId, (float)preview.Width, (float)preview.Height);
         drawable.Selected = selected;
+        drawable.Theme = Themes.Resolve(layout, MainPage.Store.LoadSettings(), Look.SystemDark);
         preview.Invalidate();
     }
 
@@ -250,21 +251,26 @@ public sealed class EditorPage : ContentPage
 
     async Task EditTheme()
     {
-        var theme = layout.Theme ??= new Theme();
-        var page = new ContentPage { Title = "Theme" };
-        var stack = new VerticalStackLayout { Padding = 16, Spacing = 6 };
-        foreach (var prop in typeof(Theme).GetProperties())
+        var page = new ContentPage { Title = "Layout colors" };
+        var body = new VerticalStackLayout { Padding = new(16, 8, 16, 32), Spacing = 8 };
+        void Build()
         {
-            var swatch = new BoxView { WidthRequest = 32, HeightRequest = 32, Color = SafeColor((string)prop.GetValue(theme)!) };
-            var entry = new Entry { Text = (string)prop.GetValue(theme)!, WidthRequest = 140 };
-            OnDone(entry, s => { _ = Color.FromArgb(s); prop.SetValue(theme, s); swatch.Color = SafeColor(s); });
-            stack.Add(Wrap(new Label { Text = prop.Name, WidthRequest = 110, VerticalOptions = LayoutOptions.Center }, entry, swatch));
+            body.Clear();
+            if (layout.Theme is null)
+            {
+                body.Add(UI.Muted("This layout uses the app theme. Give it its own colors to keep them whatever theme is picked."));
+                body.Add(UI.Primary("Use own colors", () => { Change(() => layout.Theme = Look.Current.Clone()); Build(); return Task.CompletedTask; }));
+            }
+            else
+            {
+                body.Add(ThemePage.Editor(layout.Theme, () => Change(() => { })));
+                body.Add(UI.Flat("Use the app theme instead", () => { Change(() => layout.Theme = null); Build(); }));
+            }
         }
-        page.Content = new ScrollView { Content = stack };
+        Build();
+        page.Content = new ScrollView { Content = body };
         await Navigation.PushAsync(page);
     }
-
-    static Color SafeColor(string hex) { try { return Color.FromArgb(hex); } catch { return Colors.Transparent; } }
 
     async Task EditJson()
     {
@@ -298,8 +304,8 @@ public sealed class EditorPage : ContentPage
 
     // ---- UI bits ----
 
-    static Button Btn(string text, Action onClick) { var b = new Button { Text = text, Padding = new(8, 0) }; b.Clicked += (_, _) => onClick(); return b; }
-    static Button Btn(string text, Func<Task> onClick) { var b = new Button { Text = text, Padding = new(8, 0) }; b.Clicked += async (_, _) => await onClick(); return b; }
+    static Button Btn(string text, Action onClick) { var b = UI.Flat(text, onClick); b.Padding = new(12, 0); return b; }
+    static Button Btn(string text, Func<Task> onClick) { var b = UI.Flat(text, onClick); b.Padding = new(12, 0); return b; }
     static FlexLayout Wrap(params View[] views)
     {
         var f = new FlexLayout { Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap, AlignItems = Microsoft.Maui.Layouts.FlexAlignItems.Center };

@@ -53,7 +53,7 @@ A layout is JSON. You can edit it with the visual editor (tap a key to edit it, 
   "composer": null,                 // optional input method, see below
   "accents": { "a": "äàá", "s": "ß" },  // long-press alternatives for plain text keys
   "flickZones": { "N": { "from": 45, "to": 135 } },  // optional, see "Flick angles"
-  "theme": { "background": "#FF1E1F24", "key": "#FF3A3C43", "accent": "#FF6FA8FF" },
+  "theme": { "background": "#FF1E1F24", "key": "#FF3A3C43", "accent": "#FF6FA8FF" },  // optional: overrides the app theme
   "layers": [
     { "id": "base", "rows": [
       "qwertzuiopü",                // shorthand: one plain key per character
@@ -105,6 +105,25 @@ By default the eight flick directions each cover 45°. `flickZones` lets you set
 A drag that lands in no zone counts as a tap, so gaps between zones act as dead zones. If zones overlap, the first match in the order N, NE, E, SE, S, SW, W, NW wins.
 
 The editor uses the same short form: `N=45-135 E=315-45 S=225-315 W=135-225`.
+
+## Themes
+
+One theme colors both the keyboard and the settings app. Pick it under **Settings → Look → Theme**, which shows a live keyboard preview. The choices are:
+- **Follow system**: switches between light and dark with the phone.
+- **Presets**: dark, light, amoled, high-contrast, nord, solarized-light, gruvbox and catppuccin.
+- **Custom**: edit every color yourself. The editor shows the contrast ratio for each color pair.
+
+`ThemeTests` holds every preset to WCAG contrast:
+- Key labels on keys: at least 7:1.
+- Hints, the suggestion highlight and the selected popup: at least 4.5:1.
+
+A layout can bring its own colors with `"theme": { … }`, which override the app theme for that layout only. In the editor this is under Theme…, where "Use the app theme instead" clears it. Colors are written `#AARRGGBB` or `#RRGGBB`, and the fields are:
+- `background`, `key`, `modKey`, `keyPressed`
+- `text`, `hintText`
+- `accent`, `onAccent`
+- `popup`
+
+Key icons are Material Symbols (Apache-2.0), stored as vector path data in `Keeb.Render/Icons.cs`. They're drawn in the theme's text color, so they recolor with any theme. To add an icon, paste its path from the `materialsymbolsrounded/<name>_24px.svg` file in google/material-design-icons.
 
 ## Input methods (`composer`)
 
