@@ -68,7 +68,7 @@ In Play Console:
 
 A layout is JSON. You can edit it in three places:
 - **On the phone**, in the visual editor: tap a key to edit it, drag a key to move it. It also has a JSON page.
-- **In a browser**, with the VIA-style desktop/web editor kept in its own repo, [keeb-editor](../keeb-editor). Download the result and import it on the phone.
+- **In a browser**, with the VIA-style desktop/web editor kept in its own repo, [keeb-editor](https://github.com/graphicmismatch/keeb-editor). Download the result and import it on the phone.
 - **By hand**, then import the file.
 
 ```jsonc
