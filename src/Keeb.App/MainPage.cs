@@ -74,7 +74,7 @@ public sealed class MainPage : ContentPage
                 if (e.Value) settings.EnabledLayouts.Add(name);
                 Save();
             };
-            var label = new Label { Text = name + (Store.IsUserLayout(name) ? " ✎" : ""), VerticalOptions = LayoutOptions.Center, HorizontalOptions = LayoutOptions.Fill };
+            var label = new Label { Text = Display(name) + (Store.IsUserLayout(name) ? " ✎" : ""), VerticalOptions = LayoutOptions.Center, HorizontalOptions = LayoutOptions.Fill };
             var more = new Button { Text = "⋯", WidthRequest = 48 };
             more.Clicked += async (_, _) => await LayoutMenu(name);
             var grid = new Grid { ColumnDefinitions = [new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto)] };
@@ -176,6 +176,24 @@ public sealed class MainPage : ContentPage
         (Platform.CurrentActivity?.GetSystemService(Android.Content.Context.InputMethodService) as Android.Views.InputMethods.InputMethodManager)?.ShowInputMethodPicker();
 #endif
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// "ja-romaji" → "ja-romaji · 日本語". Built-ins are named by language code; a user layout's name is free text
+    /// ("my-layout" is not Burmese), so its Language field decides.
+    /// </summary>
+    static string Display(string name)
+    {
+        string code;
+        try { code = Store.IsUserLayout(name) ? Store.Layout(name)?.Language ?? "" : name.Split('-')[0]; }
+        catch { return name; } // a broken user layout still gets listed so it can be fixed or deleted
+        if (code.Length is < 2 or > 3) return name;
+        try
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(code);
+            return culture.ThreeLetterISOLanguageName == "" || culture.NativeName == code ? name : $"{name} · {culture.NativeName}";
+        }
+        catch (System.Globalization.CultureNotFoundException) { return name; }
     }
 
     static string Split(string pascal) => string.Concat(pascal.Select((c, i) => i > 0 && char.IsUpper(c) ? " " + c : c.ToString()));
