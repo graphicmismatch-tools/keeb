@@ -344,4 +344,25 @@ public class KeyboardStateTests
         Assert.DoesNotContain(kb.Do(new SpaceAction()), e => e is Suggestions { Words.Count: > 0 });
         Assert.Equal(["morning"], dict.Next("good")); // and nothing learned
     }
+
+    static string Composing(IEnumerable<Effect>? fx) => fx!.OfType<SetComposing>().Last().Text;
+
+    [Fact]
+    public void HardwareKeysGoThroughTheLayoutsComposer()
+    {
+        var ko = New(Json.BuiltinLayout("ko"));
+        Assert.Equal("ㄱ", Composing(ko.HardwareKey("r"))); // R sits where ㄱ is
+        Assert.Equal("가", Composing(ko.HardwareKey("k")));
+        Assert.Contains(ko.HardwareKey("\n")!, e => e is FinishComposing); // enter keeps 가 as typed
+        Assert.Equal("ㄲ", Composing(ko.HardwareKey("R"))); // shift layer
+        Assert.NotNull(ko.HardwareKey("\b"));
+        Assert.Null(ko.HardwareKey("\b")); // nothing composing: the app deletes
+
+        var hi = New(Json.BuiltinLayout("hi"));
+        foreach (var c in "namaste") hi.HardwareKey(c.ToString());
+        Assert.Equal("नमस्ते ", Committed(hi.HardwareKey(" ")!));
+
+        Assert.Null(New().HardwareKey("a")); // no composer
+        Assert.Null(New(Json.BuiltinLayout("ja-hiragana-flick")).HardwareKey("a")); // rows don't line up
+    }
 }

@@ -152,6 +152,31 @@ public sealed class KeebService : InputMethodService
         handler.PostDelayed(Tick, 30);
     }
 
+    // ---- Physical keyboard ----
+
+    readonly HashSet<Keycode> ate = []; // keys whose down keeb took, so their up doesn't reach the app alone
+
+    /// <summary>With a composer (Hangul, ITRANS, pinyin…), physical keys type through it; everything else goes to the app.</summary>
+    public override bool OnKeyDown(Keycode keyCode, KeyEvent? e)
+    {
+        const MetaKeyStates shortcut = MetaKeyStates.CtrlMask | MetaKeyStates.AltMask | MetaKeyStates.MetaMask;
+        if (kb is not null && e is not null && (e.MetaState & shortcut) == 0)
+        {
+            string? text = keyCode switch
+            {
+                Keycode.Del => "\b", Keycode.Enter or Keycode.NumpadEnter => "\n", Keycode.Space => " ",
+                _ => e.GetUnicodeChar(e.MetaState) is > 0 and var u && !char.IsControl((char)u) ? ((char)u).ToString() : null,
+            };
+            if (text is not null && kb.HardwareKey(text) is { } fx) { Apply(fx); ate.Add(keyCode); return true; }
+        }
+        return base.OnKeyDown(keyCode, e);
+    }
+
+    public override bool OnKeyUp(Keycode keyCode, KeyEvent? e) => ate.Remove(keyCode) || base.OnKeyUp(keyCode, e);
+
+    /// <summary>Android hides the keys while a physical keyboard is attached; composers still need their candidate strip.</summary>
+    public override bool OnEvaluateInputViewShown() => base.OnEvaluateInputViewShown() || kb?.Composer is not null;
+
     // ---- Touch ----
 
     internal void OnTouch(MotionEvent e)

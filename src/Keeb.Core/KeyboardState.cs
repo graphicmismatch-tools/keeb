@@ -234,6 +234,57 @@ public sealed class KeyboardState
         return fx;
     }
 
+    /// <summary>
+    /// A key from a physical keyboard, as the character the system reads from it ("r", "R", "1"), or "\b", "\n", " "
+    /// for backspace, enter and space. Only layouts with a composer take hardware keys: a letter goes through the key in
+    /// the same place on the on-screen layout (R is ㄱ on Korean, ㄲ with shift), so the composer sees what the screen
+    /// would type. Digits 1-9 pick a candidate. Returns null to leave the key to the app: no composer, a layout whose
+    /// letter rows don't line up with QWERTY (12-key flick, T9), or an editing key with nothing composing.
+    /// </summary>
+    public List<Effect>? HardwareKey(string text)
+    {
+        if (Composer is null || HardwareMap() is not var (lower, upper)) return null;
+        bool composing = Composer.Composing.Length > 0;
+        switch (text)
+        {
+            case "\b": return composing ? Do(new BackspaceAction()) : null;
+            case " ": return composing ? Do(new SpaceAction()) : null;
+            case "\n": return composing ? Reset() : null; // enter keeps what's composing, like the on-screen enter's first press
+        }
+        if (text is [var d and >= '1' and <= '9'] && d - '1' < Composer.Candidates.Count) return PickSuggestion(d - '1');
+        if (text is not [var c]) return null;
+        var mapped = upper.TryGetValue(c, out var u) ? u : lower.TryGetValue(char.ToLowerInvariant(c), out var l)
+            ? (char.IsUpper(c) ? Words.Upper(l, Layout.Language) : l) : text;
+        return Do(new TextAction(mapped));
+    }
+
+    int hardwareFor = -1;
+    (Dictionary<char, string> Lower, Dictionary<char, string> Upper)? hardwareMap;
+    static Layout? qwerty;
+
+    /// <summary>QWERTY letter → the text key in the same row and place on this layout's base (and "shift") layer.</summary>
+    (Dictionary<char, string>, Dictionary<char, string>)? HardwareMap()
+    {
+        if (hardwareFor == LayoutIndex) return hardwareMap;
+        hardwareFor = LayoutIndex;
+        qwerty ??= Json.BuiltinLayout("qwerty");
+        static List<string>[] Letters(Layer layer) =>
+            [.. layer.Rows.Take(3).Select(r => r.Keys.Where(k => k.Tap is TextAction).Select(k => ((TextAction)k.Tap).Text).ToList())];
+        var q = Letters(qwerty.Layers[0]);
+        var b = Letters(Layout.Layers[0]);
+        var s = Layout.Find("shift") is { } shift ? Letters(shift) : null;
+        if (b.Length < 3 || Enumerable.Range(0, 3).Any(r => b[r].Count != q[r].Count)) return hardwareMap = null;
+        var (lower, upper) = (new Dictionary<char, string>(), new Dictionary<char, string>());
+        for (int r = 0; r < 3; r++)
+            for (int i = 0; i < q[r].Count; i++)
+            {
+                if (q[r][i] is not [var c] || !char.IsAsciiLetterLower(c)) continue;
+                lower[c] = b[r][i];
+                if (s is not null && r < s.Length && s[r].Count == q[r].Count) upper[char.ToUpperInvariant(c)] = s[r][i];
+            }
+        return hardwareMap = (lower, upper);
+    }
+
     /// <summary>The label to draw for a key, shift-aware.</summary>
     public string LabelFor(Key key)
     {
