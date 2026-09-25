@@ -229,12 +229,12 @@ public sealed class EditorPage : ContentPage
     {
         var grid = new Grid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Star), new(GridLength.Star)], RowDefinitions = [new(GridLength.Auto), new(GridLength.Auto)], ColumnSpacing = 8 };
         int i = 0;
-        foreach (var (name, get, put) in UI.LabelScaleParts)
+        foreach (var (name, get, put) in LabelScale.Parts)
         {
             grid.Add(Field(name, Dp(scale is null ? null : get(scale)), s =>
             {
                 var next = scale ?? new LabelScale();
-                put(next, s.Trim().Length == 0 ? null : Math.Clamp(float.Parse(s.Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture), UI.MinScale, UI.MaxScale));
+                put(next, s.Trim().Length == 0 ? null : Math.Clamp(float.Parse(s.Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture), LabelScale.Min, LabelScale.Max));
                 scale = next.IsEmpty ? null : next;
                 set(scale);
             }), i % 3, i / 3);

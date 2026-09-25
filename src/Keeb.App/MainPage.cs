@@ -245,13 +245,13 @@ public sealed class MainPage : ContentPage
     Task LabelSizes()
     {
         var card = new VerticalStackLayout();
-        foreach (var (name, get, put) in UI.LabelScaleParts)
-            card.Add(UI.Row(name, null, Number(settings.LabelScale is { } s ? get(s) ?? 1 : 1, UI.MinScale, UI.MaxScale,
+        foreach (var (name, get, put) in LabelScale.Parts)
+            card.Add(UI.Row(name, null, Number(settings.LabelScale is { } s ? get(s) ?? 1 : 1, LabelScale.Min, LabelScale.Max,
                 v => put(settings.LabelScale ??= new(), v == 1 ? null : v))));
         var body = new VerticalStackLayout
         {
             Padding = new(16, 8, 16, 32), Spacing = 8,
-            Children = { UI.Muted($"Multipliers: 1 is the normal size, which already fits each key. {UI.MinScale} to {UI.MaxScale}."), UI.Card(card) },
+            Children = { UI.Muted($"Multipliers: 1 is the normal size, which already fits each key. {LabelScale.Min} to {LabelScale.Max}."), UI.Card(card) },
         };
         return Navigation.PushAsync(new ContentPage { Title = "Label sizes", Content = new ScrollView { Content = body } });
     }

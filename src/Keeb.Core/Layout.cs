@@ -199,6 +199,18 @@ public sealed class LabelScale
     public float? Preview { get; set; }
 
     [JsonIgnore] public bool IsEmpty => Label is null && Flick is null && Hint is null && Popup is null && Preview is null;
+
+    public const float Min = 0.3f, Max = 3;
+
+    /// <summary>The parts by name, for settings screens and editors.</summary>
+    public static readonly (string Name, Func<LabelScale, float?> Get, Action<LabelScale, float?> Set)[] Parts =
+    [
+        ("Label", s => s.Label, (s, v) => s.Label = v),
+        ("Flick", s => s.Flick, (s, v) => s.Flick = v),
+        ("Hint", s => s.Hint, (s, v) => s.Hint = v),
+        ("Popup", s => s.Popup, (s, v) => s.Popup = v),
+        ("Preview", s => s.Preview, (s, v) => s.Preview = v),
+    ];
 }
 
 /// <summary>Colors as "#RRGGBB" or "#AARRGGBB".</summary>
