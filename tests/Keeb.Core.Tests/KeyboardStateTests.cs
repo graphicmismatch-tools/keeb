@@ -295,4 +295,20 @@ public class KeyboardStateTests
         kb.Do(new UtilAction(Util.Paste)); // unknown text now: never delete blindly
         Assert.DoesNotContain(kb.Do(new TextAction(",")), e => e is DeleteText);
     }
+
+    [Fact]
+    public void ScreenReaderDescriptions()
+    {
+        var kb = New();
+        Assert.Equal("a", kb.Describe(K(Layered, "a")));
+        Assert.Equal("Shift", kb.Describe(new ShiftAction()));
+        kb.Do(new ShiftAction());
+        Assert.Equal("Shift on", kb.Describe(new ShiftAction()));
+        Assert.Equal("A", kb.Describe(K(Layered, "a")));
+        Assert.Equal("Delete", kb.Describe(new BackspaceAction()));
+        Assert.Equal("Paste plain", kb.Describe(new UtilAction(Util.PastePlain)));
+        Assert.Equal("Page up", kb.Describe(new KeyCodeAction(KeyCode.PageUp)));
+        Assert.Equal("?123", kb.Describe(new Key { Label = "?123", Tap = new LayerAction(LayerMode.TO, "symbols") }));
+        Assert.Equal("symbols keys", kb.Describe(new LayerAction(LayerMode.TO, "symbols")));
+    }
 }

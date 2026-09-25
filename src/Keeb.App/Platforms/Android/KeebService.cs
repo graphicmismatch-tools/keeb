@@ -7,6 +7,9 @@ using Android.Text;
 using Android.Views;
 using Android.Views.InputMethods;
 using Android.Widget;
+using AndroidX.Core.View;
+using AndroidX.Core.View.Accessibility;
+using AndroidX.CustomView.Widget;
 using Keeb.Core;
 using Keeb.Render;
 using Microsoft.Maui.Graphics.Platform;
@@ -73,6 +76,8 @@ public sealed class KeebService : InputMethodService
         bar = new LinearLayout(this) { Orientation = Orientation.Horizontal };
         root.AddView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, (int)(40 * density)));
         view = new KeyboardView(this, this) { Drawable = drawable };
+        view.Access = new KeyAccess(view, this);
+        ViewCompat.SetAccessibilityDelegate(view, view.Access);
         int height = (int)(Resources!.DisplayMetrics!.HeightPixels * (Resources.Configuration!.Orientation == Android.Content.Res.Orientation.Landscape ? 0.45 : 0.32));
         root.AddView(view, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, height));
         // Android 15 draws the IME edge-to-edge: keep the bottom row clear of the navigation bar.
@@ -194,6 +199,7 @@ public sealed class KeebService : InputMethodService
         var bg = AColor.ParseColor(KeyTheme.Background);
         root?.SetBackgroundColor(bg); // fills the nav-bar padding and the empty suggestion strip
         bar?.SetBackgroundColor(bg);
+        view?.Access?.InvalidateRoot(); // new keys for TalkBack
         drawable.Pointers = gestures.Pointers;
         drawable.KeyPreview = kb.Effective.KeyPreview;
         drawable.PreviewOnKey = kb.Effective.KeyPreviewOnKey;
@@ -225,7 +231,7 @@ public sealed class KeebService : InputMethodService
                 case MoveCursor m: MoveCursorBy(ic, m.Dx); break;
                 case Enter: DoEnter(ic); edited = true; break;
                 case ShowLayout: if (view is { Width: > 0 } v) Relayout(v.Width, v.Height); break;
-                case Redraw: view?.Invalidate(); break;
+                case Redraw: view?.Invalidate(); view?.Access?.InvalidateRoot(); break; // shift state is in the descriptions
                 case Suggestions s: ShowSuggestions(s); break;
                 case Utility u: DoUtility(ic, u.Util); edited = true; break;
                 case SettingsChanged s: store.Save(s.Settings); stamp = store.Stamp; if (view is { Width: > 0 } sv) Relayout(sv.Width, sv.Height); break;
@@ -379,6 +385,35 @@ public sealed class KeebService : InputMethodService
         else Key(Keycode.Enter);
     }
 
+    // ---- Accessibility (TalkBack) ----
+
+    const int AccessPointer = 1000; // a pointer id no finger uses
+
+    /// <summary>The index in Geometry.Keys of the key at a point in view pixels.</summary>
+    internal int? KeyIndexAt(float x, float y)
+    {
+        if (kb?.Geometry is not { } geo || geo.HitTest(x / density, y / density) is not { } box) return null;
+        int i = geo.Keys.ToList().IndexOf(box);
+        return i < 0 ? null : i;
+    }
+
+    internal IReadOnlyList<KeyBox> AccessKeys => kb?.Geometry?.Keys ?? [];
+
+    internal string Describe(Key key) => key.Tap is EnterAction && EditorAction is not (ImeAction.None or ImeAction.Unspecified)
+        ? EditorAction.ToString() : kb!.Describe(key);
+
+    /// <summary>Types a key as a quick tap, for TalkBack's click action.</summary>
+    internal void TypeKey(int index)
+    {
+        if (index < 0 || index >= AccessKeys.Count) return;
+        var key = AccessKeys[index].Key;
+        long t = Now;
+        OnGesture(new Gesture(GestureKind.Press, AccessPointer, key, t));
+        OnGesture(new Gesture(GestureKind.Tap, AccessPointer, key, t) { Final = true });
+    }
+
+    internal float Density => density;
+
     string EnterIcon() => EditorAction switch
     {
         ImeAction.Search => "search", ImeAction.Send => "send", ImeAction.Go or ImeAction.Next => "arrow_forward",
@@ -431,8 +466,46 @@ public sealed class KeebService : InputMethodService
         }
     }
 
+    /// <summary>One virtual accessibility node per key, so TalkBack can find, read and type every key.</summary>
+    sealed class KeyAccess(KeyboardView view, KeebService ime) : ExploreByTouchHelper(view)
+    {
+        protected override int GetVirtualViewAt(float x, float y) => ime.KeyIndexAt(x, y) ?? InvalidId;
+
+        protected override void GetVisibleVirtualViews(IList<Java.Lang.Integer>? ids)
+        {
+            for (int i = 0; i < ime.AccessKeys.Count; i++) ids?.Add(Java.Lang.Integer.ValueOf(i));
+        }
+
+        protected override void OnPopulateNodeForVirtualView(int id, AccessibilityNodeInfoCompat node)
+        {
+            if (id >= ime.AccessKeys.Count) { node.ContentDescription = ""; node.SetBoundsInParent(new Android.Graphics.Rect()); return; }
+            var (key, r, _) = ime.AccessKeys[id];
+            float d = ime.Density;
+            node.ContentDescription = ime.Describe(key);
+            node.SetBoundsInParent(new Android.Graphics.Rect((int)(r.X * d), (int)(r.Y * d), (int)((r.X + r.W) * d), (int)((r.Y + r.H) * d)));
+            node.Clickable = true;
+            node.AddAction(AccessibilityNodeInfoCompat.ActionClick);
+        }
+
+        protected override bool OnPerformActionForVirtualView(int id, int action, Bundle? arguments)
+        {
+            if (action != AccessibilityNodeInfoCompat.ActionClick) return false;
+            ime.TypeKey(id);
+            return true;
+        }
+    }
+
     sealed class KeyboardView(Context context, KeebService ime) : PlatformGraphicsView(context)
     {
+        internal KeyAccess? Access;
+
+        /// <summary>
+        /// With TalkBack's explore-by-touch, fingers arrive as hover events and the key under the finger is spoken.
+        /// TalkBack itself types it, on lift or on double-tap as the user chose, through the click action.
+        /// </summary>
+        protected override bool DispatchHoverEvent(MotionEvent? e) =>
+            (e is not null && Access is not null && Access.DispatchHoverEvent(e)) || base.DispatchHoverEvent(e);
+
         public override bool OnTouchEvent(MotionEvent? e) { if (e is not null) ime.OnTouch(e); return true; }
         protected override void OnSizeChanged(int w, int h, int oldw, int oldh)
         {

@@ -264,6 +264,39 @@ public sealed class KeyboardState
         _ => "",
     };
 
+    /// <summary>
+    /// What a screen reader says for a key: words, not the symbols drawn on it, with shift and modifier state.
+    /// A key's own label ("?123", "ABC") is said as written.
+    /// </summary>
+    public string Describe(Key key) =>
+        key.Label is { Length: > 0 } label && key.Tap is not (TextAction or ShiftAction or BackspaceAction or EnterAction or SpaceAction)
+            ? label : Describe(key.Tap);
+
+    public string Describe(KeyAction action) => action switch
+    {
+        TextAction => LabelFor(action),
+        ShiftAction => Caps ? "Caps lock on" : Shift ? "Shift on" : "Shift",
+        CapsLockAction => Caps ? "Caps lock on" : "Caps lock",
+        BackspaceAction => "Delete",
+        EnterAction => "Enter",
+        SpaceAction => "Space",
+        LayerAction l => Spoken(l.Target) + " keys",
+        NextLayoutAction => "Next layout",
+        ToggleFeatureAction f => "Toggle " + Spoken(f.Feature.ToString()),
+        ModifierAction m => Mods.HasFlag(m.Modifier) ? $"{m.Modifier} on" : m.Modifier.ToString(),
+        KeyCodeAction k => k.Code == KeyCode.Esc ? "Escape" : Spoken(k.Code.ToString()),
+        MacroAction => "Macro",
+        UnicodeHexAction => "Unicode hex entry",
+        LeaderAction => "Leader",
+        ConvertAction => "Convert",
+        KanaCycleAction => "Dakuten, handakuten, small kana",
+        UtilAction u => Spoken(u.Util.ToString()),
+        _ => "",
+    };
+
+    /// <summary>"PastePlain" → "Paste plain".</summary>
+    static string Spoken(string name) => string.Concat(name.Select((c, i) => i > 0 && char.IsUpper(c) ? " " + char.ToLowerInvariant(c) : c.ToString()));
+
     /// <summary>Text fallbacks; renderers show icons for most of these.</summary>
     public static string UtilLabel(Util u) => u switch
     {
