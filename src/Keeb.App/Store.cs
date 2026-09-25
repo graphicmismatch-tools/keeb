@@ -153,10 +153,11 @@ public sealed class Store(string dir)
     {
         File.Delete(zipPath);
         using var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create);
-        foreach (var part in BackupParts)
+        // Always there, even if no setting was ever changed: it's what marks the file as a keeb backup.
+        using (var w = new StreamWriter(zip.CreateEntry("settings.json").Open())) w.Write(Json.Save(LoadSettings()));
+        foreach (var part in BackupParts.Skip(1))
         {
-            if (File.Exists(P(part))) zip.CreateEntryFromFile(P(part), part);
-            else if (Directory.Exists(P(part)))
+            if (Directory.Exists(P(part)))
                 foreach (var f in Directory.EnumerateFiles(P(part), "*", SearchOption.AllDirectories).Where(f => !f.EndsWith(".tmp")))
                     zip.CreateEntryFromFile(f, Path.GetRelativePath(dir, f).Replace('\\', '/'));
         }
@@ -176,13 +177,12 @@ public sealed class Store(string dir)
         foreach (var e in files)
             if (!BackupParts.Any(p => e.FullName == p || e.FullName.StartsWith(p + "/")) || !Path.GetFullPath(P(e.FullName)).StartsWith(root))
                 throw new InvalidDataException($"Not a keeb backup: unexpected {e.FullName}.");
-        foreach (var part in BackupParts)
-        {
+        // Read it all before deleting anything: a broken entry must not leave the user with nothing.
+        var contents = files.OrderBy(e => e.FullName == "settings.json") // settings last: its new time tells the IME to reload
+            .Select(e => (e.FullName, Text: new StreamReader(e.Open()).ReadToEnd())).ToList();
+        foreach (var part in BackupParts.Skip(1))
             if (Directory.Exists(P(part))) Directory.Delete(P(part), true);
-            else if (part != "settings.json") File.Delete(P(part));
-        }
-        foreach (var e in files.OrderBy(e => e.FullName == "settings.json")) // settings last: its new time tells the IME to reload
-            Write(P(e.FullName), new StreamReader(e.Open()).ReadToEnd());
+        foreach (var (name, text) in contents) Write(P(name), text);
         lock (loaded) loaded.Clear();
     }
 

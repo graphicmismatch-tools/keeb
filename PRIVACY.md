@@ -7,14 +7,20 @@ keeb is an on-screen keyboard for Android. It is built so that what you type sta
 **What keeb stores on your phone**, in the app's private storage, which other apps can't read:
 - Your settings, themes and layouts.
 - Word lists and dictionaries you import.
-- Learned words: words you type, so suggestions get better. keeb doesn't learn anything typed in password fields, or in fields that ask keyboards not to learn or suggest. You can turn learning off, or delete everything learned under **Dictionaries → Forget learned words**.
+- Learned words and word pairs: words you type and which words you type after which, so suggestions and next-word predictions get better. keeb doesn't learn anything typed in password fields, or in fields that ask keyboards not to learn or suggest. You can turn learning off, remove single words under **Dictionaries → Learned words** (or by long-pressing a suggestion), or delete everything learned under **Dictionaries → Forget learned words**.
+
+**Clipboard history:** while keeb is your keyboard, it remembers the text you copy, so the Clips key can paste it again. Only the last 20 copies are kept, for at most an hour, in memory only: nothing is written to storage, and they are gone when the keyboard restarts. Copies that an app marks as sensitive (Android 13 and later, e.g. from password managers) are never kept. On older Android versions apps can't mark copies as sensitive, so a password you copy stays in the history for up to an hour. The history is never shown in password fields. You can turn it off under **Typing → Clipboard history**.
+
+**Spell checker:** if you choose keeb as Android's spell checker, apps send it the words in their text fields so it can underline typos, whatever keyboard you use. keeb checks each word against its word lists and your learned words, then forgets it. It doesn't learn or store anything from spell checking.
 
 **Backup:** if Android backup is on, your settings and layouts can be included in your Google backup. Learned words are left out of cloud backup. They only move when you transfer directly from an old phone to a new one.
 
-**Sharing:** keeb shares no data with anyone.
+**Your own backups:** **Settings → Backup → Back up** makes one file with your settings, layouts, imported lists and learned words, and hands it to Android's share menu. Where it goes is up to you. Anyone who gets the file can read your learned words, so keep it somewhere private.
+
+**Sharing:** keeb shares no data with anyone. A backup file goes only where you send it.
 
 **Deleting your data:** uninstalling keeb removes everything it stored. You can also clear it in Android's app settings.
 
 **Contact:** open an issue at the project's repository.
 
-Last updated 2026-09-25.
+Last updated 2026-09-26.

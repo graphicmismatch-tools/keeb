@@ -218,7 +218,7 @@ public sealed class KeyboardState
     {
         fx = [];
         var w = Words.LastWord(before);
-        if (!Tracking || word.Length > 0 || hex is not null || w.Length == 0) return fx;
+        if (!Tracking || word.Length > 0 || hex is not null || w.Length == 0 || Words.IsNoSpaceLanguage(Layout.Language)) return fx;
         (word, swiped, spaceFollows, autoSpace, tail, prevWord) = (w, false, spaceAfter, false, "", "");
         fx.Add(new MarkComposing(w.Length));
         UpdateSuggestions();
@@ -648,7 +648,12 @@ public sealed class KeyboardState
             }
         }
         if (word.Length == 0) { CommitText(" "); return; }
-        var final = Suggest!.WordEnded(word, Effective.Autocorrect && !swiped);
+        // A reopened word only changes when a suggestion is picked: space keeps it as it was and inserts a space,
+        // so tapping after "hello" in "hello world" and typing " big" gives "hello big world".
+        bool reopened = spaceFollows;
+        spaceFollows = false;
+        var final = reopened ? word : Suggest!.WordEnded(word, Effective.Autocorrect && !swiped);
+        if (reopened) Suggest?.ForgetRevert();
         Learn(final);
         CommitWord(final);
         (word, swiped) = ("", false);
@@ -710,7 +715,7 @@ public sealed class KeyboardState
         fx.Add(new Suggestions(words, 0));
     }
 
-    /// <summary>Commits a finished word and its space; a reopened word steps over the space that's already there.</summary>
+    /// <summary>Commits a finished word and its space; a picked fix for a reopened word steps over the space that's already there.</summary>
     void CommitWord(string w)
     {
         if (!spaceFollows) { CommitText(w + " "); return; }
@@ -744,7 +749,8 @@ public sealed class KeyboardState
         // An English word that names an emoji offers it last: "pizza" 🍕.
         if (Words.PrimaryTag(Layout.Language) == "en" && Emoji.For(word) is { } emoji && !list.Contains(emoji))
         {
-            if (list.Count >= 3) list.RemoveAt(2);
+            if (list.Count >= 3) list.RemoveAt(highlight == 2 ? 1 : 2); // never the autocorrect pick
+            if (highlight == 2) highlight = 1;
             list.Add(emoji);
         }
         (suggestions, showingClips) = (list, false);

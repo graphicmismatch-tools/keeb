@@ -474,4 +474,20 @@ public class KeyboardStateTests
         Assert.Equal("🍕 ", Committed(kb.PickSuggestion(i)));
         Assert.False(kb.Suggest!.Dictionary.Contains("🍕")); // not learned as a word
     }
+
+    [Fact]
+    public void SpaceAfterAReopenedWordInsertsAWord()
+    {
+        // "hello world", tap after "hello", type " big": "hello big world", and "hello" isn't autocorrected.
+        var kb = new KeyboardState([Layered], new Settings(), l => Dictionary.Parse("help\t1000\nbig\t50\n", l), _ => null);
+        kb.Resume("helo", spaceAfter: true);
+        var fx = kb.Do(new SpaceAction());
+        Assert.Equal("helo ", Committed(fx));
+        Assert.DoesNotContain(fx, e => e is MoveCursor);
+        foreach (var c in "big") kb.Do(new TextAction(c.ToString()));
+        Assert.Equal("big ", Committed(kb.Do(new SpaceAction()))); // the next word is ordinary again
+
+        var th = new KeyboardState([Json.BuiltinLayout("th")], new Settings(), l => Dictionary.Parse("ภาษา\t1\n", l), _ => null);
+        Assert.Empty(th.Resume("ภาษาไทย", false)); // no spaces between words: no word to reopen
+    }
 }

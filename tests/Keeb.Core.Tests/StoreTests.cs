@@ -55,4 +55,15 @@ public class StoreTests
         using var s = File.OpenRead(zip);
         Assert.Throws<InvalidDataException>(() => new Store(TempDir()).Restore(s));
     }
+
+    [Fact]
+    public void AFreshInstallBacksUpAndRestores()
+    {
+        var zip = Path.Combine(TempDir(), "fresh.zip");
+        new Store(TempDir()).Backup(zip); // nothing was ever saved
+        using var s = File.OpenRead(zip);
+        var b = new Store(TempDir());
+        b.Restore(s);
+        Assert.Equal(["qwerty"], b.LoadSettings().EnabledLayouts);
+    }
 }
