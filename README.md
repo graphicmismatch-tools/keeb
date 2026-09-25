@@ -95,8 +95,22 @@ Action types are `text`, `keycode`, `shift`, `capslock`, `backspace`, `enter`, `
 | `@toggle:Swipe` | turn a feature on/off from the keyboard |
 | `@macro:h\|i\|@enter` | run a sequence of actions |
 | `@hex` `@leader` `@convert` `@kana` `@none` | Unicode hex entry, leader key, kanji/hanzi convert, the ゛゜小 key, nothing |
+| `@cut` `@copy` `@paste` `@pasteplain` `@selectall` `@undo` `@redo` `@find` | editing (QMK `KC_CUT`, `KC_COPY`, `KC_PSTE`, `KC_UNDO`, `KC_AGIN`, `KC_FIND`) |
+| `@wordleft` `@wordright` `@deleteword` `@deletewordforward` | move or delete by word |
+| `@capsword` | QMK Caps Word: capitals until the word ends |
+| `@togglecase` | cycle the selection, or the word before the cursor: lower → UPPER → Title |
+| `@repeat` | QMK Repeat Key: do the last key again |
+| `@macrorecord` `@macroplay` | QMK dynamic macro: record keys, then replay them |
+| `@mediaplaypause` `@medianext` `@mediaprevious` `@volumeup` `@volumedown` `@volumemute` | media keys |
+| `@hidekeyboard` `@switchkeyboard` `@opensettings` | hide keeb, go back to the previous keyboard, open settings |
 | `@modtap:@mo:nav:200` | a behavior: tap types the key, holding for 200 ms or more gives the hold action |
 | `@dance:a\|b\|c` | a behavior: 1, 2 or 3 taps give different actions |
+
+In JSON, a utility is `{ "type": "util", "util": "Copy" }`.
+
+The built-in layouts have two utility layers:
+- **nav**: open it by long-pressing **?123**, or from the second symbols page. It has arrows, Home/End, PgUp/PgDn, undo/redo, word jumps, select all, cut, copy, paste, delete word, Caps Word and case toggle.
+- **tools**: open it from nav. It has media and volume keys, Repeat, macro record and play, find, plain-text paste, switching keyboards, hiding the keyboard, and settings.
 
 ### Flick angles
 

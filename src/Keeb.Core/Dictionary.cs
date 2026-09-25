@@ -44,6 +44,16 @@ public static class Words
     public static string Upper(string s, string language) => Culture(language).TextInfo.ToUpper(s);
     public static string Lower(string s, string language) => Culture(language).TextInfo.ToLower(s);
 
+    /// <summary>The Util.ToggleCase cycle: lower → UPPER → Title Case → lower. Anything mixed goes to lower first.</summary>
+    public static string CycleCase(string s, string language)
+    {
+        var ti = Culture(language).TextInfo;
+        string lower = ti.ToLower(s), upper = ti.ToUpper(s);
+        if (s == lower && s != upper) return upper;
+        if (s == upper && s != lower) return ti.ToTitleCase(lower);
+        return lower;
+    }
+
     /// <summary>
     /// Lower-case, then drop the marks that come from decomposing precomposed letters (é -> e, ü -> u).
     /// Standalone marks such as the Devanagari virama are kept, and Hangul syllables survive (FormC).

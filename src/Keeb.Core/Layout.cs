@@ -164,6 +164,7 @@ public sealed class Theme
 [JsonDerivedType(typeof(LeaderAction), "leader")]
 [JsonDerivedType(typeof(ConvertAction), "convert")]
 [JsonDerivedType(typeof(KanaCycleAction), "kanaCycle")]
+[JsonDerivedType(typeof(UtilAction), "util")]
 [JsonDerivedType(typeof(NoneAction), "none")]
 public abstract record KeyAction;
 
@@ -189,6 +190,24 @@ public sealed record ConvertAction : KeyAction;
 /// <summary>The ゛゜小 key: か→が, は→ば→ぱ, つ→っ→づ on the last kana typed.</summary>
 public sealed record KanaCycleAction : KeyAction;
 public sealed record NoneAction : KeyAction;
+/// <summary>Editing, media and keyboard utilities, after QMK's KC_CUT/KC_COPY/KC_PSTE/KC_UNDO, CW_TOGG, QK_REP, DM_REC1, KC_MPLY….</summary>
+public sealed record UtilAction(Util Util) : KeyAction;
+
+public enum Util
+{
+    // Editing (QMK KC_CUT, KC_COPY, KC_PSTE, KC_UNDO, KC_AGIN, KC_FIND)
+    Cut, Copy, Paste, PastePlain, SelectAll, Undo, Redo, Find,
+    // Word-wise movement and deletion (Ctrl+arrows, Ctrl+Backspace/Delete)
+    WordLeft, WordRight, DeleteWord, DeleteWordForward,
+    // Text (QMK Caps Word, and a case cycler for the selection: lower → UPPER → Title)
+    CapsWord, ToggleCase,
+    // QMK Repeat Key (QK_REP) and dynamic macros (DM_REC1 / DM_PLY1)
+    Repeat, MacroRecord, MacroPlay,
+    // Media (KC_MPLY, KC_MNXT, KC_MPRV, KC_VOLU, KC_VOLD, KC_MUTE)
+    MediaPlayPause, MediaNext, MediaPrevious, VolumeUp, VolumeDown, VolumeMute,
+    // The keyboard itself
+    HideKeyboard, SwitchKeyboard, OpenSettings,
+}
 
 /// <summary>QMK semantics. MO: active while held. TG: toggle. TO: switch, clearing the stack. OSL: for the next key only.</summary>
 public enum LayerMode { MO, TG, TO, OSL }

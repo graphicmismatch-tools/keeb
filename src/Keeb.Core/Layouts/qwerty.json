@@ -41,15 +41,67 @@
       "rows": [
         "qwertyuiop",
         "asdfghjkl",
-        {"keys": [{"width": 1.5, "tap": {"type": "shift"}}, "zxcvbnm", {"width": 1.5, "tap": {"type": "backspace"}}]},
         {
           "keys": [
-            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
-            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
+            {
+              "width": 1.5,
+              "tap": {
+                "type": "shift"
+              }
+            },
+            "zxcvbnm",
+            {
+              "width": 1.5,
+              "tap": {
+                "type": "backspace"
+              }
+            }
+          ]
+        },
+        {
+          "keys": [
+            {
+              "label": "?123",
+              "width": 1.5,
+              "tap": {
+                "type": "layer",
+                "mode": "TO",
+                "target": "symbols"
+              },
+              "longPress": [
+                {
+                  "type": "layer",
+                  "mode": "TO",
+                  "target": "nav"
+                }
+              ]
+            },
+            {
+              "longPress": [
+                {
+                  "type": "layer",
+                  "mode": "TO",
+                  "target": "emoji"
+                }
+              ],
+              "tap": {
+                "type": "nextLayout"
+              }
+            },
             ",",
-            {"width": 4, "tap": {"type": "space"}},
+            {
+              "width": 4,
+              "tap": {
+                "type": "space"
+              }
+            },
             ".",
-            {"width": 1.5, "tap": {"type": "enter"}}
+            {
+              "width": 1.5,
+              "tap": {
+                "type": "enter"
+              }
+            }
           ]
         }
       ]
@@ -61,19 +113,57 @@
         "@#$%&-+()",
         {
           "keys": [
-            {"label": "=\\<", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols2"}},
+            {
+              "label": "=\\<",
+              "width": 1.5,
+              "tap": {
+                "type": "layer",
+                "mode": "TO",
+                "target": "symbols2"
+              }
+            },
             "*\"':;!?",
-            {"width": 1.5, "tap": {"type": "backspace"}}
+            {
+              "width": 1.5,
+              "tap": {
+                "type": "backspace"
+              }
+            }
           ]
         },
         {
           "keys": [
-            {"label": "ABC", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "base"}},
-            {"label": "☺", "tap": {"type": "layer", "mode": "TO", "target": "emoji"}},
+            {
+              "label": "ABC",
+              "width": 1.5,
+              "tap": {
+                "type": "layer",
+                "mode": "TO",
+                "target": "base"
+              }
+            },
+            {
+              "label": "☺",
+              "tap": {
+                "type": "layer",
+                "mode": "TO",
+                "target": "emoji"
+              }
+            },
             ",",
-            {"width": 4, "tap": {"type": "space"}},
+            {
+              "width": 4,
+              "tap": {
+                "type": "space"
+              }
+            },
             ".",
-            {"width": 1.5, "tap": {"type": "enter"}}
+            {
+              "width": 1.5,
+              "tap": {
+                "type": "enter"
+              }
+            }
           ]
         }
       ]
@@ -85,19 +175,58 @@
         "£¥€¢^°={}",
         {
           "keys": [
-            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
+            {
+              "label": "?123",
+              "width": 1.5,
+              "tap": {
+                "type": "layer",
+                "mode": "TO",
+                "target": "symbols"
+              }
+            },
             "\\©®™℅[]",
-            {"width": 1.5, "tap": {"type": "backspace"}}
+            {
+              "width": 1.5,
+              "tap": {
+                "type": "backspace"
+              }
+            }
           ]
         },
         {
           "keys": [
-            {"label": "ABC", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "base"}},
-            {"label": "⇆", "width": 1, "tap": {"type": "layer", "mode": "TO", "target": "nav"}},
+            {
+              "label": "ABC",
+              "width": 1.5,
+              "tap": {
+                "type": "layer",
+                "mode": "TO",
+                "target": "base"
+              }
+            },
+            {
+              "label": "⇆",
+              "width": 1,
+              "tap": {
+                "type": "layer",
+                "mode": "TO",
+                "target": "nav"
+              }
+            },
             "<",
-            {"width": 4, "tap": {"type": "space"}},
+            {
+              "width": 4,
+              "tap": {
+                "type": "space"
+              }
+            },
             ">",
-            {"width": 1.5, "tap": {"type": "enter"}}
+            {
+              "width": 1.5,
+              "tap": {
+                "type": "enter"
+              }
+            }
           ]
         }
       ]
@@ -111,9 +240,27 @@
         "🐶🐱🍕☕🌍🌈☀️🌙",
         {
           "keys": [
-            {"label": "ABC", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "base"}},
-            {"width": 5, "tap": {"type": "space"}},
-            {"width": 1.5, "tap": {"type": "backspace"}}
+            {
+              "label": "ABC",
+              "width": 1.5,
+              "tap": {
+                "type": "layer",
+                "mode": "TO",
+                "target": "base"
+              }
+            },
+            {
+              "width": 5,
+              "tap": {
+                "type": "space"
+              }
+            },
+            {
+              "width": 1.5,
+              "tap": {
+                "type": "backspace"
+              }
+            }
           ]
         }
       ]
@@ -123,39 +270,346 @@
       "rows": [
         {
           "keys": [
-            {"width": 1, "tap": {"type": "keycode", "code": "Esc"}},
-            {"width": 1, "tap": {"type": "keycode", "code": "Tab"}},
-            {"width": 1, "tap": {"type": "keycode", "code": "Home"}},
-            {"width": 1, "tap": {"type": "keycode", "code": "Up"}},
-            {"width": 1, "tap": {"type": "keycode", "code": "End"}},
-            {"width": 1, "tap": {"type": "keycode", "code": "PageUp"}, "label": "PgUp"}
+            {
+              "tap": {
+                "type": "keycode",
+                "code": "Esc"
+              }
+            },
+            {
+              "tap": {
+                "type": "keycode",
+                "code": "Tab"
+              }
+            },
+            {
+              "tap": {
+                "type": "keycode",
+                "code": "Home"
+              }
+            },
+            {
+              "tap": {
+                "type": "keycode",
+                "code": "Up"
+              }
+            },
+            {
+              "tap": {
+                "type": "keycode",
+                "code": "End"
+              }
+            },
+            {
+              "tap": {
+                "type": "keycode",
+                "code": "PageUp"
+              },
+              "label": "PgUp"
+            },
+            {
+              "tap": {
+                "type": "util",
+                "util": "Undo"
+              }
+            },
+            {
+              "tap": {
+                "type": "util",
+                "util": "Redo"
+              }
+            }
           ]
         },
         {
           "keys": [
-            {"width": 1, "tap": {"type": "modifier", "modifier": "Ctrl"}},
-            {"width": 1, "tap": {"type": "modifier", "modifier": "Alt"}},
-            {"width": 1, "tap": {"type": "keycode", "code": "Left"}},
-            {"width": 1, "tap": {"type": "keycode", "code": "Down"}},
-            {"width": 1, "tap": {"type": "keycode", "code": "Right"}},
-            {"width": 1, "tap": {"type": "keycode", "code": "PageDown"}, "label": "PgDn"}
+            {
+              "tap": {
+                "type": "modifier",
+                "modifier": "Ctrl"
+              }
+            },
+            {
+              "tap": {
+                "type": "modifier",
+                "modifier": "Alt"
+              }
+            },
+            {
+              "tap": {
+                "type": "keycode",
+                "code": "Left"
+              }
+            },
+            {
+              "tap": {
+                "type": "keycode",
+                "code": "Down"
+              }
+            },
+            {
+              "tap": {
+                "type": "keycode",
+                "code": "Right"
+              }
+            },
+            {
+              "tap": {
+                "type": "keycode",
+                "code": "PageDown"
+              },
+              "label": "PgDn"
+            },
+            {
+              "tap": {
+                "type": "util",
+                "util": "WordLeft"
+              }
+            },
+            {
+              "tap": {
+                "type": "util",
+                "util": "WordRight"
+              }
+            }
           ]
         },
         {
           "keys": [
-            {"width": 1, "tap": {"type": "modifier", "modifier": "Meta"}},
-            {"tap": {"type": "unicodeHex"}},
-            {"tap": {"type": "leader"}},
-            {"width": 1, "tap": {"type": "keycode", "code": "Delete"}},
-            {"tap": {"type": "capslock"}},
-            {"tap": {"type": "backspace"}}
+            {
+              "tap": {
+                "type": "util",
+                "util": "SelectAll"
+              }
+            },
+            {
+              "tap": {
+                "type": "util",
+                "util": "Cut"
+              }
+            },
+            {
+              "tap": {
+                "type": "util",
+                "util": "Copy"
+              }
+            },
+            {
+              "tap": {
+                "type": "util",
+                "util": "Paste"
+              }
+            },
+            {
+              "tap": {
+                "type": "util",
+                "util": "DeleteWord"
+              }
+            },
+            {
+              "tap": {
+                "type": "util",
+                "util": "CapsWord"
+              }
+            },
+            {
+              "tap": {
+                "type": "util",
+                "util": "ToggleCase"
+              }
+            },
+            {
+              "tap": {
+                "type": "backspace"
+              }
+            }
           ]
         },
         {
           "keys": [
-            {"label": "ABC", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "base"}},
-            {"width": 3, "tap": {"type": "space"}},
-            {"width": 1.5, "tap": {"type": "enter"}}
+            {
+              "tap": {
+                "type": "layer",
+                "mode": "TO",
+                "target": "base"
+              },
+              "label": "ABC",
+              "width": 1.5
+            },
+            {
+              "tap": {
+                "type": "layer",
+                "mode": "TO",
+                "target": "tools"
+              }
+            },
+            {
+              "width": 3.5,
+              "tap": {
+                "type": "space"
+              }
+            },
+            {
+              "tap": {
+                "type": "keycode",
+                "code": "Delete"
+              }
+            },
+            {
+              "width": 1,
+              "tap": {
+                "type": "enter"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tools",
+      "rows": [
+        {
+          "keys": [
+            {
+              "tap": {
+                "type": "util",
+                "util": "MediaPrevious"
+              }
+            },
+            {
+              "tap": {
+                "type": "util",
+                "util": "MediaPlayPause"
+              }
+            },
+            {
+              "tap": {
+                "type": "util",
+                "util": "MediaNext"
+              }
+            },
+            {
+              "tap": {
+                "type": "util",
+                "util": "VolumeDown"
+              }
+            },
+            {
+              "tap": {
+                "type": "util",
+                "util": "VolumeMute"
+              }
+            },
+            {
+              "tap": {
+                "type": "util",
+                "util": "VolumeUp"
+              }
+            }
+          ]
+        },
+        {
+          "keys": [
+            {
+              "tap": {
+                "type": "util",
+                "util": "Repeat"
+              }
+            },
+            {
+              "tap": {
+                "type": "util",
+                "util": "MacroRecord"
+              }
+            },
+            {
+              "tap": {
+                "type": "util",
+                "util": "MacroPlay"
+              }
+            },
+            {
+              "tap": {
+                "type": "modifier",
+                "modifier": "Meta"
+              }
+            },
+            {
+              "tap": {
+                "type": "unicodeHex"
+              }
+            },
+            {
+              "tap": {
+                "type": "leader"
+              }
+            }
+          ]
+        },
+        {
+          "keys": [
+            {
+              "tap": {
+                "type": "util",
+                "util": "Find"
+              }
+            },
+            {
+              "tap": {
+                "type": "util",
+                "util": "PastePlain"
+              }
+            },
+            {
+              "tap": {
+                "type": "capslock"
+              }
+            },
+            {
+              "tap": {
+                "type": "util",
+                "util": "SwitchKeyboard"
+              }
+            },
+            {
+              "tap": {
+                "type": "util",
+                "util": "HideKeyboard"
+              }
+            },
+            {
+              "tap": {
+                "type": "util",
+                "util": "OpenSettings"
+              }
+            }
+          ]
+        },
+        {
+          "keys": [
+            {
+              "tap": {
+                "type": "layer",
+                "mode": "TO",
+                "target": "base"
+              },
+              "label": "ABC",
+              "width": 1.5
+            },
+            {
+              "tap": {
+                "type": "layer",
+                "mode": "TO",
+                "target": "nav"
+              },
+              "width": 1.5
+            },
+            {
+              "width": 3,
+              "tap": {
+                "type": "space"
+              }
+            }
           ]
         }
       ]

@@ -64,7 +64,7 @@ public sealed class KeebService : InputMethodService
         if (layouts.FindIndex(l => l.Name == current) is var keep and > 0) kb.SelectLayout(keep); // stay on the layout in use
         drawable.KeyLabel = kb.LabelFor;
         drawable.ActionLabel = kb.LabelFor;
-        drawable.Icon = a => Icons.For(a, kb.Shift, kb.Caps, EnterIcon());
+        drawable.Icon = a => Icons.For(a, kb.Shift, kb.Caps, EnterIcon(), kb.Recording, kb.CapsWord);
     }
 
     public override AView OnCreateInputView()
@@ -215,6 +215,7 @@ public sealed class KeebService : InputMethodService
                 case ShowLayout: if (view is { Width: > 0 } v) Relayout(v.Width, v.Height); break;
                 case Redraw: view?.Invalidate(); break;
                 case Suggestions s: ShowSuggestions(s); break;
+                case Utility u: DoUtility(ic, u.Util); edited = true; break;
                 case SettingsChanged s: store.Save(s.Settings); stamp = store.Stamp; if (view is { Width: > 0 } sv) Relayout(sv.Width, sv.Height); break;
             }
         }
@@ -247,6 +248,75 @@ public sealed class KeebService : InputMethodService
             else if (dx > 0 && i < text.Length) pos += i + 1 < text.Length && char.IsHighSurrogate(text[i]) ? 2 : 1;
         }
         ic!.SetSelection(pos, pos);
+    }
+
+    void DoUtility(IInputConnection? ic, Util u)
+    {
+        const MetaKeyStates ctrl = MetaKeyStates.CtrlOn | MetaKeyStates.CtrlLeftOn;
+        switch (u)
+        {
+            case Util.Cut: ic?.PerformContextMenuAction(Android.Resource.Id.Cut); break;
+            case Util.Copy: ic?.PerformContextMenuAction(Android.Resource.Id.Copy); break;
+            case Util.Paste: ic?.PerformContextMenuAction(Android.Resource.Id.Paste); break;
+            case Util.PastePlain: ic?.PerformContextMenuAction(Android.Resource.Id.PasteAsPlainText); break;
+            case Util.SelectAll: ic?.PerformContextMenuAction(Android.Resource.Id.SelectAll); break;
+            // TextView and most editors take the desktop shortcuts; there is no context-menu id for undo.
+            case Util.Undo: Key(Keycode.Z, ctrl); break;
+            case Util.Redo: Key(Keycode.Z, ctrl | MetaKeyStates.ShiftOn | MetaKeyStates.ShiftLeftOn); break;
+            case Util.Find: Key(Keycode.F, ctrl); break;
+            case Util.DeleteWordForward:
+            {
+                var after = ic?.GetTextAfterCursor(256, 0)?.ToString() ?? "";
+                int i = 0;
+                while (i < after.Length && char.IsWhiteSpace(after[i])) i++;
+                while (i < after.Length && !char.IsWhiteSpace(after[i])) i++;
+                ic?.DeleteSurroundingText(0, i);
+                break;
+            }
+            case Util.ToggleCase: ToggleCase(ic); break;
+            case Util.MediaPlayPause: Media(Keycode.MediaPlayPause); break;
+            case Util.MediaNext: Media(Keycode.MediaNext); break;
+            case Util.MediaPrevious: Media(Keycode.MediaPrevious); break;
+            case Util.VolumeUp: Volume(Adjust.Raise); break;
+            case Util.VolumeDown: Volume(Adjust.Lower); break;
+            case Util.VolumeMute: Volume(Adjust.ToggleMute); break;
+            case Util.HideKeyboard: RequestHideSelf(0); break;
+            case Util.SwitchKeyboard:
+                if (!SwitchToPreviousInputMethod())
+                    (GetSystemService(InputMethodService) as InputMethodManager)?.ShowInputMethodPicker();
+                break;
+            case Util.OpenSettings:
+                StartActivity(new Intent(this, typeof(MainActivity)).AddFlags(ActivityFlags.NewTask));
+                break;
+        }
+    }
+
+    void Media(Keycode code)
+    {
+        var audio = GetSystemService(AudioService) as AudioManager;
+        long t = Now;
+        audio?.DispatchMediaKeyEvent(new KeyEvent(t, t, KeyEventActions.Down, code, 0));
+        audio?.DispatchMediaKeyEvent(new KeyEvent(t, t, KeyEventActions.Up, code, 0));
+    }
+
+    void Volume(Adjust direction) =>
+        (GetSystemService(AudioService) as AudioManager)?.AdjustStreamVolume(Android.Media.Stream.Music, direction, VolumeNotificationFlags.ShowUi);
+
+    /// <summary>Cycles the selection (or the word before the cursor) lower → UPPER → Title, keeping it selected.</summary>
+    void ToggleCase(IInputConnection? ic)
+    {
+        if (ic?.GetExtractedText(new ExtractedTextRequest(), 0) is not { Text: { } all } et) return;
+        var text = all.ToString();
+        int start = et.SelectionStart, end = et.SelectionEnd;
+        if (start == end) // no selection: the word before the cursor
+        {
+            while (start > 0 && !char.IsWhiteSpace(text[start - 1])) start--;
+            if (start == end) return;
+        }
+        var swapped = Words.CycleCase(text[start..end], kb!.Layout.Language);
+        ic.SetSelection(start + et.StartOffset, end + et.StartOffset);
+        ic.CommitText(swapped, 1);
+        ic.SetSelection(start + et.StartOffset, start + et.StartOffset + swapped.Length);
     }
 
     static int WordsBefore(IInputConnection? ic, int count)

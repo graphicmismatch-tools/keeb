@@ -13,6 +13,8 @@ public static class ActionSyntax
         "@shift", "@caps", "@bksp", "@enter", "@space", "@next", "@mo:symbols", "@tg:symbols", "@to:base", "@osl:symbols",
         "@key:Left", "@key:Tab", "@key:Esc", "@mod:Ctrl", "@mod:Alt", "@toggle:Swipe", "@macro:a|b", "@hex", "@leader",
         "@convert", "@kana", "@none",
+        "@cut", "@copy", "@paste", "@selectall", "@undo", "@redo", "@wordleft", "@wordright", "@deleteword", "@capsword",
+        "@togglecase", "@repeat", "@macrorecord", "@macroplay", "@mediaplaypause", "@volumeup", "@hidekeyboard",
     ];
 
     public static KeyAction Parse(string s)
@@ -33,6 +35,8 @@ public static class ActionSyntax
             "toggle" => new ToggleFeatureAction(Enum.Parse<Feature>(arg, true)),
             // ponytail: '|' separates macro steps, so a macro can't type a literal '|'; use JSON for that.
             "macro" => new MacroAction([.. arg.Split('|').Select(Parse)]),
+            // Utilities by name: "@copy", "@selectall", "@capsword", "@mediaplaypause"…
+            _ when arg.Length == 0 && Enum.TryParse<Util>(head, true, out var u) && !int.TryParse(head, out _) => new UtilAction(u),
             _ => throw new FormatException($"unknown action '@{head}'"),
         };
         static string Need(string a) => a.Length > 0 ? a : throw new FormatException("missing layer name");
@@ -49,6 +53,7 @@ public static class ActionSyntax
         ModifierAction m => $"@mod:{m.Modifier}",
         ToggleFeatureAction f => $"@toggle:{f.Feature}",
         MacroAction m => "@macro:" + string.Join('|', m.Actions.Select(Format)),
+        UtilAction u => "@" + u.Util.ToString().ToLowerInvariant(),
         _ => "@none",
     };
 

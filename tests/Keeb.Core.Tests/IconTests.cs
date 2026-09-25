@@ -23,4 +23,15 @@ public class IconTests
         Assert.Equal("keyboard_capslock_fill", Icons.For(new ShiftAction(), shift: true, caps: true));
         Assert.Null(Icons.For(new TextAction("a")));
     }
+
+    [Fact]
+    public void EveryUtilityHasAnIconOrLabel()
+    {
+        foreach (var u in Enum.GetValues<Util>())
+        {
+            var name = Icons.For(new UtilAction(u), recording: true, capsWord: true);
+            if (name is not null) Assert.NotNull(Icons.Path(name));
+            else Assert.False(string.IsNullOrEmpty(KeyboardState.UtilLabel(u)));
+        }
+    }
 }

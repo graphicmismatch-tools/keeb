@@ -30,6 +30,8 @@ public sealed record Redraw : Effect;
 /// <summary>The suggestion strip. Highlight is the autocorrect candidate, or -1.</summary>
 public sealed record Suggestions(IReadOnlyList<string> Words, int Highlight = -1) : Effect;
 public sealed record SettingsChanged(Settings Settings) : Effect;
+/// <summary>A utility only the platform can do: clipboard, undo, media, hiding or switching the keyboard, case of the selection.</summary>
+public sealed record Utility(Util Util) : Effect;
 
 /// <summary>
 /// The keyboard's brain. Feed it Gestures (or Actions), Tick it from a timer, and apply the Effects it returns.
@@ -55,6 +57,9 @@ public sealed class KeyboardState
     List<string> suggestions = [];
     UnicodeHex? hex;
     Mods oneShot, held;
+    KeyAction? lastAction;              // for Repeat
+    List<KeyAction>? recording;         // dynamic macro being recorded
+    List<KeyAction> macro = [];
 
     public IReadOnlyList<Layout> Layouts { get; }
     public int LayoutIndex { get; private set; }
@@ -63,6 +68,10 @@ public sealed class KeyboardState
     public bool Shift { get; private set; }
     public bool Caps { get; private set; }
     public Mods Mods => oneShot | held;
+    /// <summary>QMK Caps Word: capitals until the word ends (space, enter or punctuation other than _ and -).</summary>
+    public bool CapsWord { get; private set; }
+    /// <summary>A dynamic macro is being recorded.</summary>
+    public bool Recording => recording is not null;
     public Settings Effective { get; private set; }
     public IComposer? Composer { get; private set; }
     public Suggest? Suggest { get; private set; }
@@ -214,7 +223,7 @@ public sealed class KeyboardState
 
     public string LabelFor(KeyAction action) => action switch
     {
-        TextAction t => Shift || Caps ? Words.Upper(t.Text, Layout.Language) : t.Text,
+        TextAction t => Shift || Caps || CapsWord ? Words.Upper(t.Text, Layout.Language) : t.Text,
         ShiftAction => Caps ? "⇪" : "⇧",
         CapsLockAction => "⇪",
         BackspaceAction => "⌫",
@@ -234,7 +243,19 @@ public sealed class KeyboardState
         LeaderAction => "✦",
         ConvertAction => "変換",
         KanaCycleAction => "゛゜",
+        UtilAction u => UtilLabel(u.Util),
         _ => "",
+    };
+
+    /// <summary>Text fallbacks; renderers show icons for most of these.</summary>
+    public static string UtilLabel(Util u) => u switch
+    {
+        Util.SelectAll => "All", Util.PastePlain => "Paste txt", Util.WordLeft => "⇤ word", Util.WordRight => "word ⇥",
+        Util.DeleteWord => "⌫ word", Util.DeleteWordForward => "word ⌦", Util.CapsWord => "Caps word", Util.ToggleCase => "Aa",
+        Util.Repeat => "Repeat", Util.MacroRecord => "Rec", Util.MacroPlay => "Play", Util.MediaPlayPause => "⏯",
+        Util.MediaNext => "⏭", Util.MediaPrevious => "⏮", Util.VolumeUp => "Vol+", Util.VolumeDown => "Vol−", Util.VolumeMute => "Mute",
+        Util.HideKeyboard => "Hide", Util.SwitchKeyboard => "IME", Util.OpenSettings => "Settings",
+        _ => u.ToString(),
     };
 
     // ---- Internals ----
@@ -296,8 +317,15 @@ public sealed class KeyboardState
             return;
         }
 
+        if (CapsWord && EndsCapsWord(action)) { CapsWord = false; fx.Add(new Redraw()); }
+        if (recording is not null && action is not UtilAction { Util: Util.MacroRecord or Util.MacroPlay }) recording.Add(action);
+        if (action is not (UtilAction { Util: Util.Repeat or Util.MacroRecord or Util.MacroPlay } or LayerAction or ShiftAction
+            or CapsLockAction or ModifierAction or NoneAction or LeaderAction or ToggleFeatureAction or NextLayoutAction))
+            lastAction = action;
+
         switch (action)
         {
+            case UtilAction u: Utility(u.Util); break;
             case TextAction t when Mods != Mods.None: FinishAll(); SendKeyWithMods(t.Text); break;
             case TextAction t: Type(ApplyShift(t.Text)); break;
             case KeyCodeAction k: FinishAll(); SendKeyWithMods(k.Code.ToString()); break;
@@ -339,8 +367,39 @@ public sealed class KeyboardState
             EmitLayer();
     }
 
+    static bool EndsCapsWord(KeyAction a) => a switch
+    {
+        TextAction t => !t.Text.All(c => Words.IsWordChar(c) || char.IsDigit(c) || c is '_' or '-' || Words.IsApostrophe(c)),
+        SpaceAction or EnterAction or KeyCodeAction => true,
+        UtilAction { Util: not (Util.CapsWord or Util.Repeat or Util.MacroPlay) } => true,
+        _ => false,
+    };
+
+    void Utility(Util u)
+    {
+        switch (u)
+        {
+            case Util.CapsWord: CapsWord = !CapsWord; fx.Add(new Redraw()); break;
+            case Util.Repeat: if (lastAction is { } again) Act(again); break;
+            case Util.MacroRecord:
+                // ponytail: one macro slot, kept in memory like QMK's; persist it if people want macros across restarts.
+                if (recording is null) recording = [];
+                else (macro, recording) = (recording, null);
+                fx.Add(new Redraw());
+                break;
+            case Util.MacroPlay: if (recording is null) foreach (var a in macro.ToList()) Act(a); break;
+            case Util.WordLeft or Util.WordRight:
+                FinishAll();
+                fx.Add(new SendKey(u == Util.WordLeft ? "Left" : "Right", Mods | Mods.Ctrl));
+                break;
+            case Util.DeleteWord: FinishAll(); fx.Add(new DeleteWordsBackward(1)); break;
+            default: FinishAll(); fx.Add(new Utility(u)); break; // the platform does the rest
+        }
+    }
+
     string ApplyShift(string text)
     {
+        if (CapsWord) return Words.Upper(text, Layout.Language);
         if (!Shift && !Caps) return text;
         var upper = Words.Upper(text, Layout.Language);
         if (Shift && !Caps) { Shift = false; fx.Add(new Redraw()); }
