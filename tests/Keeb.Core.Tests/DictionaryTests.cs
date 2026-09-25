@@ -206,4 +206,31 @@ public class LearnedSuggestionTests
         d.Learn("zorbly");
         Assert.Contains("zorbly", s.For("zor"));
     }
+
+    [Fact]
+    public void NextWordPairsRankLearnedFirst()
+    {
+        var d = Dictionary.Parse("good\t100\nmorning\t50\nnight\t40\nluck\t30\n", "en");
+        d.ImportPairs("good\tmorning\t3\ngood\tnight\t2\ngood\tluck\t1\n");
+        Assert.Equal(["morning", "night", "luck"], d.Next("Good"));
+        d.LearnPair("good", "luck");
+        Assert.Equal("luck", d.Next("good")[0]);
+        Assert.Empty(d.Next("night"));
+
+        var copy = Dictionary.Parse("", "en");
+        copy.ImportPairs(d.ExportUserPairs(), learned: true);
+        Assert.Equal(["luck"], copy.Next("good"));
+    }
+
+    [Fact]
+    public void AospBigramsBecomePairs()
+    {
+        var d = Dictionary.ParseAospCombined(
+            " word=der,f=254\n  bigram=Welt,f=3\n  bigram=Stadt,f=1\n  bigram=Ukraine,f=2\n word=Welt,f=200\n word=Stadt,f=190\n", "de");
+        Assert.Equal(["Welt", "Stadt"], d.Next("der")); // Ukraine isn't listed, so it isn't predicted
+        Assert.Equal(3, d.Count);
+    }
+
+    [Fact]
+    public void BundledPairsLoad() => Assert.Contains("Welt", Json.BuiltinDictionary("de")!.Next("der"));
 }

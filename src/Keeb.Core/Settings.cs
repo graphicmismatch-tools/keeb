@@ -1,6 +1,6 @@
 namespace Keeb.Core;
 
-public enum Feature { Suggestions, Autocorrect, Swipe, Flick, LongPress, Learning, Haptics, Sound, KeyPreview, SpaceTrackpad, Behaviors, AutoCaps, SmartPunctuation }
+public enum Feature { Suggestions, Autocorrect, Swipe, Flick, LongPress, Learning, Haptics, Sound, KeyPreview, SpaceTrackpad, Behaviors, AutoCaps, SmartPunctuation, Predictions }
 
 public sealed class Settings
 {
@@ -19,6 +19,8 @@ public sealed class Settings
     public bool AutoCaps { get; set; } = true;
     /// <summary>Double space types ". ", and punctuation after a picked suggestion goes before its space.</summary>
     public bool SmartPunctuation { get; set; } = true;
+    /// <summary>After a word, suggest the next one: from the bundled word pairs and the pairs you type.</summary>
+    public bool Predictions { get; set; } = true;
     /// <summary>Space around every key's face in dp; layouts and keys can override it (Layout.KeyMargin, Key.Margin).</summary>
     /// <summary>Draw the key preview over the pressed key instead of above it.</summary>
     public bool KeyPreviewOnKey { get; set; }
@@ -61,7 +63,7 @@ public sealed class Settings
             Feature.Flick => Flick, Feature.LongPress => LongPress, Feature.Learning => Learning,
             Feature.Haptics => Haptics, Feature.Sound => Sound, Feature.KeyPreview => KeyPreview,
             Feature.SpaceTrackpad => SpaceTrackpad, Feature.Behaviors => Behaviors,
-            Feature.AutoCaps => AutoCaps, Feature.SmartPunctuation => SmartPunctuation,
+            Feature.AutoCaps => AutoCaps, Feature.SmartPunctuation => SmartPunctuation, Feature.Predictions => Predictions,
             _ => throw new ArgumentOutOfRangeException(nameof(f)),
         };
         set
@@ -81,6 +83,7 @@ public sealed class Settings
                 case Feature.Behaviors: Behaviors = value; break;
                 case Feature.AutoCaps: AutoCaps = value; break;
                 case Feature.SmartPunctuation: SmartPunctuation = value; break;
+                case Feature.Predictions: Predictions = value; break;
                 default: throw new ArgumentOutOfRangeException(nameof(f));
             }
         }

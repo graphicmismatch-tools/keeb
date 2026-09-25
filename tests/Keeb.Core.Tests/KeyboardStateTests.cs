@@ -311,4 +311,37 @@ public class KeyboardStateTests
         Assert.Equal("?123", kb.Describe(new Key { Label = "?123", Tap = new LayerAction(LayerMode.TO, "symbols") }));
         Assert.Equal("symbols keys", kb.Describe(new LayerAction(LayerMode.TO, "symbols")));
     }
+
+    [Fact]
+    public void PredictsAndLearnsTheNextWord()
+    {
+        var dict = Dictionary.Parse("good\t100\nmorning\t50\nnight\t40\n", "en");
+        dict.ImportPairs("good\tmorning\t2\ngood\tnight\t1\n");
+        var kb = new KeyboardState([Layered], new Settings(), _ => dict, _ => null);
+        foreach (var c in "good") kb.Do(new TextAction(c.ToString()));
+        var fx = kb.Do(new SpaceAction());
+        Assert.Equal(["morning", "night"], Assert.Single(fx.OfType<Suggestions>()).Words);
+        Assert.Equal("night ", Committed(kb.PickSuggestion(1))); // picks chain: learns good→night
+        Assert.Equal("night", dict.Next("good")[0]);
+
+        Assert.Empty(kb.CurrentSuggestions); // nothing is known to follow "night"
+
+        foreach (var c in "good") kb.Do(new TextAction(c.ToString()));
+        kb.Do(new SpaceAction());
+        kb.Do(new ShiftAction()); // shift keeps the strip
+        Assert.Equal(["night", "morning"], kb.CurrentSuggestions);
+        Assert.Contains(kb.Do(new TextAction(".")), e => e is Suggestions { Words.Count: 0 }); // punctuation clears it
+    }
+
+    [Fact]
+    public void NoPredictionsInSensitiveFields()
+    {
+        var dict = Dictionary.Parse("good\t100\nmorning\t50\n", "en");
+        dict.ImportPairs("good\tmorning\t1\n");
+        var kb = new KeyboardState([Layered], new Settings(), _ => dict, _ => null);
+        kb.StartInput(inputIsSensitive: true);
+        foreach (var c in "good") kb.Do(new TextAction(c.ToString()));
+        Assert.DoesNotContain(kb.Do(new SpaceAction()), e => e is Suggestions { Words.Count: > 0 });
+        Assert.Equal(["morning"], dict.Next("good")); // and nothing learned
+    }
 }

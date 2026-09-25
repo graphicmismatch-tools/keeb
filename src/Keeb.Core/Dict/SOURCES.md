@@ -23,6 +23,13 @@ Rules for every list:
 - `en`: the tokenizer split contractions. `don/didn/doesn/isn/wasn/weren/aren/couldn/wouldn/shouldn/haven/hasn/hadn` were rebuilt as `don't`… and each kept its fragment's count. That makes them derived data, not raw data. `ll/ve/re/ain` and single letters other than a/i were dropped.
 - `sr`: the subtitles are in Latin script. They were transliterated 1:1 to Cyrillic (lj→љ, nj→њ, dž→џ) to match the Cyrillic layout.
 
+## Next-word pairs: `<lang>.next.gz`, `prev<TAB>next<TAB>weight`
+
+- Made from the `bigram=` lines of the same AOSP lists, for every language above that has them (not th).
+- Only pairs between listed words are kept, and only after the 5,000 most frequent words.
+- The weight is the list's own `f`. It only ranks the words that follow one `prev`.
+- `en` and the other FrequencyWords languages have no pairs, so they predict only from the pairs you type.
+
 **No bundled list:** mr pa gu kn or my km am sw ko. Users can import any `word<TAB>freq` or AOSP `.combined` list.
 
 ## Conversion dictionaries: `<name>.conv.gz`, `reading<TAB>surface<TAB>cost`, lowest cost first

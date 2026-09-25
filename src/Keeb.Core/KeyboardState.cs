@@ -57,6 +57,8 @@ public sealed class KeyboardState
     long now, lastShiftMs = long.MinValue / 2, lastSpaceMs = long.MinValue / 2;
     string word = "", lastCommitted = "", shownLayer = "";
     string tail = "";                   // the last few characters keeb typed, for double-space period
+    string prevWord = "";               // the word before the cursor, for next-word prediction and learning pairs
+    bool predicted;                     // the strip shows next-word predictions
     List<string> suggestions = [];
     UnicodeHex? hex;
     Mods oneShot, held;
@@ -126,7 +128,7 @@ public sealed class KeyboardState
         Settings = settings;
         Composer?.Flush();
         (word, hex, oneShot, held, Shift, Caps, swiped, lastCommitted) = ("", null, Mods.None, Mods.None, false, false, false, "");
-        (autoShift, autoSpace, tail) = (false, false, "");
+        (autoShift, autoSpace, tail, prevWord, predicted) = (false, false, "", "", false);
         stack.Clear();
         behaviors = new Behaviors(Layout) { Enabled = Effective.Behaviors };
         shownLayer = "";
@@ -141,7 +143,8 @@ public sealed class KeyboardState
         fx = [];
         bool composing = word.Length > 0 || Composer?.Composing.Length > 0 || hex is not null;
         Composer?.Flush();
-        (word, hex, swiped, lastCommitted, autoSpace, tail) = ("", null, false, "", false, "");
+        (word, hex, swiped, lastCommitted, autoSpace, tail, prevWord) = ("", null, false, "", false, "", "");
+        if (predicted) { predicted = false; SetSuggestions([]); }
         Suggest?.ForgetRevert();
         if (composing) { fx.Add(new FinishComposing()); SetSuggestions([]); }
         return fx;
@@ -218,7 +221,7 @@ public sealed class KeyboardState
             Learn(w);
             CommitText(w + " ");
             (word, swiped, autoSpace) = ("", false, true);
-            SetSuggestions([]);
+            WordDone(w);
         }
         return fx;
     }
@@ -367,6 +370,10 @@ public sealed class KeyboardState
             if (behaviors.FeedLeader(lt.Text, now).Fire is { } fire) Act(fire);
             return;
         }
+        // Predictions stay up across shift and layer changes; anything else that doesn't start a word clears them.
+        bool keepsPredictions = action is NoneAction or ShiftAction or CapsLockAction or LayerAction or ModifierAction;
+        bool hadPredictions = predicted;
+        if (!keepsPredictions) predicted = false;
 
         if (CapsWord && EndsCapsWord(action)) { CapsWord = false; fx.Add(new Redraw()); }
         if (recording is not null && action is not UtilAction { Util: Util.MacroRecord or Util.MacroPlay }) recording.Add(action);
@@ -412,6 +419,9 @@ public sealed class KeyboardState
             case ConvertAction: if (Composer is not null) { Composer.Convert(); EmitComposer(""); } break;
             case KanaCycleAction: KanaCycle(); break;
         }
+
+        if (hadPredictions && !keepsPredictions && !predicted && word.Length == 0) SetSuggestions([]);
+        if (!keepsPredictions && action is not SpaceAction && word.Length == 0) prevWord = ""; // punctuation, enter…: a new phrase
 
         // One-shot layers last for one key.
         if (action is not (LayerAction or ShiftAction or CapsLockAction or ModifierAction or NoneAction or LeaderAction or ToggleFeatureAction)
@@ -481,7 +491,7 @@ public sealed class KeyboardState
         bool wordish = text.All(Words.IsWordChar) || (word.Length > 0 && text.All(Words.IsApostrophe));
         if (Tracking && wordish)
         {
-            if (swiped) { CommitText(word + " "); word = ""; }
+            if (swiped) { var w = word; CommitText(w + " "); word = ""; WordDone(w); predicted = false; }
             word += text;
             swiped = false;
             fx.Add(new SetComposing(word));
@@ -504,6 +514,7 @@ public sealed class KeyboardState
             {
                 fx.Add(new DeleteText(1));
                 CommitText(". ");
+                prevWord = "";
                 return;
             }
         }
@@ -512,7 +523,7 @@ public sealed class KeyboardState
         Learn(final);
         CommitText(final + " ");
         (word, swiped) = ("", false);
-        SetSuggestions([]);
+        WordDone(final);
     }
 
     void Backspace()
@@ -557,7 +568,8 @@ public sealed class KeyboardState
         var words = geometry is not null && Suggest is not null && Effective.Swipe && Composer is null
             ? Swipe.Decode(g.Path, geometry, Suggest.Dictionary) : [];
         if (words.Count == 0) { Act(g.Key.Tap); return; }
-        if (word.Length > 0) { CommitText(word + " "); word = ""; }
+        if (word.Length > 0) { var w = word; CommitText(w + " "); word = ""; WordDone(w); }
+        predicted = false; // the strip shows this swipe's candidates
         var lang = Layout.Language;
         words = Caps || CapsWord ? [.. words.Select(w => Words.Upper(w, lang))]
             : Shift ? [.. words.Select(w => Words.Upper(w[..1], lang) + w[1..])] : words; // shift capitalizes, not SHOUTS
@@ -567,6 +579,16 @@ public sealed class KeyboardState
         fx.Add(new SetComposing(word));
         suggestions = words;
         fx.Add(new Suggestions(words, 0));
+    }
+
+    /// <summary>A word was committed with its space: learn the pair it makes, then predict what comes next.</summary>
+    void WordDone(string w)
+    {
+        if (prevWord.Length > 0 && Effective.Learning) Suggest?.Dictionary.LearnPair(prevWord, w);
+        prevWord = w;
+        var next = Effective.Suggestions && Effective.Predictions && Suggest is not null ? Suggest.Dictionary.Next(w) : [];
+        SetSuggestions(next);
+        predicted = next.Count > 0;
     }
 
     void UpdateSuggestions()

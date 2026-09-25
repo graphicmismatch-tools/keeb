@@ -13,6 +13,7 @@ Directory.CreateDirectory(raw);
 using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
 
 const int WordCap = 20_000;
+const int PairWords = 5_000; // next-word pairs are kept for this many of the most frequent words
 
 // ---- Word lists: word<TAB>freq, most frequent first, gzipped ----
 
@@ -37,15 +38,23 @@ foreach (var (path, lang) in aosp)
     var file = await Fetch(Aosp + path + ".combined", path.Replace('/', '_') + ".combined", 6_000_000);
     var lines = File.ReadAllLines(file);
     var words = new List<(string, long)>();
+    var bigrams = new List<(string Prev, string Next, int F)>();
+    string? prev = null;
     foreach (var line in lines.Take(lines.Length - 1))
     {
-        if (!line.StartsWith(" word=")) continue;
+        bool bigram = line.StartsWith("  bigram=");
+        if (!bigram && !line.StartsWith(" word=")) continue;
         var kv = line.Trim().Split(',').Select(p => p.Trim().Split('=', 2)).Where(p => p.Length == 2).ToDictionary(p => p[0], p => p[1]);
+        int.TryParse(kv.GetValueOrDefault("f"), out var f);
+        if (bigram) { if (prev is not null && f > 0) bigrams.Add((prev, kv["bigram"], f)); continue; }
+        prev = null;
         if (kv.GetValueOrDefault("not_a_word") == "true" || kv.GetValueOrDefault("possibly_offensive") == "true") continue;
-        if (!int.TryParse(kv.GetValueOrDefault("f"), out var f) || f == 0) continue;
+        if (f == 0) continue;
         words.Add((kv["word"], (long)Math.Round(Math.Exp(f * Math.Log(1e6) / 255)))); // log scale 0..255 -> 1..1e6
+        prev = kv["word"];
     }
-    WriteWords(lang, words, WordCap);
+    var kept = WriteWords(lang, words, WordCap);
+    WritePairs(lang, kept, bigrams);
 }
 
 // hermitdave/FrequencyWords (OpenSubtitles 2018), CC-BY-SA-4.0: languages without a permissive AOSP list.
@@ -184,7 +193,24 @@ async Task<string> Fetch(string url, string name, long? maxBytes = null)
 static bool IsWord(string w) => w.Length > 0 && w.All(c => char.IsLetter(c) ||
     char.GetUnicodeCategory(c) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark || c is '\'' or '’');
 
-void WriteWords(string lang, IEnumerable<(string Word, long Freq)> words, int cap)
+/// <summary>
+/// Next-word pairs, "prev&lt;TAB&gt;next&lt;TAB&gt;weight": only between listed words, only after the PairWords most
+/// frequent ones. The weight is the list's own f; it only ranks the words that follow one prev.
+/// </summary>
+void WritePairs(string lang, List<(string Word, long Freq)> kept, List<(string Prev, string Next, int F)> bigrams)
+{
+    var spelled = kept.ToDictionary(x => x.Word.ToLowerInvariant(), x => x.Word);
+    var rank = kept.Take(PairWords).Select((x, i) => (x.Word.ToLowerInvariant(), i)).ToDictionary(x => x.Item1, x => x.i);
+    var rows = bigrams
+        .Select(b => (Prev: b.Prev.ToLowerInvariant(), Next: b.Next.ToLowerInvariant(), b.F))
+        .Where(b => rank.ContainsKey(b.Prev) && spelled.ContainsKey(b.Next) && b.Prev != b.Next)
+        .GroupBy(b => (b.Prev, b.Next)).Select(g => (g.Key.Prev, g.Key.Next, F: g.Max(b => b.F)))
+        .OrderBy(b => rank[b.Prev]).ThenByDescending(b => b.F).ThenBy(b => b.Next, StringComparer.Ordinal)
+        .Select(b => $"{b.Prev}\t{spelled[b.Next]}\t{b.F}").ToList();
+    if (rows.Count > 0) WriteGz($"{lang}.next.gz", rows);
+}
+
+List<(string Word, long Freq)> WriteWords(string lang, IEnumerable<(string Word, long Freq)> words, int cap)
 {
     // One spelling per lower-case form (prefer the lower-case spelling), frequencies summed.
     var byLower = new Dictionary<string, (string Word, long Freq)>();
@@ -196,6 +222,7 @@ void WriteWords(string lang, IEnumerable<(string Word, long Freq)> words, int ca
     }
     var top = byLower.Values.OrderByDescending(x => x.Freq).Take(cap).ToList();
     WriteGz($"{lang}.txt.gz", top.Select(x => $"{x.Word}\t{x.Freq}"));
+    return top;
 }
 
 void WriteConv(string name, IEnumerable<(string Reading, string Surface, long Cost)> rows) =>

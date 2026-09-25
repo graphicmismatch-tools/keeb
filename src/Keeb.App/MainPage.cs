@@ -27,6 +27,7 @@ public sealed class MainPage : ContentPage
         [Feature.SpaceTrackpad] = ("Space bar cursor", "Slide on space to move the cursor", "arrow_forward"),
         [Feature.Behaviors] = ("Advanced key behaviors", "Mod-tap, tap-dance, combos and leader keys", "layers"),
         [Feature.AutoCaps] = ("Auto-capitalize", "Capitals at the start of a sentence", "match_case"),
+        [Feature.Predictions] = ("Next-word predictions", "Suggest the next word after a space", "arrow_forward"),
         [Feature.SmartPunctuation] = ("Smart punctuation", "Double space types a period; punctuation after a suggestion replaces its space", "edit"),
     };
 

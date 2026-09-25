@@ -93,6 +93,8 @@ public sealed class Dictionary
     readonly Dictionary<string, string> spelling = new(StringComparer.Ordinal); // lower-case -> as listed
     readonly Dictionary<string, int> user = new(StringComparer.Ordinal);    // lower-case -> times learned
     readonly Dictionary<string, string> folded = new(StringComparer.Ordinal);  // lower-case -> Fold(word), for swipe
+    readonly Dictionary<string, Dictionary<string, long>> pairs = new(StringComparer.Ordinal);     // lower prev -> lower next -> weight
+    readonly Dictionary<string, Dictionary<string, int>> userPairs = new(StringComparer.Ordinal);  // lower prev -> lower next -> times
     long total;
 
     /// <summary>Bumped on every change, so callers can cache query results.</summary>
@@ -120,21 +122,28 @@ public sealed class Dictionary
 
     /// <summary>
     /// AOSP / HeliBoard "combined" word lists (" word=foo,f=123"), f being a 0..255 log frequency.
-    /// Bigram, shortcut, not_a_word and possibly_offensive entries are skipped.
+    /// Bigrams (indented "  bigram=next,f=N" lines under their word) become word pairs for next-word prediction.
+    /// Shortcut, not_a_word and possibly_offensive entries are skipped.
     /// </summary>
     public static Dictionary ParseAospCombined(string text, string language)
     {
         var d = new Dictionary(language);
+        string? prev = null;
+        var bigrams = new List<(string, string, long)>(); // added last: a bigram's word is often listed further down
         foreach (var raw in text.AsSpan().EnumerateLines())
         {
             var line = raw.ToString();
-            if (!line.StartsWith(" word=")) continue;
+            bool bigram = line.StartsWith("  bigram=");
+            if (!bigram && !line.StartsWith(" word=")) continue;
             var kv = line.Trim().Split(',').Select(p => p.Trim().Split('=', 2)).Where(p => p.Length == 2)
                 .GroupBy(p => p[0]).ToDictionary(g => g.Key, g => g.First()[1]);
+            int.TryParse(kv.GetValueOrDefault("f"), out var f);
+            if (bigram) { if (prev is not null && f > 0) bigrams.Add((prev, kv["bigram"], f)); continue; }
+            prev = null;
             if (kv.GetValueOrDefault("not_a_word") == "true" || kv.GetValueOrDefault("possibly_offensive") == "true") continue;
-            if (int.TryParse(kv.GetValueOrDefault("f"), out var f) && f > 0)
-                d.Add(kv["word"], (long)Math.Round(Math.Exp(f * Math.Log(1e6) / 255)));
+            if (f > 0) { d.Add(kv["word"], (long)Math.Round(Math.Exp(f * Math.Log(1e6) / 255))); prev = kv["word"]; }
         }
+        foreach (var (p, n, w) in bigrams) d.AddPair(p, n, w);
         return d;
     }
 
@@ -200,6 +209,63 @@ public sealed class Dictionary
 
     public IReadOnlyDictionary<string, int> UserWords => user;
 
+    /// <summary>
+    /// A listed word pair: <paramref name="next"/> often follows <paramref name="prev"/>. Weights compare only within
+    /// one prev. Ignored unless <paramref name="next"/> is a listed word.
+    /// </summary>
+    public void AddPair(string prev, string next, long weight)
+    {
+        var n = Words.Lower(next, Language);
+        if (!freq.ContainsKey(n)) return;
+        var lp = Words.Lower(prev, Language);
+        var p = pairs.TryGetValue(lp, out var m) ? m : pairs[lp] = new(StringComparer.Ordinal);
+        p[n] = p.GetValueOrDefault(n) + weight;
+        Version++;
+    }
+
+    /// <summary>Record that the user typed <paramref name="next"/> right after <paramref name="prev"/>.</summary>
+    public void LearnPair(string prev, string next, int times = 1)
+    {
+        var p = Words.Lower(prev, Language);
+        var n = Words.Lower(next, Language);
+        if (!spelling.ContainsKey(n)) Add(next, 0);
+        var m = userPairs.TryGetValue(p, out var x) ? x : userPairs[p] = new(StringComparer.Ordinal);
+        m[n] = m.GetValueOrDefault(n) + times;
+        Version++;
+    }
+
+    /// <summary>Likeliest words to follow <paramref name="prev"/>. A pair the user typed outranks every listed one.</summary>
+    public List<string> Next(string prev, int max = 3)
+    {
+        var p = Words.Lower(prev, Language);
+        var score = new Dictionary<string, double>(StringComparer.Ordinal);
+        if (pairs.TryGetValue(p, out var listed))
+        {
+            double top = listed.Values.Max();
+            foreach (var (n, w) in listed) score[n] = w / top; // 0..1
+        }
+        if (userPairs.TryGetValue(p, out var learned))
+            foreach (var (n, c) in learned) score[n] = score.GetValueOrDefault(n) + c;
+        return [.. score.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal).Take(max).Select(kv => spelling[kv.Key])];
+    }
+
+    /// <summary>Listed pairs as "prev&lt;TAB&gt;next&lt;TAB&gt;weight" lines (bundled .next files), or learned ones with counts.</summary>
+    public void ImportPairs(string text, bool learned = false)
+    {
+        foreach (var raw in text.AsSpan().EnumerateLines())
+        {
+            var parts = raw.ToString().Split('\t');
+            if (parts.Length != 3 || !long.TryParse(parts[2], out var w) || w <= 0) continue;
+            if (learned) LearnPair(parts[0], parts[1], (int)Math.Min(w, int.MaxValue));
+            else AddPair(parts[0], parts[1], w);
+        }
+    }
+
+    public string ExportUserPairs() =>
+        string.Join('\n', userPairs.SelectMany(p => p.Value.Select(n => $"{p.Key}\t{spelling[n.Key]}\t{n.Value}")));
+
+    public bool HasUserPairs => userPairs.Count > 0;
+
     /// <summary>User words as "word&lt;TAB&gt;count" lines, for the app to persist.</summary>
     public string ExportUserWords() => string.Join('\n', user.Select(kv => $"{spelling[kv.Key]}\t{kv.Value}"));
 
@@ -217,6 +283,8 @@ public sealed class Dictionary
             double scale = 1e9 / Math.Max(1, d.total);
             foreach (var (lower, f) in d.freq) m.Add(d.spelling[lower], Math.Max(1, (long)(f * scale)));
             foreach (var (lower, n) in d.user) m.Learn(d.spelling[lower], n);
+            foreach (var (p, next) in d.pairs) foreach (var (n, w) in next) m.AddPair(p, d.spelling[n], w);
+            foreach (var (p, next) in d.userPairs) foreach (var (n, c) in next) m.LearnPair(p, d.spelling[n], c);
         }
         return m;
     }

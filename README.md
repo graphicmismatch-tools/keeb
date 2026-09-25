@@ -3,12 +3,12 @@
 An on-screen keyboard where the keyboard itself is data, in the spirit of QMK/VIA. Every key, layer, gesture, flick angle, theme and input method is set in a layout file, and you can edit it all visually on the phone. Typing, suggestions and learning happen entirely on the device, and the app does not have the internet permission.
 
 - **Typing styles.** Gboard-style keys with long-press popups, flick keys in the Thumbkey/MessagEase/Japanese 12-key style, and swipe typing.
-- **Suggestions.** A suggestion row with autocomplete and autocorrect. Backspace right after an autocorrect undoes it, and new words are learned.
+- **Suggestions.** A suggestion row with autocomplete, autocorrect and next-word predictions. Backspace right after an autocorrect undoes it, and new words and word pairs are learned.
 - **Sentences.** Capitals at the start of a sentence, wherever the text field asks for them. Double space types ". ", and punctuation after a picked suggestion goes before its space.
 - **QMK behaviors.** Layers (MO/TG/TO/OSL), mod-tap, tap-dance, combos, leader sequences, macros, Ctrl/Alt/Meta, arrow keys and F-keys.
 - **Gestures.** Drag on the space bar to move the cursor, and swipe left from backspace to delete whole words.
 - **Languages.** 66 built-in layouts across Latin, Cyrillic, Greek, Hebrew, Arabic, Persian, Urdu, 9 Indic scripts, Thai, Burmese, Khmer, Amharic, Georgian, Armenian, Korean, Japanese and Chinese.
-- **On/off switches.** Every feature can be turned off: suggestions, autocorrect, auto-capitalize, smart punctuation, swipe, flick, long-press, learning, haptics, sound, key preview, space trackpad and behaviors.
+- **On/off switches.** Every feature can be turned off: suggestions, autocorrect, auto-capitalize, smart punctuation, next-word predictions, swipe, flick, long-press, learning, haptics, sound, key preview, space trackpad and behaviors.
 - **Screen readers.** With TalkBack on, every key is read aloud by name ("Shift on", "Delete", "Search"), and typing works by lifting your finger or double-tapping, whichever you set in TalkBack.
 - **Privacy.** In password fields, and in fields that ask for no suggestions or no personalized learning, suggestions, swipe and learning are always off, whatever the switches say.
 
@@ -207,7 +207,7 @@ Bundled word lists cover about 37 languages, capped at 20k words each. Japanese 
 To get better suggestions, or to add a language that has none, go to **Settings → Dictionaries → Import word list**. It accepts these formats:
 
 - `word<TAB>frequency` (or separated by a space), one word per line; `#` starts a comment. A higher frequency means a more common word, and a bare word counts as frequency 1.
-- AOSP/HeliBoard `.combined` lists (the lines look like ` word=hello,f=200`). Unzip `.gz` files first.
+- AOSP/HeliBoard `.combined` lists (the lines look like ` word=hello,f=200`). Unzip `.gz` files first. Their `bigram=` lines become next-word predictions.
 
 For Japanese and Chinese, use **Import SKK** or **Import CC-CEDICT**. SKK files are often EUC-JP encoded, so convert them to UTF-8 first (`iconv -f euc-jp -t utf-8`).
 

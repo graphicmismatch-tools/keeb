@@ -68,6 +68,7 @@ public sealed class Store(string dir)
         var d = File.Exists(imported) ? ParseWordList(File.ReadAllText(imported), lang) : Json.BuiltinDictionary(lang);
         if (d is null) return null;
         if (File.Exists(P("learned", lang + ".txt"))) d.ImportUserWords(File.ReadAllText(P("learned", lang + ".txt")));
+        if (File.Exists(P("learned", lang + ".pairs.txt"))) d.ImportPairs(File.ReadAllText(P("learned", lang + ".pairs.txt")), learned: true);
         lock (loaded) loaded.Add(d);
         return d;
     }
@@ -87,7 +88,10 @@ public sealed class Store(string dir)
     {
         lock (loaded)
             foreach (var d in loaded.Where(d => d.UserWords.Count > 0))
+            {
                 Write(P("learned", d.Language + ".txt"), d.ExportUserWords());
+                if (d.HasUserPairs) Write(P("learned", d.Language + ".pairs.txt"), d.ExportUserPairs());
+            }
     }
 
     public void ForgetLearned()

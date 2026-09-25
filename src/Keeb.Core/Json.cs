@@ -102,7 +102,10 @@ public static class Json
     public static Dictionary? BuiltinDictionary(string language)
     {
         var lang = Words.PrimaryTag(language);
-        return Resource($"Dict/{lang}.txt") is { } text ? Dictionary.Parse(text, lang) : null;
+        if (Resource($"Dict/{lang}.txt") is not { } text) return null;
+        var d = Dictionary.Parse(text, lang);
+        if (Resource($"Dict/{lang}.next") is { } next) d.ImportPairs(next);
+        return d;
     }
 
     /// <summary>A bundled conversion dictionary: "ja" (kana→kanji), "zh-pinyin", "zh-cangjie". Null if none ships.</summary>
