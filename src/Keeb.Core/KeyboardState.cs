@@ -723,6 +723,7 @@ public sealed class KeyboardState
     /// <summary>A word was committed with its space: learn the pair it makes, then predict what comes next.</summary>
     void WordDone(string w)
     {
+        if (!IsWord(w)) { prevWord = ""; SetSuggestions([]); return; }
         if (prevWord.Length > 0 && Effective.Learning) Suggest?.Dictionary.LearnPair(prevWord, w);
         prevWord = w;
         var next = Effective.Suggestions && Effective.Predictions && Suggest is not null ? Suggest.Dictionary.Next(w) : [];
@@ -740,6 +741,12 @@ public sealed class KeyboardState
             highlight = list.IndexOf(fix);
             if (highlight < 0) { list.Insert(0, fix); highlight = 0; if (list.Count > 3) list.RemoveAt(3); }
         }
+        // An English word that names an emoji offers it last: "pizza" 🍕.
+        if (Words.PrimaryTag(Layout.Language) == "en" && Emoji.For(word) is { } emoji && !list.Contains(emoji))
+        {
+            if (list.Count >= 3) list.RemoveAt(2);
+            list.Add(emoji);
+        }
         (suggestions, showingClips) = (list, false);
         fx.Add(new Suggestions(list, highlight));
     }
@@ -753,8 +760,11 @@ public sealed class KeyboardState
 
     void Learn(string w)
     {
-        if (Effective.Learning && w.Length > 0) Suggest?.Dictionary.Learn(w);
+        if (Effective.Learning && IsWord(w)) Suggest?.Dictionary.Learn(w);
     }
+
+    /// <summary>Letters (and apostrophes): what the dictionary may learn. Not an emoji picked from the strip.</summary>
+    static bool IsWord(string w) => w.Length > 0 && w.All(c => Words.IsWordChar(c) || Words.IsApostrophe(c));
 
     void CommitText(string text)
     {

@@ -13,6 +13,7 @@ GPL/LGPL data (for example SKK-JISYO, rime tables and the GPL AOSP word lists) i
 | PyThaiNLP Thai word list (via aosp-dictionaries) | `Dict/th.txt.gz` | https://github.com/PyThaiNLP/pythainlp (`wordlists/main_th.combined`) | CC0 1.0 |
 | Mozc OSS dictionary (IPAdic-based, plus the Okinawa dictionary) | `Dict/ja.conv.gz` | https://github.com/google/mozc/tree/master/src/data/dictionary_oss | BSD 3-Clause + IPAdic/ICOT notice + public domain (notices below) |
 | CC-CEDICT, published by MDBG | `Dict/zh-pinyin.conv.gz` (with the FrequencyWords `zh_cn` list for ranking) | https://www.mdbg.net/chinese/dictionary?page=cc-cedict | CC BY-SA 4.0 |
+| Unicode emoji-test.txt 15.1 | `Dict/emoji.txt.gz` (derived) | https://www.unicode.org/Public/emoji/15.1/emoji-test.txt | Unicode License v3 (notice below) |
 | Unicode Unihan database (kCangjie, kHanyuPinlu, kMandarin) | `Dict/zh-cangjie.conv.gz`, `Composers/zhuyin-pinyin.json` (derived), ranking of `zh-pinyin` | https://www.unicode.org/Public/UCD/latest/ucd/Unihan.zip | Unicode License v3 (notice below) |
 
 | Material Symbols Rounded icons, © Google | path data in `src/Keeb.Render/Icons.cs` (keyboard keys and app UI) | https://github.com/google/material-design-icons | Apache License 2.0 |
@@ -152,7 +153,7 @@ Public Domain Dataです。使用・変更・配布に関しては一切の制�
 
 ```
 
-## Unicode License v3 (Unihan, verbatim)
+## Unicode License v3 (Unihan and emoji-test.txt, verbatim)
 
 ```
 UNICODE LICENSE V3

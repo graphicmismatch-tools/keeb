@@ -66,7 +66,8 @@ public sealed class KeebService : InputMethodService
         store = new Store(FilesDir!.AbsolutePath); // drop dictionaries from the previous build so they're never saved again
         stamp = store.Stamp;
         var settings = store.LoadSettings();
-        var layouts = store.EnabledLayouts(settings);
+        // The emoji layer becomes pages of every emoji this phone's font can draw (only here, never saved).
+        var layouts = store.EnabledLayouts(settings).Select(l => Emoji.Expand(l, CanDraw)).ToList();
         // Number/phone fields jump to the numpad even when it isn't in the globe cycle.
         if (layouts.All(l => l.Name != "numpad") && store.Layout("numpad") is { } numpad) layouts.Add(numpad);
         // ponytail: dictionaries load on the UI thread on first use of a language (Mozc ja ~1-2 s); move to a Task if it janks.
@@ -77,6 +78,12 @@ public sealed class KeebService : InputMethodService
         drawable.ActionLabel = kb.LabelFor;
         drawable.Icon = a => Icons.For(a, kb.Shift, kb.Caps, EnterIcon(), kb.Recording, kb.CapsWord);
     }
+
+    readonly Dictionary<string, bool> drawable_ = [];
+    readonly Android.Graphics.Paint glyphs = new();
+    /// <summary>Whether the system font has this emoji (newer ones show as boxes on older phones).</summary>
+    bool CanDraw(string emoji) => !OperatingSystem.IsAndroidVersionAtLeast(23) ? true
+        : drawable_.TryGetValue(emoji, out var ok) ? ok : drawable_[emoji] = glyphs.HasGlyph(emoji);
 
     public override AView OnCreateInputView()
     {

@@ -23,6 +23,12 @@ Rules for every list:
 - `en`: the tokenizer split contractions. `don/didn/doesn/isn/wasn/weren/aren/couldn/wouldn/shouldn/haven/hasn/hadn` were rebuilt as `don't`… and each kept its fragment's count. That makes them derived data, not raw data. `ll/ve/re/ain` and single letters other than a/i were dropped.
 - `sr`: the subtitles are in Latin script. They were transliterated 1:1 to Cyrillic (lj→љ, nj→њ, dž→џ) to match the Cyrillic layout.
 
+## Emoji: `emoji.txt.gz`, `group<TAB>emoji<TAB>name<TAB>skin-tone variants`
+
+- From Unicode `emoji-test.txt` 15.1 (Unicode License v3), in Unicode's order.
+- Fully-qualified emoji only, without the Component group.
+- A skin-tone variant is kept only as one of its base emoji's five one-tone variants. Two-tone and other mixed variants are left out.
+
 ## Next-word pairs: `<lang>.next.gz`, `prev<TAB>next<TAB>weight`
 
 - Made from the `bigram=` lines of the same AOSP lists, for every language above that has them (not th).

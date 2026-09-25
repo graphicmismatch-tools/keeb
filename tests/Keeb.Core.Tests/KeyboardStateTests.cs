@@ -439,4 +439,39 @@ public class KeyboardStateTests
         off.Settings = new Settings();
         Assert.DoesNotContain(off.Do(new UtilAction(Util.Clipboard)), e => e is Suggestions { Words.Count: > 0 }); // never kept
     }
+
+    [Fact]
+    public void EmojiPagesReplaceTheEmojiLayer()
+    {
+        var qwerty = Json.BuiltinLayout("qwerty");
+        int before = qwerty.Find("emoji")!.Rows.Sum(r => r.Keys.Count);
+        var expanded = Emoji.Expand(qwerty);
+        Assert.NotSame(qwerty, expanded);
+        Assert.Equal(before, qwerty.Find("emoji")!.Rows.Sum(r => r.Keys.Count)); // the original is untouched
+        var first = expanded.Find("emoji")!;
+        Assert.Equal("😀", ((TextAction)first.Rows[0].Keys[0].Tap).Text);
+        Assert.All(expanded.Layers.Where(l => l.Id.StartsWith("emoji")), l =>
+        {
+            Assert.Equal(Emoji.PerRow, l.Rows[^1].Keys.Sum(k => k.Width), 3); // the bottom row spans the page
+            Assert.All(l.Rows.SkipLast(1), r => Assert.InRange(r.Keys.Count, 1, Emoji.PerRow));
+        });
+        var all = expanded.Layers.Where(l => l.Id.StartsWith("emoji")).SelectMany(l => l.Rows.SkipLast(1)).SelectMany(r => r.Keys).ToList();
+        Assert.Equal(Emoji.All.Count, all.Count);
+        Assert.Equal(5, all.First(k => k.Tap is TextAction { Text: "👍" }).LongPress.Count); // skin tones
+        // Every page link goes to a page that exists.
+        Assert.All(expanded.Layers.SelectMany(l => l.Rows).SelectMany(r => r.Keys).Select(k => k.Tap).OfType<LayerAction>(),
+            a => Assert.NotNull(expanded.Find(a.Target)));
+        Assert.DoesNotContain(Emoji.Expand(qwerty, e => e != "😀").Find("emoji")!.Rows[0].Keys, k => k.Tap is TextAction { Text: "😀" });
+    }
+
+    [Fact]
+    public void EmojiSuggestionForAnEnglishWord()
+    {
+        var kb = new KeyboardState([Layered], new Settings(), l => Dictionary.Parse("pizza\t100\n", l), _ => null);
+        foreach (var c in "pizza") kb.Do(new TextAction(c.ToString()));
+        int i = kb.CurrentSuggestions.ToList().IndexOf("🍕");
+        Assert.True(i >= 0);
+        Assert.Equal("🍕 ", Committed(kb.PickSuggestion(i)));
+        Assert.False(kb.Suggest!.Dictionary.Contains("🍕")); // not learned as a word
+    }
 }

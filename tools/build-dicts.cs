@@ -174,6 +174,33 @@ var syllables = new HashSet<string>();
     Console.WriteLine($"zhuyin-pinyin.json: {map.Count} entries");
 }
 
+// ---- Emoji: Unicode emoji-test.txt (Unicode License v3) ----
+// emoji.txt.gz: group<TAB>emoji<TAB>name<TAB>skin-tone variants (space-separated), in Unicode's order.
+// Only fully-qualified emoji; a variant is "<base>: <one> skin tone". Two-tone and other mixed variants are left out.
+{
+    var file = await Fetch("https://www.unicode.org/Public/emoji/15.1/emoji-test.txt", "emoji-test-15.1.txt");
+    var rows = new List<(string Group, string Emoji, string Name, List<string> Tones)>();
+    var byName = new Dictionary<string, int>();
+    string group = "";
+    foreach (var line in File.ReadLines(file))
+    {
+        if (line.StartsWith("# group: ")) { group = line[9..].Trim(); continue; }
+        if (group == "Component" || !line.Contains("; fully-qualified")) continue;
+        var m = Regex.Match(line, @"#\s+(\S+)\s+E\d+\.\d+\s+(.+)$");
+        if (!m.Success) continue;
+        var (emoji, name) = (m.Groups[1].Value, m.Groups[2].Value.Trim());
+        if (name.Contains("skin tone"))
+        {
+            var t = Regex.Match(name, @"^(.+): (light|medium-light|medium|medium-dark|dark) skin tone$");
+            if (t.Success && byName.TryGetValue(t.Groups[1].Value, out var i)) rows[i].Tones.Add(emoji);
+            continue;
+        }
+        byName.TryAdd(name, rows.Count);
+        rows.Add((group, emoji, name, []));
+    }
+    WriteGz("emoji.txt.gz", rows.Select(r => $"{r.Group}\t{r.Emoji}\t{r.Name}\t{string.Join(' ', r.Tones)}"));
+}
+
 // ---------------------------------------------------------------------------------------------
 
 async Task<string> Fetch(string url, string name, long? maxBytes = null)
