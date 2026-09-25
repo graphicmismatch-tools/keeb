@@ -87,11 +87,37 @@ public sealed class Store(string dir)
     public void SaveLearned()
     {
         lock (loaded)
-            foreach (var d in loaded.Where(d => d.UserWords.Count > 0))
+            // Also when the last word was forgotten (long-press on a suggestion): the old file must not bring it back.
+            foreach (var d in loaded.Where(d => d.UserWords.Count > 0 || File.Exists(P("learned", d.Language + ".txt"))))
             {
                 Write(P("learned", d.Language + ".txt"), d.ExportUserWords());
-                if (d.HasUserPairs) Write(P("learned", d.Language + ".pairs.txt"), d.ExportUserPairs());
+                Write(P("learned", d.Language + ".pairs.txt"), d.ExportUserPairs());
             }
+    }
+
+    /// <summary>Languages with learned words on disk.</summary>
+    public IEnumerable<string> LearnedLanguages =>
+        Directory.Exists(P("learned")) ? Directory.EnumerateFiles(P("learned"), "*.txt").Select(Path.GetFileNameWithoutExtension)
+            .OfType<string>().Where(n => !n.EndsWith(".pairs")).Order() : [];
+
+    /// <summary>A language's learned words, as saved by the IME (the words and pairs only, no word list).</summary>
+    Dictionary Learned(string lang)
+    {
+        var d = new Dictionary(lang);
+        if (File.Exists(P("learned", lang + ".txt"))) d.ImportUserWords(File.ReadAllText(P("learned", lang + ".txt")));
+        if (File.Exists(P("learned", lang + ".pairs.txt"))) d.ImportPairs(File.ReadAllText(P("learned", lang + ".pairs.txt")), learned: true);
+        return d;
+    }
+
+    public List<string> LearnedWords(string lang) => [.. Learned(lang).UserWords.OrderByDescending(kv => kv.Value).Select(kv => kv.Key)];
+
+    public void ForgetWord(string lang, string word)
+    {
+        var d = Learned(lang);
+        d.Forget(word);
+        Write(P("learned", lang + ".txt"), d.ExportUserWords());
+        Write(P("learned", lang + ".pairs.txt"), d.ExportUserPairs());
+        Save(LoadSettings()); // bumps Stamp so the IME reloads instead of saving its copy back over this
     }
 
     public void ForgetLearned()

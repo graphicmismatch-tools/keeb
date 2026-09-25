@@ -75,6 +75,7 @@ public sealed class MainPage : ContentPage
                         UI.Nav("upload_file", "Import word list", "word<TAB>frequency, or AOSP .combined", ImportWordList),
                         UI.Nav("upload_file", "Import SKK dictionary", "Japanese kana → kanji", () => ImportConversion("ja", "skk")),
                         UI.Nav("upload_file", "Import CC-CEDICT", "Chinese pinyin", () => ImportConversion("zh-pinyin", "cedict")),
+                        UI.Nav("save", "Learned words", "See or remove the words keeb learned. Long-press a suggestion to remove it too", LearnedWords),
                         UI.Nav("delete", "Forget learned words", "Can't be undone", async () =>
                         {
                             if (await DisplayAlertAsync("Forget learned words?", "This can't be undone.", "Forget", "Cancel")) Store.ForgetLearned();
@@ -224,6 +225,26 @@ public sealed class MainPage : ContentPage
         using var s = await file.OpenReadAsync();
         // SKK dictionaries are often EUC-JP; convert them to UTF-8 before importing.
         return await new StreamReader(s).ReadToEndAsync();
+    }
+
+    Task LearnedWords()
+    {
+        var body = new VerticalStackLayout { Padding = new(16, 8, 16, 32), Spacing = 8 };
+        void Fill()
+        {
+            body.Clear();
+            var langs = Store.LearnedLanguages.ToList();
+            if (langs.Count == 0) body.Add(UI.Muted("No learned words yet. keeb learns the words you type that aren't in its list."));
+            foreach (var lang in langs)
+            {
+                var words = Store.LearnedWords(lang);
+                if (words.Count == 0) continue;
+                body.Add(UI.Header(lang));
+                body.Add(UI.Card([.. words.Select(w => (View)UI.Row(w, null, UI.IconButton("delete", $"Remove {w}", () => { Store.ForgetWord(lang, w); Fill(); return Task.CompletedTask; })))]));
+            }
+        }
+        Fill();
+        return Navigation.PushAsync(new ContentPage { Title = "Learned words", Content = new ScrollView { Content = body } });
     }
 
     async Task ShowText(string title, params string[] assets)

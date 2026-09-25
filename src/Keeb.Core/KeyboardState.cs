@@ -232,6 +232,20 @@ public sealed class KeyboardState
         return fx;
     }
 
+    /// <summary>
+    /// Long-press on a suggestion: forget it if it's a word the user taught keeb, and refresh the strip.
+    /// Returns the forgotten word, or null when there was nothing to forget.
+    /// </summary>
+    public (List<Effect> Effects, string? Forgotten) ForgetSuggestion(int index)
+    {
+        fx = [];
+        if (Composer is not null || index >= suggestions.Count || Suggest is null) return (fx, null);
+        var w = suggestions[index];
+        if (!Suggest.Dictionary.Forget(w)) return (fx, null);
+        if (word.Length > 0) UpdateSuggestions(); else SetSuggestions([.. suggestions.Where(s => s != w)]);
+        return (fx, w);
+    }
+
     /// <summary>Switch to Layouts[index] (e.g. the numpad for number fields).</summary>
     public List<Effect> SelectLayout(int index)
     {

@@ -489,6 +489,14 @@ public sealed class KeebService : InputMethodService
             tv.SetTextColor(AColor.ParseColor(i == s.Highlight ? theme.Accent : theme.Text));
             if (i == s.Highlight) tv.SetTypeface(null, Android.Graphics.TypefaceStyle.Bold);
             tv.Click += (_, _) => Apply(kb.PickSuggestion(index));
+            tv.LongClick += (_, _) => // forget a word keeb learned by mistake
+            {
+                var (fx, gone) = kb.ForgetSuggestion(index);
+                if (gone is null) return;
+                view?.PerformHapticFeedback(FeedbackConstants.LongPress);
+                Toast.MakeText(this, $"Forgot “{gone}”", ToastLength.Short)?.Show();
+                Apply(fx);
+            };
             bar.AddView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MatchParent, 1));
         }
     }

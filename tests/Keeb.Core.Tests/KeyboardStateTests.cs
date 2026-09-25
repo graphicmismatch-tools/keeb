@@ -382,4 +382,18 @@ public class KeyboardStateTests
         Assert.Equal(",", kb.LabelFor(comma));
         Assert.True(kb.Effective.Autocorrect);
     }
+
+    [Fact]
+    public void LongPressForgetsALearnedSuggestion()
+    {
+        var dict = Dictionary.Parse("hello\t100\n", "en");
+        dict.Learn("helo");
+        var kb = new KeyboardState([Layered], new Settings(), _ => dict, _ => null);
+        foreach (var c in "hel") kb.Do(new TextAction(c.ToString()));
+        int i = kb.CurrentSuggestions.ToList().IndexOf("helo");
+        Assert.True(i >= 0);
+        Assert.Equal("helo", kb.ForgetSuggestion(i).Forgotten);
+        Assert.DoesNotContain("helo", kb.CurrentSuggestions);
+        Assert.Null(kb.ForgetSuggestion(kb.CurrentSuggestions.ToList().IndexOf("hello")).Forgotten); // listed words stay
+    }
 }

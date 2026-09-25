@@ -244,4 +244,20 @@ public class LearnedSuggestionTests
         Assert.Equal(1, en.UserWords["keeb"]); // the main list is the one the app saves
         Assert.Equal(["keeb"], en.Next("good"));
     }
+
+    [Fact]
+    public void ForgetALearnedWord()
+    {
+        var d = Dictionary.Parse("good\t10\ngoodness\t5\n", "en");
+        d.Learn("goodd");
+        d.LearnPair("good", "goodd");
+        d.Learn("good");
+        Assert.Contains(d.Complete("good"), c => c.Word == "goodd");
+        Assert.True(d.Forget("goodd"));
+        Assert.DoesNotContain(d.Complete("good"), c => c.Word == "goodd"); // unlisted: gone completely
+        Assert.Empty(d.Next("good"));
+        Assert.True(d.Forget("good"));
+        Assert.True(d.Contains("good")); // listed: stays, just unlearned
+        Assert.False(d.Forget("goodness")); // never learned
+    }
 }

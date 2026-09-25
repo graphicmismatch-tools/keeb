@@ -211,6 +211,33 @@ public sealed class Dictionary
 
     public IReadOnlyDictionary<string, int> UserWords => user;
 
+    /// <summary>Whether the user taught this word (as opposed to it only being listed).</summary>
+    public bool IsLearned(string word) => user.ContainsKey(Words.Lower(word, Language));
+
+    /// <summary>
+    /// Forgets a learned word and every learned pair it is in. A word that isn't listed goes away completely;
+    /// a listed one keeps its listed frequency. Returns false when the word wasn't learned.
+    /// </summary>
+    public bool Forget(string word)
+    {
+        learnInto?.Forget(word);
+        var lower = Words.Lower(word, Language);
+        if (!user.Remove(lower)) return false;
+        userPairs.Remove(lower);
+        foreach (var next in userPairs.Values) next.Remove(lower);
+        if (freq.GetValueOrDefault(lower) == 0 && !pairs.Values.Any(p => p.ContainsKey(lower)))
+        {
+            var node = root;
+            foreach (char c in folded[lower]) node = node.Kids![c];
+            node.Words!.Remove(lower);
+            spelling.Remove(lower);
+            folded.Remove(lower);
+            freq.Remove(lower);
+        }
+        Version++;
+        return true;
+    }
+
     /// <summary>
     /// A listed word pair: <paramref name="next"/> often follows <paramref name="prev"/>. Weights compare only within
     /// one prev. Ignored unless <paramref name="next"/> is a listed word.

@@ -3,7 +3,7 @@
 An on-screen keyboard where the keyboard itself is data, in the spirit of QMK/VIA. Every key, layer, gesture, flick angle, theme and input method is set in a layout file, and you can edit it all visually on the phone. Typing, suggestions and learning happen entirely on the device, and the app does not have the internet permission.
 
 - **Typing styles.** Gboard-style keys with long-press popups, flick keys in the Thumbkey/MessagEase/Japanese 12-key style, and swipe typing.
-- **Suggestions.** A suggestion row with autocomplete, autocorrect and next-word predictions. Backspace right after an autocorrect undoes it, and new words and word pairs are learned.
+- **Suggestions.** A suggestion row with autocomplete, autocorrect and next-word predictions. Backspace right after an autocorrect undoes it, and new words and word pairs are learned. Long-press a suggestion to forget a word keeb learned by mistake, or remove words under **Settings → Dictionaries → Learned words**.
 - **Sentences.** Capitals at the start of a sentence, wherever the text field asks for them. Double space types ". ", and punctuation after a picked suggestion goes before its space.
 - **QMK behaviors.** Layers (MO/TG/TO/OSL), mod-tap, tap-dance, combos, leader sequences, macros, Ctrl/Alt/Meta, arrow keys and F-keys.
 - **Email and web fields.** The comma key types `@` in email fields and `/` in web address fields, and autocorrect, smart punctuation and predictions stay off there.
