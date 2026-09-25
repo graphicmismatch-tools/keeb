@@ -365,4 +365,21 @@ public class KeyboardStateTests
         Assert.Null(New().HardwareKey("a")); // no composer
         Assert.Null(New(Json.BuiltinLayout("ja-hiragana-flick")).HardwareKey("a")); // rows don't line up
     }
+
+    [Fact]
+    public void EmailAndUrlFieldsSwapTheComma()
+    {
+        var qwerty = Json.BuiltinLayout("qwerty");
+        var comma = qwerty.Layers[0].Rows.SelectMany(r => r.Keys).First(k => k.Tap is TextAction { Text: "," });
+        var kb = New(qwerty);
+        kb.StartInput(false, FieldKind.Email);
+        Assert.Equal("@", kb.LabelFor(comma));
+        Assert.Equal("@", Committed(kb.Handle(new(GestureKind.Tap, 1, comma, 0) { Final = true })));
+        Assert.False(kb.Effective.Autocorrect);
+        kb.StartInput(false, FieldKind.Url);
+        Assert.Equal("/", kb.LabelFor(comma));
+        kb.StartInput(false);
+        Assert.Equal(",", kb.LabelFor(comma));
+        Assert.True(kb.Effective.Autocorrect);
+    }
 }

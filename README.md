@@ -6,6 +6,7 @@ An on-screen keyboard where the keyboard itself is data, in the spirit of QMK/VI
 - **Suggestions.** A suggestion row with autocomplete, autocorrect and next-word predictions. Backspace right after an autocorrect undoes it, and new words and word pairs are learned.
 - **Sentences.** Capitals at the start of a sentence, wherever the text field asks for them. Double space types ". ", and punctuation after a picked suggestion goes before its space.
 - **QMK behaviors.** Layers (MO/TG/TO/OSL), mod-tap, tap-dance, combos, leader sequences, macros, Ctrl/Alt/Meta, arrow keys and F-keys.
+- **Email and web fields.** The comma key types `@` in email fields and `/` in web address fields, and autocorrect, smart punctuation and predictions stay off there.
 - **Gestures.** Drag on the space bar to move the cursor, and swipe left from backspace to delete whole words.
 - **Languages.** 66 built-in layouts across Latin, Cyrillic, Greek, Hebrew, Arabic, Persian, Urdu, 9 Indic scripts, Thai, Burmese, Khmer, Amharic, Georgian, Armenian, Korean, Japanese and Chinese.
 - **On/off switches.** Every feature can be turned off: suggestions, autocorrect, auto-capitalize, smart punctuation, next-word predictions, swipe, flick, long-press, learning, haptics, sound, key preview, space trackpad and behaviors.

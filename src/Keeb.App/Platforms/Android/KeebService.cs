@@ -109,7 +109,9 @@ public sealed class KeebService : InputMethodService
             || (cls == InputTypes.ClassNumber && variation == InputTypes.NumberVariationPassword)
             || (type & InputTypes.TextFlagNoSuggestions) != 0
             || ((info?.ImeOptions ?? 0) & (ImeFlags)0x1000000) != 0; // IME_FLAG_NO_PERSONALIZED_LEARNING
-        Apply(kb!.StartInput(sensitive));
+        var kind = variation is InputTypes.TextVariationEmailAddress or InputTypes.TextVariationWebEmailAddress ? FieldKind.Email
+            : variation == InputTypes.TextVariationUri ? FieldKind.Url : FieldKind.Text;
+        Apply(kb!.StartInput(sensitive, cls == InputTypes.ClassText ? kind : FieldKind.Text));
         int numpad = kb.Layouts.ToList().FindIndex(l => l.Name == "numpad");
         bool numeric = cls is InputTypes.ClassNumber or InputTypes.ClassPhone or InputTypes.ClassDatetime;
         if (numeric && numpad >= 0 && kb.LayoutIndex != numpad) { textLayout = kb.LayoutIndex; Apply(kb.SelectLayout(numpad)); }

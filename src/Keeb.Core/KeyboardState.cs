@@ -30,6 +30,9 @@ public sealed record Redraw : Effect;
 /// <summary>The suggestion strip. Highlight is the autocorrect candidate, or -1.</summary>
 public sealed record Suggestions(IReadOnlyList<string> Words, int Highlight = -1) : Effect;
 public sealed record SettingsChanged(Settings Settings) : Effect;
+/// <summary>What the text field is for; email and web address fields get their own keys and no autocorrect.</summary>
+public enum FieldKind { Text, Email, Url }
+
 /// <summary>A utility only the platform can do: clipboard, undo, media, hiding or switching the keyboard, case of the selection.</summary>
 public sealed record Utility(Util Util) : Effect;
 
@@ -52,6 +55,7 @@ public sealed class KeyboardState
     Settings settings;
     Geometry? geometry;
     bool sensitive, swiped;
+    FieldKind fieldKind;
     bool autoShift;                     // Shift was turned on by CapsHint, not by the user
     bool autoSpace;                     // the last thing typed is the space after a picked suggestion
     long now, lastShiftMs = long.MinValue / 2, lastSpaceMs = long.MinValue / 2;
@@ -105,6 +109,7 @@ public sealed class KeyboardState
         {
             settings = value;
             Effective = value.Effective(sensitive);
+            if (fieldKind != FieldKind.Text) Effective.Autocorrect = Effective.SmartPunctuation = Effective.Predictions = false; // "john@" isn't a typo
             behaviors.Enabled = Effective.Behaviors;
             Suggest = SuggestFor(Layout.Language); // BilingualWith may have changed
             if (Suggest is not null) Suggest.Adjacent = geometry is null ? null : geometry.Adjacent;
@@ -121,10 +126,11 @@ public sealed class KeyboardState
     // ---- Inputs ----
 
     /// <summary>A new text field. Sensitive: password, no-suggestions or no-personalized-learning.</summary>
-    public List<Effect> StartInput(bool inputIsSensitive)
+    public List<Effect> StartInput(bool inputIsSensitive, FieldKind kind = FieldKind.Text)
     {
         fx = [];
         sensitive = inputIsSensitive;
+        fieldKind = kind;
         Settings = settings;
         Composer?.Flush();
         (word, hex, oneShot, held, Shift, Caps, swiped, lastCommitted) = ("", null, Mods.None, Mods.None, false, false, false, "");
@@ -162,7 +168,7 @@ public sealed class KeyboardState
             case GestureKind.SpaceTrackpad: FinishAll(); fx.Add(new MoveCursor(g.Steps)); break;
             case GestureKind.BackspaceDrag: FinishAll(); fx.Add(new DeleteWordsBackward(g.Steps)); (autoSpace, tail) = (false, ""); Release(g, new NoneAction()); break;
             case GestureKind.Release: Release(g, new NoneAction()); break;
-            case GestureKind.Tap: Release(g, key.Tap); break;
+            case GestureKind.Tap: Release(g, ForField(key.Tap)); break;
             case GestureKind.LongPress:
                 var popup = Layout.LongPressFor(key);
                 Release(g, g.Choice < popup.Count ? popup[g.Choice] : key.Tap);
@@ -288,9 +294,18 @@ public sealed class KeyboardState
     /// <summary>The label to draw for a key, shift-aware.</summary>
     public string LabelFor(Key key)
     {
-        var label = key.Label ?? LabelFor(key.Tap);
-        return key.Label is not null && key.Tap is TextAction t && key.Label == t.Text ? LabelFor(key.Tap) : label;
+        var tap = ForField(key.Tap);
+        var label = key.Label ?? LabelFor(tap);
+        return key.Label is not null && key.Tap is TextAction t && key.Label == t.Text ? LabelFor(tap) : label;
     }
+
+    /// <summary>The comma key types @ in email fields and / in web address fields, like Gboard's.</summary>
+    KeyAction ForField(KeyAction tap) => (fieldKind, tap) switch
+    {
+        (FieldKind.Email, TextAction { Text: "," }) => new TextAction("@"),
+        (FieldKind.Url, TextAction { Text: "," }) => new TextAction("/"),
+        _ => tap,
+    };
 
     public string LabelFor(KeyAction action) => action switch
     {
@@ -324,7 +339,7 @@ public sealed class KeyboardState
     /// </summary>
     public string Describe(Key key) =>
         key.Label is { Length: > 0 } label && key.Tap is not (TextAction or ShiftAction or BackspaceAction or EnterAction or SpaceAction)
-            ? label : Describe(key.Tap);
+            ? label : Describe(ForField(key.Tap));
 
     public string Describe(KeyAction action) => action switch
     {
