@@ -233,4 +233,15 @@ public class LearnedSuggestionTests
 
     [Fact]
     public void BundledPairsLoad() => Assert.Contains("Welt", Json.BuiltinDictionary("de")!.Next("der"));
+
+    [Fact]
+    public void BilingualLearningIsKept()
+    {
+        var en = Dictionary.Parse("good\t10\n", "en");
+        var both = Dictionary.Merge(en, Dictionary.Parse("gut\t10\n", "de"));
+        both.Learn("keeb");
+        both.LearnPair("good", "keeb");
+        Assert.Equal(1, en.UserWords["keeb"]); // the main list is the one the app saves
+        Assert.Equal(["keeb"], en.Next("good"));
+    }
 }

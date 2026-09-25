@@ -96,6 +96,7 @@ public sealed class Dictionary
     readonly Dictionary<string, Dictionary<string, long>> pairs = new(StringComparer.Ordinal);     // lower prev -> lower next -> weight
     readonly Dictionary<string, Dictionary<string, int>> userPairs = new(StringComparer.Ordinal);  // lower prev -> lower next -> times
     long total;
+    Dictionary? learnInto; // a bilingual merge also learns into the main language's own list, which is the one that gets saved
 
     /// <summary>Bumped on every change, so callers can cache query results.</summary>
     internal int Version { get; private set; }
@@ -205,6 +206,7 @@ public sealed class Dictionary
         if (!spelling.ContainsKey(lower)) Add(word, 0);
         user[lower] = user.GetValueOrDefault(lower) + times;
         Version++;
+        learnInto?.Learn(word, times);
     }
 
     public IReadOnlyDictionary<string, int> UserWords => user;
@@ -232,6 +234,7 @@ public sealed class Dictionary
         var m = userPairs.TryGetValue(p, out var x) ? x : userPairs[p] = new(StringComparer.Ordinal);
         m[n] = m.GetValueOrDefault(n) + times;
         Version++;
+        learnInto?.LearnPair(prev, next, times);
     }
 
     /// <summary>Likeliest words to follow <paramref name="prev"/>. A pair the user typed outranks every listed one.</summary>
@@ -286,6 +289,7 @@ public sealed class Dictionary
             foreach (var (p, next) in d.pairs) foreach (var (n, w) in next) m.AddPair(p, d.spelling[n], w);
             foreach (var (p, next) in d.userPairs) foreach (var (n, c) in next) m.LearnPair(p, d.spelling[n], c);
         }
+        m.learnInto = a;
         return m;
     }
 
