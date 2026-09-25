@@ -81,12 +81,7 @@ public sealed class EditorPage : ContentPage
 
     Layer Layer => layout.Find(layerId) ?? layout.Layers[0];
 
-    (Row row, int index)? Locate(Key key)
-    {
-        foreach (var row in Layer.Rows)
-            if (row.Keys.IndexOf(key) is var i and >= 0) return (row, i);
-        return null;
-    }
+    (Row row, int index)? Locate(Key key) => LayoutEdit.Locate(Layer, key);
 
     void Change(Action edit)
     {
@@ -130,14 +125,7 @@ public sealed class EditorPage : ContentPage
     void Drop(Key key, CPoint at)
     {
         if (drawable.Geometry?.HitTest(at) is not { } target || target.Key == key) return;
-        Change(() =>
-        {
-            var (from, i) = Locate(key)!.Value;
-            from.Keys.RemoveAt(i);
-            var row = Layer.Rows[target.Row];
-            int j = row.Keys.IndexOf(target.Key);
-            row.Keys.Insert(at.X > target.Rect.Center.X ? j + 1 : j, key);
-        });
+        Change(() => LayoutEdit.Move(Layer, key, target.Key, after: at.X > target.Rect.Center.X));
         Select(key);
     }
 
@@ -184,12 +172,12 @@ public sealed class EditorPage : ContentPage
 
         inspector.Add(Field("Row height", row.Height.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture), s => row.Height = Math.Clamp(float.Parse(s, System.Globalization.CultureInfo.InvariantCulture), 0.2f, 5)));
         inspector.Add(Wrap(
-            Btn("+ key ←", () => Insert(0)), Btn("+ key →", () => Insert(1)), Btn("Delete key", () => Change(() => { Locate(key)!.Value.row.Keys.Remove(key); selected = null; }))));
+            Btn("+ key ←", () => Insert(0)), Btn("+ key →", () => Insert(1)), Btn("Duplicate", () => Change(() => LayoutEdit.Duplicate(Layer, key))), Btn("Delete key", () => Change(() => { LayoutEdit.DeleteKey(Layer, key); selected = null; }))));
         inspector.Add(Wrap(
             Btn("+ row ↑", () => AddRow(0)), Btn("+ row ↓", () => AddRow(1)), Btn("Delete row", () => Change(() => { Layer.Rows.Remove(row); selected = null; }))));
 
-        void Insert(int after) => Change(() => { var (r, i) = Locate(key)!.Value; r.Keys.Insert(i + after, Key.Plain("?")); });
-        void AddRow(int after) => Change(() => Layer.Rows.Insert(Layer.Rows.IndexOf(row) + after, new Row { Keys = [Key.Plain("?")] }));
+        void Insert(int after) => Change(() => LayoutEdit.InsertKey(Layer, key, after == 1));
+        void AddRow(int after) => Change(() => LayoutEdit.InsertRow(Layer, Layer.Rows.IndexOf(row) + after));
     }
 
     View Field(string label, string value, Action<string> set)
@@ -219,7 +207,7 @@ public sealed class EditorPage : ContentPage
     {
         var id = await DisplayPromptAsync("New layer", "Id (e.g. fn, nav)");
         if (string.IsNullOrWhiteSpace(id) || layout.Find(id) is not null) return;
-        Change(() => layout.Layers.Add(new Layer { Id = id.Trim(), Rows = [new Row { Keys = [Key.Plain("?"), new Key { Tap = new LayerAction(LayerMode.TO, layout.Layers[0].Id), Label = "⏎", Width = 1.5f }] }] }));
+        Change(() => LayoutEdit.AddLayer(layout, id.Trim()));
         layerId = id.Trim();
         RefreshLayers();
         Select(null);
@@ -229,7 +217,7 @@ public sealed class EditorPage : ContentPage
     {
         if (Layer == layout.Layers[0]) { await DisplayAlertAsync("Base layer", "The first layer can't be deleted.", "OK"); return; }
         if (!await DisplayAlertAsync("Delete layer?", layerId, "Delete", "Cancel")) return;
-        Change(() => layout.Layers.Remove(Layer));
+        Change(() => LayoutEdit.DeleteLayer(layout, layerId)); // references to it become None, so the layout stays valid
         RefreshLayers();
         Select(null);
     }

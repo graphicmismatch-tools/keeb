@@ -1,0 +1,133 @@
+namespace Keeb.Core;
+
+/// <summary>
+/// The editing operations every layout editor needs (the phone app's and the web editor's), so both behave the same.
+/// All mutate the layout in place; callers snapshot with Json.Save for undo.
+/// </summary>
+public static class LayoutEdit
+{
+    public static (Row Row, int Index)? Locate(Layer layer, Key key)
+    {
+        foreach (var row in layer.Rows)
+            if (row.Keys.IndexOf(key) is var i and >= 0) return (row, i);
+        return null;
+    }
+
+    /// <summary>Moves key before (or after) target, across rows too. No-op when either isn't in the layer.</summary>
+    public static bool Move(Layer layer, Key key, Key target, bool after)
+    {
+        if (key == target || Locate(layer, key) is not var (from, i) || Locate(layer, target) is null) return false;
+        from.Keys.RemoveAt(i);
+        var (to, j) = Locate(layer, target)!.Value; // re-locate: removal may have shifted it
+        to.Keys.Insert(after ? j + 1 : j, key);
+        return true;
+    }
+
+    /// <summary>Moves a key to the end of a row (dropping onto a row's empty space).</summary>
+    public static bool MoveToRow(Layer layer, Key key, int row)
+    {
+        if (row < 0 || row >= layer.Rows.Count || Locate(layer, key) is not var (from, i)) return false;
+        from.Keys.RemoveAt(i);
+        layer.Rows[row].Keys.Add(key);
+        return true;
+    }
+
+    public static Key InsertKey(Layer layer, Key beside, bool after, Key? key = null)
+    {
+        key ??= Key.Plain("?");
+        var (row, i) = Locate(layer, beside) ?? throw new ArgumentException("key is not in this layer");
+        row.Keys.Insert(after ? i + 1 : i, key);
+        return key;
+    }
+
+    public static Key Duplicate(Layer layer, Key key) =>
+        InsertKey(layer, key, after: true, Json.LoadLayout(Json.Save(new Layout { Layers = [new() { Rows = [new() { Keys = [key] }] }] })).Layers[0].Rows[0].Keys[0]);
+
+    public static void DeleteKey(Layer layer, Key key)
+    {
+        if (Locate(layer, key) is var (row, i)) row.Keys.RemoveAt(i);
+    }
+
+    public static Row InsertRow(Layer layer, int index, Row? row = null)
+    {
+        row ??= new Row { Keys = [Key.Plain("?")] };
+        layer.Rows.Insert(Math.Clamp(index, 0, layer.Rows.Count), row);
+        return row;
+    }
+
+    public static Layer AddLayer(Layout layout, string id)
+    {
+        if (layout.Find(id) is not null) throw new ArgumentException($"layer '{id}' already exists");
+        var back = new Key { Label = "ABC", Width = 1.5f, Tap = new LayerAction(LayerMode.TO, layout.Layers.Count > 0 ? layout.Layers[0].Id : id) };
+        var layer = new Layer { Id = id, Rows = [new Row { Keys = [Key.Plain("?"), back] }] };
+        layout.Layers.Add(layer);
+        return layer;
+    }
+
+    /// <summary>Deletes a layer (never the base one) and turns every action that pointed at it into None.</summary>
+    public static void DeleteLayer(Layout layout, string id)
+    {
+        if (layout.Layers.Count == 0 || layout.Layers[0].Id == id) throw new ArgumentException("the base layer can't be deleted");
+        layout.Layers.RemoveAll(l => l.Id == id);
+        MapActions(layout, a => a is LayerAction l && l.Target == id ? new NoneAction() : a);
+    }
+
+    /// <summary>Renames a layer and every MO/TG/TO/OSL reference to it.</summary>
+    public static void RenameLayer(Layout layout, string from, string to)
+    {
+        if (from == to) return;
+        if (layout.Find(to) is not null) throw new ArgumentException($"layer '{to}' already exists");
+        (layout.Find(from) ?? throw new ArgumentException($"no layer '{from}'")).Id = to;
+        MapActions(layout, a => a is LayerAction l && l.Target == from ? l with { Target = to } : a);
+    }
+
+    /// <summary>Rewrites every action in the layout: taps, long-press lists, flicks, behaviors, macros, combos, leaders.</summary>
+    public static void MapActions(Layout layout, Func<KeyAction, KeyAction> f)
+    {
+        KeyAction M(KeyAction a) => f(a is MacroAction m ? m with { Actions = [.. m.Actions.Select(M)] } : a);
+        foreach (var key in layout.Layers.SelectMany(l => l.Rows).SelectMany(r => r.Keys))
+        {
+            key.Tap = M(key.Tap);
+            key.LongPress = [.. key.LongPress.Select(M)];
+            foreach (var dir in key.Flick.Keys.ToList()) key.Flick[dir] = M(key.Flick[dir]);
+            key.Behavior = key.Behavior switch
+            {
+                ModTap mt => mt with { Hold = M(mt.Hold) },
+                TapDance td => td with { Actions = [.. td.Actions.Select(M)] },
+                var b => b,
+            };
+        }
+        for (int i = 0; i < layout.Combos.Count; i++) layout.Combos[i] = layout.Combos[i] with { Action = M(layout.Combos[i].Action) };
+        for (int i = 0; i < layout.Leaders.Count; i++) layout.Leaders[i] = layout.Leaders[i] with { Action = M(layout.Leaders[i].Action) };
+    }
+}
+
+/// <summary>A VIA-style keycode palette: every action an editor can offer, grouped. Layer actions depend on the layout.</summary>
+public static class Keycodes
+{
+    public static IReadOnlyList<(string Group, IReadOnlyList<KeyAction> Actions)> For(Layout layout)
+    {
+        var basic = new List<KeyAction>();
+        basic.AddRange("abcdefghijklmnopqrstuvwxyz0123456789".Select(c => (KeyAction)new TextAction(c.ToString())));
+        basic.AddRange(".,?!'\"-_:;/@#$%&*()+=<>[]{}\\|~`^".Select(c => (KeyAction)new TextAction(c.ToString())));
+        basic.AddRange([new SpaceAction(), new EnterAction(), new BackspaceAction(), new ShiftAction(), new CapsLockAction()]);
+        var keys = Enum.GetValues<KeyCode>().Select(k => (KeyAction)new KeyCodeAction(k)).ToList();
+        var layers = layout.Layers.SelectMany(l => Enum.GetValues<LayerMode>().Select(m => (KeyAction)new LayerAction(m, l.Id)))
+            .Append(new NextLayoutAction()).ToList();
+        Util[] editing = [Util.Cut, Util.Copy, Util.Paste, Util.PastePlain, Util.SelectAll, Util.Undo, Util.Redo, Util.Find,
+            Util.WordLeft, Util.WordRight, Util.DeleteWord, Util.DeleteWordForward, Util.CapsWord, Util.ToggleCase];
+        Util[] media = [Util.MediaPlayPause, Util.MediaPrevious, Util.MediaNext, Util.VolumeDown, Util.VolumeMute, Util.VolumeUp];
+        Util[] system = [Util.Repeat, Util.MacroRecord, Util.MacroPlay, Util.HideKeyboard, Util.SwitchKeyboard, Util.OpenSettings];
+        var special = new List<KeyAction> { new ModifierAction(Mods.Ctrl), new ModifierAction(Mods.Alt), new ModifierAction(Mods.Meta),
+            new UnicodeHexAction(), new LeaderAction(), new ConvertAction(), new KanaCycleAction(), new NoneAction() };
+        special.AddRange(Enum.GetValues<Feature>().Select(f => (KeyAction)new ToggleFeatureAction(f)));
+        return
+        [
+            ("Basic", basic), ("Keys", keys), ("Layers", layers),
+            ("Editing", [.. editing.Select(u => (KeyAction)new UtilAction(u))]),
+            ("Media", [.. media.Select(u => (KeyAction)new UtilAction(u))]),
+            ("System", [.. system.Select(u => (KeyAction)new UtilAction(u))]),
+            ("Special", special),
+        ];
+    }
+}
