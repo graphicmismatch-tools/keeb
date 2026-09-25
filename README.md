@@ -43,7 +43,10 @@ To start using it, open the **keeb** app and tap **Enable keeb in system setting
 
 ## Layout files
 
-A layout is JSON. You can edit it with the visual editor (tap a key to edit it, drag a key to move it), in the editor's JSON page, or by importing a file.
+A layout is JSON. You can edit it in three places:
+- **On the phone**, in the visual editor: tap a key to edit it, drag a key to move it. It also has a JSON page.
+- **In a browser**, with the VIA-style desktop/web editor kept in its own repo, [keeb-editor](../keeb-editor). Download the result and import it on the phone.
+- **By hand**, then import the file.
 
 ```jsonc
 {
