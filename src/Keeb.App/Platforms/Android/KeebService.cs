@@ -206,14 +206,21 @@ public sealed class KeebService : InputMethodService
         view?.Invalidate();
     }
 
+    Vibrator? vibrator;
+    Vibrator? Vibrate => vibrator ??= OperatingSystem.IsAndroidVersionAtLeast(31)
+        ? (GetSystemService(VibratorManagerService) as VibratorManager)?.DefaultVibrator
+        : GetSystemService(VibratorService) as Vibrator;
+
     void Feed(List<Gesture> list) { foreach (var g in list) OnGesture(g); }
 
     void OnGesture(Gesture g)
     {
         if (g.Kind == GestureKind.Press)
         {
-            if (kb!.Effective.Haptics) view?.PerformHapticFeedback(FeedbackConstants.KeyboardTap);
-            if (kb.Effective.Sound) (GetSystemService(AudioService) as AudioManager)?.PlaySoundEffect(SoundEffect.KeyClick);
+            var s = kb!.Effective;
+            if (s.Haptics && s.VibrationMs > 0 && OperatingSystem.IsAndroidVersionAtLeast(26) && Vibrate is { } v) v.Vibrate(VibrationEffect.CreateOneShot(s.VibrationMs, VibrationEffect.DefaultAmplitude));
+            else if (s.Haptics) view?.PerformHapticFeedback(FeedbackConstants.KeyboardTap);
+            if (s.Sound) (GetSystemService(AudioService) as AudioManager)?.PlaySoundEffect(SoundEffect.KeyClick, s.SoundVolume > 0 ? s.SoundVolume : -1);
         }
         Apply(kb!.Handle(g));
         view?.Invalidate();

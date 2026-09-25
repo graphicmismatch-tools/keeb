@@ -12,6 +12,10 @@ public sealed class Settings
     public bool Learning { get; set; } = true;
     public bool Haptics { get; set; } = true;
     public bool Sound { get; set; }
+    /// <summary>Vibration per keypress in ms; 0 uses the system's keyboard tap.</summary>
+    public int VibrationMs { get; set; }
+    /// <summary>Key click volume, 0.05 to 1; 0 uses the system's level.</summary>
+    public float SoundVolume { get; set; }
     public bool KeyPreview { get; set; } = true;
     public bool SpaceTrackpad { get; set; } = true;
     public bool Behaviors { get; set; } = true;

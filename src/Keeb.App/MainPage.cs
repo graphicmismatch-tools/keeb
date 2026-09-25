@@ -39,6 +39,10 @@ public sealed class MainPage : ContentPage
         {
             var (title, help, icon) = FeatureText[f];
             features.Add(UI.Toggle(title, help, settings[f], on => { settings[f] = on; Save(); }, icon));
+            if (f == Feature.Haptics)
+                features.Add(UI.Row("Vibration length", "In ms. 0 uses the system's keyboard tap", Number(settings.VibrationMs, 0, 100, v => settings.VibrationMs = (int)v), "vibration"));
+            if (f == Feature.Sound)
+                features.Add(UI.Row("Click volume", "0.05 to 1. 0 uses the system's level", Number(settings.SoundVolume, 0, 1, v => settings.SoundVolume = v), "volume_up"));
             if (f == Feature.KeyPreview)
                 features.Add(UI.Toggle("Preview on the key", "Show it over the key you're pressing, not above it", settings.KeyPreviewOnKey, on => { settings.KeyPreviewOnKey = on; Save(); }, "visibility"));
         }
