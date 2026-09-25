@@ -11,6 +11,7 @@ An on-screen keyboard where the keyboard itself is data, in the spirit of QMK/VI
 - **Languages.** 66 built-in layouts across Latin, Cyrillic, Greek, Hebrew, Arabic, Persian, Urdu, 9 Indic scripts, Thai, Burmese, Khmer, Amharic, Georgian, Armenian, Korean, Japanese and Chinese.
 - **On/off switches.** Every feature can be turned off: suggestions, autocorrect, auto-capitalize, smart punctuation, next-word predictions, swipe, flick, long-press, learning, haptics, sound, key preview, space trackpad and behaviors.
 - **Screen readers.** With TalkBack on, every key is read aloud by name ("Shift on", "Delete", "Search"), and typing works by lifting your finger or double-tapping, whichever you set in TalkBack.
+- **Backup.** **Settings → Backup** saves settings, your layouts, imported lists and learned words as one zip, through the share sheet, so you pick where it goes. **Restore** puts it all back on a new phone.
 - **Privacy.** In password fields, and in fields that ask for no suggestions or no personalized learning, suggestions, swipe and learning are always off, whatever the switches say.
 
 ## Layout of the repo

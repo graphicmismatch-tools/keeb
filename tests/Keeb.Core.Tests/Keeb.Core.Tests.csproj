@@ -18,6 +18,8 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <!-- The app's file store is plain .NET: test it here without the MAUI app. -->
+    <Compile Include="..\..\src\Keeb.App\Store.cs" Link="Store.cs" />
   </ItemGroup>
 
   <ItemGroup>

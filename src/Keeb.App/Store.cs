@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using Keeb.Core;
 using Keeb.Core.Composers;
 using Layout = Keeb.Core.Layout;
@@ -142,6 +143,48 @@ public sealed class Store(string dir)
     }
 
     static string Safe(string name) => string.Concat(name.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' ? c : '_'));
+
+    // ---- Backup ----
+
+    static readonly string[] BackupParts = ["settings.json", "layouts", "dict", "conv", "learned"];
+
+    /// <summary>Everything above, zipped: settings, the user's layouts, imported lists and learned words.</summary>
+    public void Backup(string zipPath)
+    {
+        File.Delete(zipPath);
+        using var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create);
+        foreach (var part in BackupParts)
+        {
+            if (File.Exists(P(part))) zip.CreateEntryFromFile(P(part), part);
+            else if (Directory.Exists(P(part)))
+                foreach (var f in Directory.EnumerateFiles(P(part), "*", SearchOption.AllDirectories).Where(f => !f.EndsWith(".tmp")))
+                    zip.CreateEntryFromFile(f, Path.GetRelativePath(dir, f).Replace('\\', '/'));
+        }
+    }
+
+    /// <summary>
+    /// Replaces everything with a backup. Refuses anything that isn't one (no settings.json, entries outside the
+    /// known parts or the app's folder) before touching a file.
+    /// </summary>
+    public void Restore(Stream zipStream)
+    {
+        using var zip = new ZipArchive(zipStream, ZipArchiveMode.Read);
+        var files = zip.Entries.Where(e => !e.FullName.EndsWith('/')).ToList();
+        if (zip.GetEntry("settings.json") is not { } settings) throw new InvalidDataException("Not a keeb backup: no settings.json.");
+        Json.LoadSettings(new StreamReader(settings.Open()).ReadToEnd()); // throws on a broken one
+        var root = Path.GetFullPath(dir) + Path.DirectorySeparatorChar;
+        foreach (var e in files)
+            if (!BackupParts.Any(p => e.FullName == p || e.FullName.StartsWith(p + "/")) || !Path.GetFullPath(P(e.FullName)).StartsWith(root))
+                throw new InvalidDataException($"Not a keeb backup: unexpected {e.FullName}.");
+        foreach (var part in BackupParts)
+        {
+            if (Directory.Exists(P(part))) Directory.Delete(P(part), true);
+            else if (part != "settings.json") File.Delete(P(part));
+        }
+        foreach (var e in files.OrderBy(e => e.FullName == "settings.json")) // settings last: its new time tells the IME to reload
+            Write(P(e.FullName), new StreamReader(e.Open()).ReadToEnd());
+        lock (loaded) loaded.Clear();
+    }
 
     static void Write(string path, string text)
     {

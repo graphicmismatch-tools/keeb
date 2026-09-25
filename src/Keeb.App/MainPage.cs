@@ -84,6 +84,10 @@ public sealed class MainPage : ContentPage
                         {
                             if (await DisplayAlertAsync("Forget learned words?", "This can't be undone.", "Forget", "Cancel")) Store.ForgetLearned();
                         })),
+                    UI.Header("Backup"),
+                    UI.Card(
+                        UI.Nav("ios_share", "Back up", "Settings, your layouts, imported lists and learned words, as one file you choose where to keep", Backup),
+                        UI.Nav("upload_file", "Restore", "Replace everything with a backup", Restore)),
                     UI.Header("About"),
                     UI.Card(
                         UI.Nav("visibility", "Privacy policy", "Nothing leaves your phone", () => ShowText("Privacy", "PRIVACY.md")),
@@ -229,6 +233,26 @@ public sealed class MainPage : ContentPage
         using var s = await file.OpenReadAsync();
         // SKK dictionaries are often EUC-JP; convert them to UTF-8 before importing.
         return await new StreamReader(s).ReadToEndAsync();
+    }
+
+    async Task Backup()
+    {
+        var path = Path.Combine(FileSystem.CacheDirectory, $"keeb-backup-{DateTime.Now:yyyy-MM-dd}.zip");
+        Store.Backup(path);
+        await Share.Default.RequestAsync(new ShareFileRequest { Title = "keeb backup", File = new ShareFile(path) });
+    }
+
+    async Task Restore()
+    {
+        var file = await FilePicker.Default.PickAsync();
+        if (file is null || !await DisplayAlertAsync("Restore this backup?", "Your settings, layouts and learned words are replaced by the backup's.", "Restore", "Cancel")) return;
+        try
+        {
+            using (var s = await file.OpenReadAsync()) Store.Restore(s);
+            OnAppearing(); // reload settings and the layout list
+            await DisplayAlertAsync("Restored", "keeb uses the backup the next time the keyboard opens.", "OK");
+        }
+        catch (Exception e) { await DisplayAlertAsync("Can't restore", e.Message, "OK"); }
     }
 
     Task LearnedWords()
