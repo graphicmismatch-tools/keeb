@@ -195,4 +195,20 @@ public class KeyboardStateTests
         foreach (var c in "かんじ") kb.Do(new TextAction(c.ToString()));
         Assert.Equal("感じ", kb.CurrentSuggestions[0]);
     }
+
+    [Fact]
+    public void FlickLayoutsTypeCapitalsByCircleAndFlickBack()
+    {
+        var kb = new KeyboardState([Json.BuiltinLayout("flickboard-en")], new Settings { Suggestions = false, Autocorrect = false });
+        var o = kb.Layout.Layers[0].Rows.SelectMany(r => r.Keys).Single(k => k.Tap == new TextAction("o"));
+        string composing = "";
+        void Do(GestureKind kind, FlickDir dir = default) =>
+            composing = kb.Handle(new(kind, 1, o, 0) { Dir = dir, Final = true }).OfType<SetComposing>().Last().Text;
+        kb.Do(new TextAction("x")); // past the sentence start, so plain letters stay lower case
+        Do(GestureKind.Flick, FlickDir.N);
+        Do(GestureKind.ReturnFlick, FlickDir.N);
+        Do(GestureKind.Circle);
+        Do(GestureKind.Tap);
+        Assert.Equal("xuUOo", composing);
+    }
 }

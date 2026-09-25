@@ -8,61 +8,1193 @@
       "rows": [
         {
           "keys": [
-            {"tap": {"type": "text", "text": "s"}, "flick": {"SE": {"type": "text", "text": "w"}}},
-            {"tap": {"type": "text", "text": "r"}, "flick": {"S": {"type": "text", "text": "g"}}},
             {
-              "tap": {"type": "text", "text": "o"},
-              "flick": {"SW": {"type": "text", "text": "u"}, "E": {"type": "text", "text": "q"}}
-            },
-            {"width": 1, "tap": {"type": "backspace"}}
-          ]
-        },
-        {
-          "keys": [
-            {"tap": {"type": "text", "text": "n"}, "flick": {"E": {"type": "text", "text": "m"}}},
-            {
-              "tap": {"type": "text", "text": "h"},
+              "tap": {
+                "type": "text",
+                "text": "8"
+              },
               "flick": {
-                "NW": {"type": "text", "text": "j"},
-                "N": {"type": "text", "text": "p"},
-                "NE": {"type": "text", "text": "k"},
-                "W": {"type": "text", "text": "f"},
-                "E": {"type": "text", "text": "b"},
-                "SW": {"type": "text", "text": "v"},
-                "S": {"type": "text", "text": "x"},
-                "SE": {"type": "text", "text": "z"}
-              }
-            },
-            {"tap": {"type": "text", "text": "a"}, "flick": {"W": {"type": "text", "text": "l"}}},
-            {"width": 1, "tap": {"type": "shift"}}
-          ]
-        },
-        {
-          "keys": [
-            {
-              "tap": {"type": "text", "text": "t"},
-              "flick": {"NE": {"type": "text", "text": "y"}, "SW": {"type": "text", "text": ","}}
-            },
-            {
-              "tap": {"type": "text", "text": "e"},
-              "flick": {
-                "N": {"type": "text", "text": "d"},
-                "S": {"type": "text", "text": "?"},
-                "Return": {"type": "text", "text": "!"}
+                "W": {
+                  "type": "text",
+                  "text": "7"
+                },
+                "E": {
+                  "type": "text",
+                  "text": "9"
+                },
+                "NW": {
+                  "type": "text",
+                  "text": "+"
+                },
+                "N": {
+                  "type": "text",
+                  "text": "*"
+                },
+                "NE": {
+                  "type": "text",
+                  "text": "="
+                },
+                "SW": {
+                  "type": "text",
+                  "text": "-"
+                },
+                "S": {
+                  "type": "text",
+                  "text": "^"
+                },
+                "SE": {
+                  "type": "text",
+                  "text": "_"
+                }
               }
             },
             {
-              "tap": {"type": "text", "text": "i"},
-              "flick": {"NW": {"type": "text", "text": "c"}, "SE": {"type": "text", "text": "."}}
+              "tap": {
+                "type": "text",
+                "text": "s"
+              },
+              "flick": {
+                "SW": {
+                  "type": "text",
+                  "text": "$"
+                },
+                "S": {
+                  "type": "text",
+                  "text": "…"
+                },
+                "E": {
+                  "type": "text",
+                  "text": "-"
+                },
+                "SE": {
+                  "type": "text",
+                  "text": "w"
+                }
+              },
+              "circle": {
+                "type": "text",
+                "text": "S"
+              },
+              "flickBack": {
+                "SE": {
+                  "type": "text",
+                  "text": "W"
+                }
+              }
             },
-            {"width": 1, "tap": {"type": "enter"}}
+            {
+              "tap": {
+                "type": "text",
+                "text": "r"
+              },
+              "flick": {
+                "NW": {
+                  "type": "text",
+                  "text": "`"
+                },
+                "N": {
+                  "type": "text",
+                  "text": "^"
+                },
+                "NE": {
+                  "type": "text",
+                  "text": "´"
+                },
+                "W": {
+                  "type": "text",
+                  "text": "+"
+                },
+                "E": {
+                  "type": "text",
+                  "text": "!"
+                },
+                "SW": {
+                  "type": "text",
+                  "text": "/"
+                },
+                "SE": {
+                  "type": "text",
+                  "text": "\\"
+                },
+                "S": {
+                  "type": "text",
+                  "text": "g"
+                }
+              },
+              "circle": {
+                "type": "text",
+                "text": "R"
+              },
+              "flickBack": {
+                "S": {
+                  "type": "text",
+                  "text": "G"
+                }
+              }
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "o"
+              },
+              "flick": {
+                "W": {
+                  "type": "text",
+                  "text": "?"
+                },
+                "S": {
+                  "type": "text",
+                  "text": "="
+                },
+                "SE": {
+                  "type": "text",
+                  "text": "€"
+                },
+                "N": {
+                  "type": "keycode",
+                  "code": "Up"
+                },
+                "SW": {
+                  "type": "text",
+                  "text": "u"
+                }
+              },
+              "circle": {
+                "type": "text",
+                "text": "O"
+              },
+              "flickBack": {
+                "SW": {
+                  "type": "text",
+                  "text": "U"
+                }
+              }
+            },
+            {
+              "tap": {
+                "type": "layer",
+                "mode": "TG",
+                "target": "numbers"
+              },
+              "flick": {
+                "E": {
+                  "type": "util",
+                  "util": "OpenSettings"
+                },
+                "SW": {
+                  "type": "nextLayout"
+                },
+                "SE": {
+                  "type": "nextLayout"
+                }
+              }
+            }
           ]
         },
         {
           "keys": [
-            {"label": "?123", "width": 1, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
-            {"width": 2, "tap": {"type": "space"}},
-            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}}
+            {
+              "tap": {
+                "type": "text",
+                "text": "5"
+              },
+              "flick": {
+                "W": {
+                  "type": "text",
+                  "text": "4"
+                },
+                "E": {
+                  "type": "text",
+                  "text": "6"
+                },
+                "NW": {
+                  "type": "text",
+                  "text": "("
+                },
+                "N": {
+                  "type": "keycode",
+                  "code": "Up"
+                },
+                "NE": {
+                  "type": "text",
+                  "text": ")"
+                },
+                "SW": {
+                  "type": "text",
+                  "text": "#"
+                },
+                "S": {
+                  "type": "keycode",
+                  "code": "Down"
+                },
+                "SE": {
+                  "type": "text",
+                  "text": "$"
+                }
+              }
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "n"
+              },
+              "flick": {
+                "NW": {
+                  "type": "text",
+                  "text": "{"
+                },
+                "NE": {
+                  "type": "text",
+                  "text": "%"
+                },
+                "W": {
+                  "type": "text",
+                  "text": "("
+                },
+                "SW": {
+                  "type": "text",
+                  "text": "["
+                },
+                "SE": {
+                  "type": "text",
+                  "text": "_"
+                },
+                "E": {
+                  "type": "text",
+                  "text": "m"
+                }
+              },
+              "circle": {
+                "type": "text",
+                "text": "N"
+              },
+              "flickBack": {
+                "E": {
+                  "type": "text",
+                  "text": "M"
+                }
+              }
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "h"
+              },
+              "flick": {
+                "NW": {
+                  "type": "text",
+                  "text": "j"
+                },
+                "N": {
+                  "type": "text",
+                  "text": "q"
+                },
+                "NE": {
+                  "type": "text",
+                  "text": "b"
+                },
+                "W": {
+                  "type": "text",
+                  "text": "k"
+                },
+                "E": {
+                  "type": "text",
+                  "text": "p"
+                },
+                "SW": {
+                  "type": "text",
+                  "text": "v"
+                },
+                "S": {
+                  "type": "text",
+                  "text": "x"
+                },
+                "SE": {
+                  "type": "text",
+                  "text": "y"
+                }
+              },
+              "circle": {
+                "type": "text",
+                "text": "H"
+              },
+              "flickBack": {
+                "NW": {
+                  "type": "text",
+                  "text": "J"
+                },
+                "N": {
+                  "type": "text",
+                  "text": "Q"
+                },
+                "NE": {
+                  "type": "text",
+                  "text": "B"
+                },
+                "W": {
+                  "type": "text",
+                  "text": "K"
+                },
+                "E": {
+                  "type": "text",
+                  "text": "P"
+                },
+                "SW": {
+                  "type": "text",
+                  "text": "V"
+                },
+                "S": {
+                  "type": "text",
+                  "text": "X"
+                },
+                "SE": {
+                  "type": "text",
+                  "text": "Y"
+                }
+              }
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "a"
+              },
+              "flick": {
+                "NW": {
+                  "type": "text",
+                  "text": "|"
+                },
+                "NE": {
+                  "type": "text",
+                  "text": "}"
+                },
+                "E": {
+                  "type": "text",
+                  "text": ")"
+                },
+                "SW": {
+                  "type": "text",
+                  "text": "@"
+                },
+                "SE": {
+                  "type": "text",
+                  "text": "]"
+                },
+                "N": {
+                  "type": "shift"
+                },
+                "W": {
+                  "type": "text",
+                  "text": "l"
+                }
+              },
+              "circle": {
+                "type": "text",
+                "text": "A"
+              },
+              "flickBack": {
+                "W": {
+                  "type": "text",
+                  "text": "L"
+                }
+              }
+            },
+            {
+              "tap": {
+                "type": "util",
+                "util": "SelectAll"
+              },
+              "flick": {
+                "NW": {
+                  "type": "util",
+                  "util": "Cut"
+                },
+                "N": {
+                  "type": "util",
+                  "util": "Copy"
+                },
+                "NE": {
+                  "type": "util",
+                  "util": "Cut"
+                },
+                "S": {
+                  "type": "util",
+                  "util": "Paste"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "keys": [
+            {
+              "tap": {
+                "type": "text",
+                "text": "2"
+              },
+              "flick": {
+                "W": {
+                  "type": "text",
+                  "text": "1"
+                },
+                "E": {
+                  "type": "text",
+                  "text": "3"
+                },
+                "NW": {
+                  "type": "text",
+                  "text": "&"
+                },
+                "N": {
+                  "type": "text",
+                  "text": "@"
+                },
+                "NE": {
+                  "type": "text",
+                  "text": "~"
+                },
+                "SW": {
+                  "type": "text",
+                  "text": "!"
+                },
+                "S": {
+                  "type": "text",
+                  "text": "|"
+                },
+                "SE": {
+                  "type": "text",
+                  "text": "?"
+                }
+              }
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "t"
+              },
+              "flick": {
+                "NW": {
+                  "type": "text",
+                  "text": "~"
+                },
+                "N": {
+                  "type": "text",
+                  "text": "¨"
+                },
+                "W": {
+                  "type": "text",
+                  "text": "<"
+                },
+                "E": {
+                  "type": "text",
+                  "text": "*"
+                },
+                "SW": {
+                  "type": "text",
+                  "text": "ˇ"
+                },
+                "SE": {
+                  "type": "keycode",
+                  "code": "Tab"
+                },
+                "NE": {
+                  "type": "text",
+                  "text": "c"
+                }
+              },
+              "circle": {
+                "type": "text",
+                "text": "T"
+              },
+              "flickBack": {
+                "NE": {
+                  "type": "text",
+                  "text": "C"
+                }
+              }
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "i"
+              },
+              "flick": {
+                "NW": {
+                  "type": "text",
+                  "text": "\""
+                },
+                "NE": {
+                  "type": "text",
+                  "text": "'"
+                },
+                "SW": {
+                  "type": "text",
+                  "text": ","
+                },
+                "S": {
+                  "type": "text",
+                  "text": "."
+                },
+                "SE": {
+                  "type": "text",
+                  "text": ":"
+                },
+                "N": {
+                  "type": "text",
+                  "text": "f"
+                },
+                "E": {
+                  "type": "text",
+                  "text": "z"
+                }
+              },
+              "circle": {
+                "type": "text",
+                "text": "I"
+              },
+              "flickBack": {
+                "N": {
+                  "type": "text",
+                  "text": "F"
+                },
+                "E": {
+                  "type": "text",
+                  "text": "Z"
+                }
+              }
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "e"
+              },
+              "flick": {
+                "N": {
+                  "type": "text",
+                  "text": "&"
+                },
+                "NE": {
+                  "type": "text",
+                  "text": "°"
+                },
+                "W": {
+                  "type": "text",
+                  "text": "#"
+                },
+                "E": {
+                  "type": "text",
+                  "text": ">"
+                },
+                "SW": {
+                  "type": "text",
+                  "text": ";"
+                },
+                "S": {
+                  "type": "keycode",
+                  "code": "Down"
+                },
+                "NW": {
+                  "type": "text",
+                  "text": "d"
+                }
+              },
+              "circle": {
+                "type": "text",
+                "text": "E"
+              },
+              "flickBack": {
+                "NW": {
+                  "type": "text",
+                  "text": "D"
+                }
+              }
+            },
+            {
+              "tap": {
+                "type": "backspace"
+              },
+              "flick": {
+                "W": {
+                  "type": "util",
+                  "util": "DeleteWord"
+                },
+                "E": {
+                  "type": "keycode",
+                  "code": "Delete"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "keys": [
+            {
+              "tap": {
+                "type": "text",
+                "text": "0"
+              },
+              "flick": {
+                "W": {
+                  "type": "keycode",
+                  "code": "Left"
+                },
+                "E": {
+                  "type": "keycode",
+                  "code": "Right"
+                },
+                "NW": {
+                  "type": "text",
+                  "text": "\""
+                },
+                "N": {
+                  "type": "text",
+                  "text": "'"
+                },
+                "NE": {
+                  "type": "text",
+                  "text": ";"
+                },
+                "SW": {
+                  "type": "text",
+                  "text": ","
+                },
+                "S": {
+                  "type": "text",
+                  "text": "."
+                },
+                "SE": {
+                  "type": "text",
+                  "text": ":"
+                }
+              }
+            },
+            {
+              "tap": {
+                "type": "space"
+              },
+              "width": 3
+            },
+            {
+              "tap": {
+                "type": "enter"
+              },
+              "flick": {
+                "NW": {
+                  "type": "layer",
+                  "mode": "TO",
+                  "target": "emoji"
+                },
+                "NE": {
+                  "type": "layer",
+                  "mode": "TO",
+                  "target": "emoji"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "numbers",
+      "rows": [
+        {
+          "keys": [
+            {
+              "tap": {
+                "type": "text",
+                "text": "8"
+              },
+              "flick": {
+                "W": {
+                  "type": "text",
+                  "text": "7"
+                },
+                "E": {
+                  "type": "text",
+                  "text": "9"
+                },
+                "NW": {
+                  "type": "text",
+                  "text": "+"
+                },
+                "N": {
+                  "type": "text",
+                  "text": "*"
+                },
+                "NE": {
+                  "type": "text",
+                  "text": "="
+                },
+                "SW": {
+                  "type": "text",
+                  "text": "-"
+                },
+                "S": {
+                  "type": "text",
+                  "text": "^"
+                },
+                "SE": {
+                  "type": "text",
+                  "text": "_"
+                }
+              }
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "7"
+              },
+              "flick": {
+                "SW": {
+                  "type": "text",
+                  "text": "$"
+                },
+                "S": {
+                  "type": "text",
+                  "text": "…"
+                },
+                "E": {
+                  "type": "text",
+                  "text": "-"
+                }
+              }
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "8"
+              },
+              "flick": {
+                "NW": {
+                  "type": "text",
+                  "text": "`"
+                },
+                "N": {
+                  "type": "text",
+                  "text": "^"
+                },
+                "NE": {
+                  "type": "text",
+                  "text": "´"
+                },
+                "W": {
+                  "type": "text",
+                  "text": "+"
+                },
+                "E": {
+                  "type": "text",
+                  "text": "!"
+                },
+                "SW": {
+                  "type": "text",
+                  "text": "/"
+                },
+                "SE": {
+                  "type": "text",
+                  "text": "\\"
+                }
+              }
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "9"
+              },
+              "flick": {
+                "W": {
+                  "type": "text",
+                  "text": "?"
+                },
+                "S": {
+                  "type": "text",
+                  "text": "="
+                },
+                "SE": {
+                  "type": "text",
+                  "text": "€"
+                },
+                "N": {
+                  "type": "keycode",
+                  "code": "Up"
+                }
+              }
+            },
+            {
+              "tap": {
+                "type": "layer",
+                "mode": "TO",
+                "target": "base"
+              },
+              "flick": {
+                "E": {
+                  "type": "util",
+                  "util": "OpenSettings"
+                },
+                "SW": {
+                  "type": "nextLayout"
+                },
+                "SE": {
+                  "type": "nextLayout"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "keys": [
+            {
+              "tap": {
+                "type": "text",
+                "text": "5"
+              },
+              "flick": {
+                "W": {
+                  "type": "text",
+                  "text": "4"
+                },
+                "E": {
+                  "type": "text",
+                  "text": "6"
+                },
+                "NW": {
+                  "type": "text",
+                  "text": "("
+                },
+                "N": {
+                  "type": "keycode",
+                  "code": "Up"
+                },
+                "NE": {
+                  "type": "text",
+                  "text": ")"
+                },
+                "SW": {
+                  "type": "text",
+                  "text": "#"
+                },
+                "S": {
+                  "type": "keycode",
+                  "code": "Down"
+                },
+                "SE": {
+                  "type": "text",
+                  "text": "$"
+                }
+              }
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "4"
+              },
+              "flick": {
+                "NW": {
+                  "type": "text",
+                  "text": "{"
+                },
+                "NE": {
+                  "type": "text",
+                  "text": "%"
+                },
+                "W": {
+                  "type": "text",
+                  "text": "("
+                },
+                "SW": {
+                  "type": "text",
+                  "text": "["
+                },
+                "SE": {
+                  "type": "text",
+                  "text": "_"
+                }
+              }
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "5"
+              }
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "6"
+              },
+              "flick": {
+                "NW": {
+                  "type": "text",
+                  "text": "|"
+                },
+                "NE": {
+                  "type": "text",
+                  "text": "}"
+                },
+                "E": {
+                  "type": "text",
+                  "text": ")"
+                },
+                "SW": {
+                  "type": "text",
+                  "text": "@"
+                },
+                "SE": {
+                  "type": "text",
+                  "text": "]"
+                },
+                "N": {
+                  "type": "shift"
+                }
+              }
+            },
+            {
+              "tap": {
+                "type": "util",
+                "util": "SelectAll"
+              },
+              "flick": {
+                "NW": {
+                  "type": "util",
+                  "util": "Cut"
+                },
+                "N": {
+                  "type": "util",
+                  "util": "Copy"
+                },
+                "NE": {
+                  "type": "util",
+                  "util": "Cut"
+                },
+                "S": {
+                  "type": "util",
+                  "util": "Paste"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "keys": [
+            {
+              "tap": {
+                "type": "text",
+                "text": "2"
+              },
+              "flick": {
+                "W": {
+                  "type": "text",
+                  "text": "1"
+                },
+                "E": {
+                  "type": "text",
+                  "text": "3"
+                },
+                "NW": {
+                  "type": "text",
+                  "text": "&"
+                },
+                "N": {
+                  "type": "text",
+                  "text": "@"
+                },
+                "NE": {
+                  "type": "text",
+                  "text": "~"
+                },
+                "SW": {
+                  "type": "text",
+                  "text": "!"
+                },
+                "S": {
+                  "type": "text",
+                  "text": "|"
+                },
+                "SE": {
+                  "type": "text",
+                  "text": "?"
+                }
+              }
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "1"
+              },
+              "flick": {
+                "NW": {
+                  "type": "text",
+                  "text": "~"
+                },
+                "N": {
+                  "type": "text",
+                  "text": "¨"
+                },
+                "W": {
+                  "type": "text",
+                  "text": "<"
+                },
+                "E": {
+                  "type": "text",
+                  "text": "*"
+                },
+                "SW": {
+                  "type": "text",
+                  "text": "ˇ"
+                },
+                "SE": {
+                  "type": "keycode",
+                  "code": "Tab"
+                }
+              }
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "2"
+              },
+              "flick": {
+                "NW": {
+                  "type": "text",
+                  "text": "\""
+                },
+                "NE": {
+                  "type": "text",
+                  "text": "'"
+                },
+                "SW": {
+                  "type": "text",
+                  "text": ","
+                },
+                "S": {
+                  "type": "text",
+                  "text": "."
+                },
+                "SE": {
+                  "type": "text",
+                  "text": ":"
+                }
+              }
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "3"
+              },
+              "flick": {
+                "N": {
+                  "type": "text",
+                  "text": "&"
+                },
+                "NE": {
+                  "type": "text",
+                  "text": "°"
+                },
+                "W": {
+                  "type": "text",
+                  "text": "#"
+                },
+                "E": {
+                  "type": "text",
+                  "text": ">"
+                },
+                "SW": {
+                  "type": "text",
+                  "text": ";"
+                },
+                "S": {
+                  "type": "keycode",
+                  "code": "Down"
+                }
+              }
+            },
+            {
+              "tap": {
+                "type": "backspace"
+              },
+              "flick": {
+                "W": {
+                  "type": "util",
+                  "util": "DeleteWord"
+                },
+                "E": {
+                  "type": "keycode",
+                  "code": "Delete"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "keys": [
+            {
+              "tap": {
+                "type": "text",
+                "text": "0"
+              },
+              "flick": {
+                "W": {
+                  "type": "keycode",
+                  "code": "Left"
+                },
+                "E": {
+                  "type": "keycode",
+                  "code": "Right"
+                },
+                "NW": {
+                  "type": "text",
+                  "text": "\""
+                },
+                "N": {
+                  "type": "text",
+                  "text": "'"
+                },
+                "NE": {
+                  "type": "text",
+                  "text": ";"
+                },
+                "SW": {
+                  "type": "text",
+                  "text": ","
+                },
+                "S": {
+                  "type": "text",
+                  "text": "."
+                },
+                "SE": {
+                  "type": "text",
+                  "text": ":"
+                }
+              }
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "0"
+              },
+              "width": 2
+            },
+            {
+              "tap": {
+                "type": "space"
+              }
+            },
+            {
+              "tap": {
+                "type": "enter"
+              },
+              "flick": {
+                "NW": {
+                  "type": "layer",
+                  "mode": "TO",
+                  "target": "emoji"
+                },
+                "NE": {
+                  "type": "layer",
+                  "mode": "TO",
+                  "target": "emoji"
+                }
+              }
+            }
           ]
         }
       ]

@@ -15,6 +15,28 @@ public sealed class Settings
     public bool KeyPreview { get; set; } = true;
     public bool SpaceTrackpad { get; set; } = true;
     public bool Behaviors { get; set; } = true;
+    /// <summary>Space around every key's face in dp; layouts and keys can override it (Layout.KeyMargin, Key.Margin).</summary>
+    /// <summary>Draw the key preview over the pressed key instead of above it.</summary>
+    public bool KeyPreviewOnKey { get; set; }
+    public float KeyMargin { get; set; } = 3;
+    /// <summary>Space inside every key's face around its label in dp; layouts and keys can override it.</summary>
+    public float KeyPadding { get; set; }
+    /// <summary>Label sizes for every key; layouts and keys can override each part.</summary>
+    public LabelScale? LabelScale { get; set; }
+
+    // Gesture tuning. Distances are in key widths (1 = one plain key).
+    /// <summary>How far a drag must go to count as a flick (and to start the space-bar cursor or backspace drag).</summary>
+    public float FlickDistance { get; set; } = 0.35f;
+    /// <summary>How far a flick must go to be a long flick.</summary>
+    public float LongFlickDistance { get; set; } = 0.9f;
+    /// <summary>How much a path must turn, in degrees, to be a circle. Lower is easier; below ~200 out-and-back flicks become circles.</summary>
+    public float CircleDegrees { get; set; } = 270;
+    /// <summary>Hold time before a long-press popup opens or backspace starts repeating.</summary>
+    public int LongPressMs { get; set; } = 400;
+    /// <summary>Time between repeats while backspace is held.</summary>
+    public int RepeatMs { get; set; } = 50;
+    /// <summary>Drag per cursor step on the space bar, and per word on the backspace drag.</summary>
+    public float TrackpadStep { get; set; } = 0.3f;
 
     /// <summary>Layout names that the globe key cycles through, in order. Empty means all loaded layouts.</summary>
     public List<string> EnabledLayouts { get; set; } = [];

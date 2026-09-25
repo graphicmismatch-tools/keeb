@@ -175,7 +175,8 @@ public sealed class KeebService : InputMethodService
 
     void Relayout(int w, int h)
     {
-        var geo = new Geometry(kb!.Layout, kb.Layer.Id, w / density, h / density);
+        bool landscape = Resources!.Configuration!.Orientation == Android.Content.Res.Orientation.Landscape;
+        var geo = new Geometry(kb!.Layout, kb.Layer.Id, w / density, h / density, landscape);
         kb.Geometry = geo;
         if (gestures is null) gestures = new Gestures(geo, kb.Effective);
         else { gestures.Geometry = geo; gestures.Settings = kb.Effective; }
@@ -186,8 +187,10 @@ public sealed class KeebService : InputMethodService
         bar?.SetBackgroundColor(bg);
         drawable.Pointers = gestures.Pointers;
         drawable.KeyPreview = kb.Effective.KeyPreview;
+        drawable.PreviewOnKey = kb.Effective.KeyPreviewOnKey;
         drawable.ShowLongPressHints = kb.Effective.LongPress;
         drawable.ShowFlickHints = kb.Effective.Flick;
+        (drawable.Margin, drawable.Padding, drawable.LabelScale) = (kb.Effective.KeyMargin, kb.Effective.KeyPadding, kb.Effective.LabelScale);
         view?.Invalidate();
     }
 

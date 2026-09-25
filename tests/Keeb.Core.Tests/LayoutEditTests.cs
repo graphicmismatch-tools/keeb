@@ -13,6 +13,35 @@ public class LayoutEditTests
     static string Row(Layer l, int r) => string.Concat(l.Rows[r].Keys.Select(k => (k.Tap as TextAction)?.Text ?? "_"));
 
     [Fact]
+    public void LandscapeLayers()
+    {
+        var l = Two();
+        var land = LayoutEdit.AddLandscape(l, "base");
+        land.Rows[0] = new Row { Keys = [Key.Plain("x"), Key.Plain("y")] };
+        Assert.Equal("abc", Row(new Geometry(l, "base", 300, 100).Layer, 0));                    // portrait unchanged
+        Assert.Equal("xy", Row(new Geometry(l, "base", 300, 100, landscape: true).Layer, 0));   // own landscape rows
+        Assert.Equal("12", Row(new Geometry(l, "fn", 300, 100, landscape: true).Layer, 0));     // none: portrait rows
+
+        // It saves, loads, and inherits through base like layers do (a null row keeps the base's).
+        var child = Json.LoadLayout("""{"name":"c","base":"t","landscape":[{"id":"base","rows":[null,"zz"]}]}""", _ => l);
+        Assert.Equal("xy", Row(child.Find("base", true)!, 0));
+        Assert.Equal("zz", Row(child.Find("base", true)!, 1));
+
+        LayoutEdit.AddLandscape(l, "fn");
+        LayoutEdit.RenameLayer(l, "fn", "num");
+        Assert.NotNull(l.Landscape!.Find(x => x.Id == "num"));
+        LayoutEdit.DeleteLayer(l, "num");
+        Assert.Null(l.Landscape!.Find(x => x.Id == "num"));
+        Assert.Empty(l.Validate());
+        l.Landscape.Add(new Layer { Id = "ghost" });
+        Assert.Contains("landscape layer 'ghost' has no portrait layer", l.Validate());
+        LayoutEdit.RemoveLandscape(l, "ghost");
+        LayoutEdit.RemoveLandscape(l, "base");
+        Assert.Null(l.Landscape);
+        Assert.DoesNotContain("landscape", Json.Save(l)); // layouts without one save as before
+    }
+
+    [Fact]
     public void MoveWithinAndAcrossRows()
     {
         var l = Two(); var b = l.Layers[0];

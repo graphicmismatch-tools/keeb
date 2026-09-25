@@ -12,6 +12,10 @@ public enum GestureKind
     Flick,
     /// <summary>Out and back (MessagEase). Dir is the direction of the outward stroke.</summary>
     ReturnFlick,
+    /// <summary>A flick past LongFlickDistance, on a key with a LongFlick binding for Dir.</summary>
+    LongFlick,
+    /// <summary>A loop drawn on a key with a Circle binding.</summary>
+    Circle,
     Swipe,
     /// <summary>Steps is the cursor delta since the last event. Not final.</summary>
     SpaceTrackpad,
@@ -41,14 +45,18 @@ public sealed class Gestures(Geometry geometry, Settings settings)
 {
     public Geometry Geometry { get; set; } = geometry;
     public Settings Settings { get; set; } = settings;
-    float? flickDistance, trackpadStep;
 
-    /// <summary>Minimum travel for a flick, trackpad or backspace drag. Default: 0.35 units of the current Geometry.</summary>
-    public float FlickDistance { get => flickDistance ?? Geometry.Unit * 0.35f; set => flickDistance = value; }
-    public int LongPressMs { get; set; } = 400;
-    public int RepeatMs { get; set; } = 50;
-    /// <summary>Travel per cursor step on the space bar, and per word on the backspace drag. Default: 0.3 units.</summary>
-    public float TrackpadStep { get => trackpadStep ?? Geometry.Unit * 0.3f; set => trackpadStep = value; }
+    // Tunables live in Settings; distances there are in key widths, turned into this Geometry's units here.
+    /// <summary>Minimum travel for a flick, trackpad or backspace drag.</summary>
+    public float FlickDistance => Geometry.Unit * Settings.FlickDistance;
+    /// <summary>Travel that makes a flick a long flick.</summary>
+    public float LongFlickDistance => Geometry.Unit * Settings.LongFlickDistance;
+    /// <summary>How far the path must turn, in degrees, to count as a circle. Out-and-back turns about 180.</summary>
+    public float CircleDegrees => Settings.CircleDegrees;
+    public int LongPressMs => Settings.LongPressMs;
+    public int RepeatMs => Settings.RepeatMs;
+    /// <summary>Travel per cursor step on the space bar, and per word on the backspace drag.</summary>
+    public float TrackpadStep => Geometry.Unit * Settings.TrackpadStep;
 
     internal enum Mode { Pending, Popup, Repeat, Trackpad, BackspaceDrag, Swipe }
 
@@ -64,6 +72,8 @@ public sealed class Gestures(Geometry geometry, Settings settings)
         public int Choice { get; internal set; }
         public bool PopupOpen => mode == Mode.Popup;
         public bool Swiping => mode == Mode.Swipe;
+        /// <summary>On a flick key, what lifting the finger now would be (for the key preview); null = a tap.</summary>
+        public (GestureKind Kind, FlickDir Dir)? Flick { get; internal set; }
         internal Mode mode;
         internal float anchorX;
         internal long nextRepeat;
@@ -73,7 +83,7 @@ public sealed class Gestures(Geometry geometry, Settings settings)
     /// <summary>Live pointers, for the renderer (popup choice, swipe trail, pressed keys).</summary>
     public IReadOnlyDictionary<int, Pointer> Pointers => pointers;
 
-    bool IsFlickKey(Key k) => Settings.Flick && k.Flick.Count > 0;
+    bool IsFlickKey(Key k) => Settings.Flick && k.HasFlicks;
     bool HasPopup(Key k) => Settings.LongPress && Geometry.Layout.LongPressFor(k).Count > 0;
 
     public List<Gesture> Down(int id, float x, float y, long ms)
@@ -110,7 +120,8 @@ public sealed class Gestures(Geometry geometry, Settings settings)
                 }
                 break;
             case Mode.Pending when IsFlickKey(key):
-                break; // classified on Up
+                ptr.Flick = ClassifyFlick(ptr, p); // final on Up
+                break;
             case Mode.Pending when key.Tap is SpaceAction && Settings.SpaceTrackpad && MathF.Abs(d.X) >= FlickDistance:
                 ptr.mode = Mode.Trackpad;
                 ptr.anchorX = x;
@@ -140,13 +151,26 @@ public sealed class Gestures(Geometry geometry, Settings settings)
         if (ptr.mode == Mode.Popup) return [G(GestureKind.LongPress) with { Choice = ptr.Choice }];
         if (IsFlickKey(key))
         {
-            var zones = key.FlickZones ?? Geometry.Layout.FlickZones;
-            if (ptr.MaxDist >= FlickDistance && d.Length < FlickDistance / 2 && Direction(ptr.MaxPoint - ptr.Start, zones) is { } back)
-                return [G(GestureKind.ReturnFlick) with { Dir = back }];
-            if (d.Length >= FlickDistance && Direction(d, zones) is { } dir) return [G(GestureKind.Flick) with { Dir = dir }];
+            if (ptr.Path[^1] != p) ptr.Path.Add(p);
+            if (ClassifyFlick(ptr, p) is { } f) return [G(f.Item1) with { Dir = f.Item2 }];
         }
         if (ms - ptr.DownMs >= LongPressMs && HasPopup(key)) return [G(GestureKind.LongPress)];
         return [G(GestureKind.Tap)];
+    }
+
+    /// <summary>What lifting the finger at p would be on a flick key: circle, out-and-back, long or plain flick; null for a tap.</summary>
+    (GestureKind, FlickDir)? ClassifyFlick(Pointer ptr, Point p)
+    {
+        var key = ptr.Box.Key;
+        var d = p - ptr.Start;
+        var zones = key.FlickZones ?? Geometry.Layout.FlickZones;
+        if (key.Circle is not null && ptr.MaxDist >= FlickDistance / 2 && MathF.Abs(Turning(ptr.Path, FlickDistance / 4)) >= CircleDegrees)
+            return (GestureKind.Circle, default);
+        if (ptr.MaxDist >= FlickDistance && d.Length < FlickDistance / 2 && Direction(ptr.MaxPoint - ptr.Start, zones) is { } back)
+            return (GestureKind.ReturnFlick, back);
+        if (d.Length >= FlickDistance && Direction(d, zones) is { } dir)
+            return (d.Length >= LongFlickDistance && key.LongFlick.ContainsKey(dir) ? GestureKind.LongFlick : GestureKind.Flick, dir);
+        return null;
     }
 
     /// <summary>Opens long-press popups and repeats backspace for fingers that are held still.</summary>
@@ -175,6 +199,26 @@ public sealed class Gestures(Geometry geometry, Settings settings)
             }
         }
         return events;
+    }
+
+    /// <summary>
+    /// Total signed change of heading along the path, in degrees, sampling only steps at least `step` long so
+    /// jitter doesn't add up. A circle turns about 360, out-and-back about 180, a straight flick about 0.
+    /// </summary>
+    public static float Turning(IReadOnlyList<Point> path, float step)
+    {
+        double total = 0;
+        double? last = null;
+        var from = path[0];
+        foreach (var p in path)
+        {
+            var d = p - from;
+            if (d.Length < step) continue;
+            double h = Math.Atan2(d.Y, d.X);
+            if (last is { } l) total += Math.IEEERemainder(h - l, 2 * Math.PI); // wrapped to [-π, π]
+            (last, from) = (h, p);
+        }
+        return (float)(total * 180 / Math.PI);
     }
 
     int Steps(float distance) => (int)Math.Round(distance / TrackpadStep, 3); // rounding first: 60/30.000002 is 2 steps

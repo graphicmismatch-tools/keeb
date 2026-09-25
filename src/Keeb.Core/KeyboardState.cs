@@ -160,9 +160,8 @@ public sealed class KeyboardState
                 var popup = Layout.LongPressFor(key);
                 Release(g, g.Choice < popup.Count ? popup[g.Choice] : key.Tap);
                 break;
-            case GestureKind.Flick: Release(g, key.Flick.GetValueOrDefault(g.Dir) ?? key.Tap); break;
-            case GestureKind.ReturnFlick:
-                Release(g, key.Flick.GetValueOrDefault(FlickDir.Return) ?? key.Flick.GetValueOrDefault(g.Dir) ?? key.Tap);
+            case GestureKind.Flick or GestureKind.ReturnFlick or GestureKind.LongFlick or GestureKind.Circle:
+                Release(g, key.Resolve(g.Kind, g.Dir));
                 break;
             case GestureKind.Swipe:
                 Release(g, new NoneAction());

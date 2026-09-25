@@ -25,11 +25,19 @@ public sealed class KeyboardDrawable : IDrawable
     public bool ShowFlickHints { get; set; } = true;
     public bool ShowLongPressHints { get; set; } = true;
     public bool KeyPreview { get; set; } = true;
+    /// <summary>Draw the preview over the pressed key itself instead of above it.</summary>
+    public bool PreviewOnKey { get; set; }
     /// <summary>Editor mode: the selected key gets an accent outline.</summary>
     public Key? Selected { get; set; }
     /// <summary>Editor drag ghost: a key being dragged and where the finger is.</summary>
     public (Key Key, CPoint At)? Dragging { get; set; }
-    public float Gap { get; set; } = 3;
+    /// <summary>App-wide key margin and padding (Settings); the layout's and each key's own values win.</summary>
+    public float Margin { get; set; } = 3;
+    public float Padding { get; set; }
+    /// <summary>App-wide label sizes (Settings); the layout's and each key's own win.</summary>
+    public LabelScale? LabelScale { get; set; }
+
+    float Scale(Key key, Func<LabelScale, float?> part) => Geometry!.Layout.ScaleFor(key, LabelScale, part);
     public float Radius { get; set; } = 6;
 
     public KeyboardDrawable() =>
@@ -60,14 +68,14 @@ public sealed class KeyboardDrawable : IDrawable
         {
             if (p.Swiping) DrawTrail(canvas, theme, p.Path);
             else if (p.PopupOpen) DrawPopup(canvas, theme, geo, p);
-            else if (KeyPreview && p.Box.Key.Tap is TextAction) DrawPreview(canvas, theme, p.Box);
+            else if (KeyPreview) DrawPreview(canvas, theme, p);
         }
     }
 
     void DrawKey(ICanvas canvas, Theme theme, Key key, Rect r, bool pressed)
     {
-        float g = Gap;
-        var rect = new RectF(r.X + g, r.Y + g, r.W - 2 * g, r.H - 2 * g);
+        var layout = Geometry!.Layout;
+        var rect = Inset(new RectF(r.X, r.Y, r.W, r.H), layout.MarginFor(key, Margin));
         bool mod = key.Tap is not (TextAction or SpaceAction);
         canvas.FillColor = C(pressed ? theme.KeyPressed : mod ? theme.ModKey : theme.Key);
         canvas.FillRoundedRectangle(rect, Radius);
@@ -77,12 +85,13 @@ public sealed class KeyboardDrawable : IDrawable
             canvas.StrokeSize = 2;
             canvas.DrawRoundedRectangle(rect, Radius);
         }
+        rect = Inset(rect, layout.PaddingFor(key, Padding)); // label, icon and hints sit inside the padding
 
         float size = MathF.Min(rect.Height * 0.42f, rect.Width * 0.5f); // hints scale with the key, not the label
         if (key.Label is null && Icon(key.Tap) is { } icon)
         {
             canvas.FillColor = C(theme.Text);
-            Icons.Draw(canvas, icon, rect, MathF.Min(rect.Height * 0.5f, rect.Width * 0.6f));
+            Icons.Draw(canvas, icon, rect, MathF.Min(rect.Height * 0.5f, rect.Width * 0.6f) * Scale(key, s => s.Label));
         }
         else
         {
@@ -90,12 +99,13 @@ public sealed class KeyboardDrawable : IDrawable
             // The space bar's label (the layout name) is a quiet hint, not a key legend.
             bool quiet = key.Tap is SpaceAction && key.Label is null;
             canvas.FontColor = C(quiet ? theme.HintText : theme.Text);
-            canvas.FontSize = FitSize(label, rect.Width, rect.Height * (quiet ? 0.3f : 0.42f));
+            canvas.FontSize = FitSize(label, rect.Width, rect.Height * (quiet ? 0.3f : 0.42f)) * Scale(key, s => s.Label);
             canvas.DrawString(label, rect, HorizontalAlignment.Center, VerticalAlignment.Center);
         }
 
         canvas.FontColor = C(theme.HintText);
-        canvas.FontSize = size * 0.45f;
+        float flickScale = Scale(key, s => s.Flick), hintScale = Scale(key, s => s.Hint);
+        canvas.FontSize = size * 0.45f * flickScale;
         if (ShowFlickHints && key.Flick.Count > 0)
         {
             // Labels sit toward the direction they're flicked.
@@ -104,25 +114,37 @@ public sealed class KeyboardDrawable : IDrawable
                 if (dir == FlickDir.Return) continue;
                 var (dx, dy) = Offset(dir);
                 var cell = new RectF(rect.X + rect.Width * (0.35f + dx * 0.33f) , rect.Y + rect.Height * (0.35f + dy * 0.33f), rect.Width * 0.3f, rect.Height * 0.3f);
-                canvas.DrawString(ActionLabel(action), cell, HorizontalAlignment.Center, VerticalAlignment.Center);
+                if (Icon(action) is { } flickIcon)
+                {
+                    canvas.FillColor = C(theme.HintText);
+                    Icons.Draw(canvas, flickIcon, cell, MathF.Min(cell.Width, cell.Height) * 0.8f * flickScale);
+                }
+                else canvas.DrawString(ActionLabel(action), cell, HorizontalAlignment.Center, VerticalAlignment.Center);
             }
         }
-        else if (ShowLongPressHints && Geometry!.Layout.LongPressFor(key) is [var first, ..])
+        else if (ShowLongPressHints && layout.LongPressFor(key) is [var first, ..])
         {
             var corner = new RectF(rect.Right - rect.Width * 0.4f, rect.Y + 1, rect.Width * 0.38f, rect.Height * 0.35f);
             if (Icon(first) is { } hintIcon)
             {
                 canvas.FillColor = C(theme.HintText);
-                float s = MathF.Min(corner.Height, corner.Width) * 0.8f;
+                float s = MathF.Min(corner.Height, corner.Width) * 0.8f * hintScale;
                 Icons.Draw(canvas, hintIcon, new RectF(corner.Right - s - 2, corner.Y + 2, s, s), s);
             }
             else
             {
                 var hint = ActionLabel(first);
-                canvas.FontSize = FitSize(hint, corner.Width, size * 0.45f);
+                canvas.FontSize = FitSize(hint, corner.Width, size * 0.45f) * hintScale;
                 canvas.DrawString(hint, corner, HorizontalAlignment.Right, VerticalAlignment.Top);
             }
         }
+    }
+
+    /// <summary>Shrinks a rect by d on every side, never below 1×1 (a huge margin or padding can't flip it).</summary>
+    static RectF Inset(RectF r, float d)
+    {
+        float dx = Math.Clamp(d, 0, MathF.Max(0, (r.Width - 1) / 2)), dy = Math.Clamp(d, 0, MathF.Max(0, (r.Height - 1) / 2));
+        return new RectF(r.X + dx, r.Y + dy, r.Width - 2 * dx, r.Height - 2 * dy);
     }
 
     /// <summary>Largest font size up to max that fits the label on one line (≈0.6 em per character).</summary>
@@ -141,6 +163,7 @@ public sealed class KeyboardDrawable : IDrawable
     void DrawPopup(ICanvas canvas, Theme theme, Geometry geo, Gestures.Pointer p)
     {
         var items = geo.Layout.LongPressFor(p.Box.Key);
+        float scale = Scale(p.Box.Key, s => s.Popup);
         for (int i = 0; i < items.Count; i++)
         {
             var c = geo.PopupCell(p.Box, items.Count, i);
@@ -150,21 +173,34 @@ public sealed class KeyboardDrawable : IDrawable
             canvas.FillRoundedRectangle(cell, Radius);
             canvas.FontColor = C(chosen ? theme.OnAccent : theme.Text);
             var text = ActionLabel(items[i]);
-            canvas.FontSize = FitSize(text, c.W, c.H * 0.45f);
+            canvas.FontSize = FitSize(text, c.W, c.H * 0.45f) * scale;
             canvas.DrawString(text, cell, HorizontalAlignment.Center, VerticalAlignment.Center);
         }
     }
 
-    void DrawPreview(ICanvas canvas, Theme theme, KeyBox box)
+    /// <summary>What the finger would type if lifted now: a flick's own character, else the key's label.</summary>
+    void DrawPreview(ICanvas canvas, Theme theme, Gestures.Pointer p)
     {
+        var box = p.Box;
+        var action = p.Flick is { } f ? box.Key.Resolve(f.Kind, f.Dir) : box.Key.Tap;
+        var icon = p.Flick is not null && action is not TextAction ? Icon(action) : null;
+        if (action is not TextAction && icon is null) return; // taps on non-text keys have no preview
         var r = box.Rect;
-        if (r.Y < r.H * 0.5f) return; // top row: no room above inside the keyboard view
-        var cell = new RectF(r.X, r.Y - r.H * 1.1f, r.W, r.H);
+        RectF cell;
+        if (PreviewOnKey) cell = Inset(new RectF(r.X, r.Y, r.W, r.H), Geometry!.Layout.MarginFor(box.Key, Margin));
+        else if (r.Y < r.H * 0.5f) return; // top row: no room above inside the keyboard view
+        else cell = new RectF(r.X, r.Y - r.H * 1.1f, r.W, r.H);
         canvas.FillColor = C(theme.Popup);
         canvas.FillRoundedRectangle(cell, Radius);
+        if (icon is not null)
+        {
+            canvas.FillColor = C(theme.Text);
+            Icons.Draw(canvas, icon, cell, MathF.Min(cell.Width, cell.Height) * 0.5f * Scale(box.Key, s => s.Preview));
+            return;
+        }
         canvas.FontColor = C(theme.Text);
-        var label = KeyLabel(box.Key);
-        canvas.FontSize = FitSize(label, r.W, r.H * 0.5f);
+        var label = p.Flick is null ? KeyLabel(box.Key) : ActionLabel(action);
+        canvas.FontSize = FitSize(label, r.W, r.H * 0.5f) * Scale(box.Key, s => s.Preview);
         canvas.DrawString(label, cell, HorizontalAlignment.Center, VerticalAlignment.Center);
     }
 

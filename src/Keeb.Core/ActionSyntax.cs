@@ -104,4 +104,21 @@ public static class ActionSyntax
     public static string FormatZones(IReadOnlyDictionary<FlickDir, FlickZone>? zones) =>
         zones is null ? "" : string.Join(' ', zones.OrderBy(z => z.Key).Select(z =>
             FormattableString.Invariant($"{z.Key}={z.Value.From:0.#}-{z.Value.To:0.#}")));
+
+    /// <summary>"N=A NE=@shift": one action per direction, space separated. Blank is none.</summary>
+    public static Dictionary<FlickDir, KeyAction> ParseDirs(string s)
+    {
+        var dirs = new Dictionary<FlickDir, KeyAction>();
+        foreach (var p in s.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var kv = p.Split('=', 2);
+            if (kv.Length != 2 || kv[1].Length == 0 || !Enum.TryParse<FlickDir>(kv[0], true, out var dir) || dir == FlickDir.Return)
+                throw new FormatException($"'{p}' must look like N=A (a direction, =, an action)");
+            dirs[dir] = Parse(kv[1]);
+        }
+        return dirs;
+    }
+
+    public static string FormatDirs(IReadOnlyDictionary<FlickDir, KeyAction> dirs) =>
+        string.Join(' ', dirs.OrderBy(d => d.Key).Select(d => $"{d.Key}={Format(d.Value)}"));
 }

@@ -37,31 +37,41 @@ public static class Json
         resolveBase ??= name => BuiltinLayoutNames.Contains(name) ? BuiltinLayout(name) : null;
         if (layout.Base is null)
         {
-            foreach (var l in layout.Layers) l.Rows.RemoveAll(r => r is null);
+            foreach (var l in layout.AllLayers) l.Rows.RemoveAll(r => r is null);
             return layout;
         }
         var parent = resolveBase(layout.Base) ?? throw new JsonException($"base layout '{layout.Base}' not found");
         var merged = JsonSerializer.Deserialize(Save(parent), Ctx.Layout)!; // deep copy of the resolved parent
-        foreach (var layer in layout.Layers)
-        {
-            if (merged.Find(layer.Id) is not { } target) { layer.Rows.RemoveAll(r => r is null); merged.Layers.Add(layer); continue; }
-            for (int i = 0; i < layer.Rows.Count; i++)
-                if (layer.Rows[i] is { } row)
-                {
-                    if (i < target.Rows.Count) target.Rows[i] = row;
-                    else target.Rows.Add(row);
-                }
-        }
+        Merge(merged.Layers, layout.Layers);
+        if (layout.Landscape is not null) Merge(merged.Landscape ??= [], layout.Landscape);
         merged.Name = layout.Name;
         merged.Language = layout.Language;
         merged.Font = layout.Font ?? merged.Font;
         merged.Composer = layout.Composer ?? merged.Composer;
         merged.Theme = layout.Theme ?? merged.Theme;
+        merged.KeyMargin = layout.KeyMargin ?? merged.KeyMargin;
+        merged.KeyPadding = layout.KeyPadding ?? merged.KeyPadding;
+        merged.LabelScale = layout.LabelScale ?? merged.LabelScale;
         foreach (var (k, v) in layout.Accents) merged.Accents[k] = v;
         merged.Combos.AddRange(layout.Combos);
         merged.Leaders.AddRange(layout.Leaders);
         merged.Base = null;
         return merged;
+
+        // A layer with a known id replaces rows by index (a null row keeps the base row); a new id is added.
+        static void Merge(List<Layer> into, List<Layer> from)
+        {
+            foreach (var layer in from)
+            {
+                if (into.Find(l => l.Id == layer.Id) is not { } target) { layer.Rows.RemoveAll(r => r is null); into.Add(layer); continue; }
+                for (int i = 0; i < layer.Rows.Count; i++)
+                    if (layer.Rows[i] is { } row)
+                    {
+                        if (i < target.Rows.Count) target.Rows[i] = row;
+                        else target.Rows.Add(row);
+                    }
+            }
+        }
     }
     public static string Save(Layout layout) => JsonSerializer.Serialize(layout, Ctx.Layout);
 

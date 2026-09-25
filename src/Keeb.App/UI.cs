@@ -130,5 +130,16 @@ public static class UI
         return await done.Task;
     }
 
+    /// <summary>The parts of a LabelScale, for the settings and editor fields.</summary>
+    public static readonly (string Name, Func<Keeb.Core.LabelScale, float?> Get, Action<Keeb.Core.LabelScale, float?> Set)[] LabelScaleParts =
+    [
+        ("Label", s => s.Label, (s, v) => s.Label = v),
+        ("Flick", s => s.Flick, (s, v) => s.Flick = v),
+        ("Hint", s => s.Hint, (s, v) => s.Hint = v),
+        ("Popup", s => s.Popup, (s, v) => s.Popup = v),
+        ("Preview", s => s.Preview, (s, v) => s.Preview = v),
+    ];
+    public const float MinScale = 0.3f, MaxScale = 3;
+
     public static Color Hex(string hex) { try { return Color.FromArgb(hex); } catch { return Colors.Transparent; } }
 }

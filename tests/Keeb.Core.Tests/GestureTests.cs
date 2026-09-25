@@ -79,6 +79,16 @@ public class GestureTests
     }
 
     [Fact]
+    public void FlickDistanceComesFromSettings()
+    {
+        var g = New(new Settings { FlickDistance = 0.5f }); // 50 on 100-wide keys
+        g.Down(1, 250, 50, 0);
+        Assert.Equal(GestureKind.Tap, Single(g.Up(1, 250, 10, 40)).Kind);  // 40: a flick at the default 35, not now
+        g.Down(2, 250, 50, 0);
+        Assert.Equal(GestureKind.Flick, Single(g.Up(2, 250, -5, 40)).Kind);
+    }
+
+    [Fact]
     public void ReturnFlick()
     {
         var g = New();
@@ -212,5 +222,63 @@ public class FlickZoneTests
         Assert.Equal(FlickDir.N, Drag(l, 30).Dir);
         Assert.Equal(l.Name, Json.LoadLayout(Json.Save(l)).Name);
         Assert.NotNull(Json.LoadLayout(Json.Save(l)).Layers[0].Rows[0].Keys[0].FlickZones);
+    }
+
+    // One flick key in the middle of a 3x1 row, 300x100: a circle, flick-backs and a long flick on top of its flicks.
+    static Gestures Circles() => new(new Geometry(Json.LoadLayout("""
+        {"name":"c","layers":[{"id":"base","rows":[{"keys":["a",
+          {"tap":{"type":"text","text":"o"},"flick":{"N":{"type":"text","text":"u"}},"circle":{"type":"text","text":"O"},
+           "flickBack":{"N":{"type":"text","text":"U"}},"longFlick":{"E":{"type":"text","text":"1"}}},"b"]}]}]}
+        """), "base", 300, 100), new Settings());
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(-1)]
+    public void CircleEitherWay(int sense)
+    {
+        var g = Circles();
+        g.Down(1, 150, 80, 0);
+        for (int i = 1; i <= 16; i++) // a 30-radius loop starting at its bottom
+        {
+            double a = Math.PI / 2 + sense * i * Math.PI / 8;
+            g.Move(1, 150 + 30 * (float)Math.Cos(a), 50 + 30 * (float)Math.Sin(a), i * 10);
+        }
+        Assert.Equal(GestureKind.Circle, Assert.Single(g.Up(1, 150, 80, 170)).Kind);
+    }
+
+    [Fact]
+    public void OutAndBackIsNotACircle()
+    {
+        var g = Circles();
+        g.Down(1, 150, 50, 0);
+        g.Move(1, 150, 10, 30);
+        g.Move(1, 153, 30, 60);
+        var up = Assert.Single(g.Up(1, 151, 49, 90));
+        Assert.Equal((GestureKind.ReturnFlick, FlickDir.N), (up.Kind, up.Dir));
+    }
+
+    [Fact]
+    public void LongFlickOnlyWhereBound()
+    {
+        var g = Circles();
+        g.Down(1, 150, 50, 0);
+        Assert.Equal(GestureKind.LongFlick, Assert.Single(g.Up(1, 250, 50, 40)).Kind); // 100 ≥ 0.9 units
+        g.Down(2, 150, 50, 0);
+        Assert.Equal(GestureKind.Flick, Assert.Single(g.Up(2, 190, 50, 40)).Kind);   // short
+        g.Down(3, 150, 50, 0);
+        Assert.Equal(GestureKind.Flick, Assert.Single(g.Up(3, 150, -60, 40)).Kind);  // long, but N has no long flick
+    }
+
+    [Fact]
+    public void PointerTracksTheFlickInProgressForThePreview()
+    {
+        var g = Circles();
+        g.Down(1, 150, 50, 0);
+        Assert.Null(g.Pointers[1].Flick);
+        g.Move(1, 150, 10, 20);
+        Assert.Equal((GestureKind.Flick, FlickDir.N), g.Pointers[1].Flick);
+        g.Move(1, 150, 48, 40);
+        Assert.Equal((GestureKind.ReturnFlick, FlickDir.N), g.Pointers[1].Flick);
+        Assert.Equal(new TextAction("U"), g.Pointers[1].Box.Key.Resolve(GestureKind.ReturnFlick, FlickDir.N));
     }
 }

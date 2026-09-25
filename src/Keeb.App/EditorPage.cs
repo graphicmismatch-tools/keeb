@@ -14,10 +14,12 @@ public sealed class EditorPage : ContentPage
 {
     Layout layout;
     string layerId;
+    bool landscape; // editing the landscape version of the layer (Layout.Landscape)
     readonly Stack<string> undo = new();
     readonly KeyboardDrawable drawable = new() { KeyPreview = false };
     readonly GraphicsView preview;
     readonly Picker layers = new() { Title = "Layer" };
+    readonly Picker orientation = new() { Title = "Orientation", ItemsSource = new[] { "Portrait", "Landscape" }, SelectedIndex = 0 };
     readonly VerticalStackLayout inspector = new() { Spacing = 6 };
     Key? selected;
     // Drag state.
@@ -59,13 +61,22 @@ public sealed class EditorPage : ContentPage
         {
             if (layers.SelectedItem is string id && id != layerId) { layerId = id; Select(null); }
         };
+        orientation.SelectedIndexChanged += (_, _) =>
+        {
+            landscape = orientation.SelectedIndex == 1;
+            // Keep the keyboard's shape: in landscape it is much wider than tall.
+            var d = DeviceDisplay.MainDisplayInfo;
+            double ratio = Math.Min(d.Width, d.Height) / Math.Max(Math.Max(d.Width, d.Height), 1);
+            preview.HeightRequest = landscape ? Math.Max(120, preview.Width * 0.45 * ratio) : 280;
+            Select(null);
+        };
 
         Content = new Grid
         {
             RowDefinitions = [new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Star)],
             Children =
             {
-                Wrap(layers, Btn("+ layer", AddLayer), Btn("− layer", DeleteLayer), Btn("Layout…", EditLayoutProps), Btn("Theme…", EditTheme)),
+                Wrap(layers, orientation, Btn("+ layer", AddLayer), Btn("− layer", DeleteLayer), Btn("Layout…", EditLayoutProps), Btn("Theme…", EditTheme)),
                 Place(preview, 1),
                 Place(new ScrollView { Content = new VerticalStackLayout { Padding = 12, Children = { inspector } } }, 2),
             },
@@ -79,7 +90,10 @@ public sealed class EditorPage : ContentPage
 
     // ---- Model helpers ----
 
-    Layer Layer => layout.Find(layerId) ?? layout.Layers[0];
+    Layer Layer => layout.Find(layerId, landscape) ?? layout.Layers[0];
+
+    /// <summary>In landscape, but this layer has no landscape version: it shows its portrait keys, which aren't edited from here.</summary>
+    bool UsesPortrait => landscape && layout.Landscape?.Find(l => l.Id == layerId) is null;
 
     (Row row, int index)? Locate(Key key) => LayoutEdit.Locate(Layer, key);
 
@@ -109,9 +123,11 @@ public sealed class EditorPage : ContentPage
     void Redraw()
     {
         if (preview.Width > 0 && layout.Find(layerId) is not null)
-            drawable.Geometry = new Geometry(layout, layerId, (float)preview.Width, (float)preview.Height);
+            drawable.Geometry = new Geometry(layout, layerId, (float)preview.Width, (float)preview.Height, landscape);
         drawable.Selected = selected;
-        drawable.Theme = Themes.Resolve(layout, MainPage.Store.LoadSettings(), Look.SystemDark);
+        var settings = MainPage.Store.LoadSettings();
+        drawable.Theme = Themes.Resolve(layout, settings, Look.SystemDark);
+        (drawable.Margin, drawable.Padding, drawable.LabelScale) = (settings.KeyMargin, settings.KeyPadding, settings.LabelScale);
         preview.Invalidate();
     }
 
@@ -124,7 +140,7 @@ public sealed class EditorPage : ContentPage
 
     void Drop(Key key, CPoint at)
     {
-        if (drawable.Geometry?.HitTest(at) is not { } target || target.Key == key) return;
+        if (UsesPortrait || drawable.Geometry?.HitTest(at) is not { } target || target.Key == key) return;
         Change(() => LayoutEdit.Move(Layer, key, target.Key, after: at.X > target.Rect.Center.X));
         Select(key);
     }
@@ -133,9 +149,17 @@ public sealed class EditorPage : ContentPage
 
     void Select(Key? key)
     {
+        if (UsesPortrait) key = null;
         selected = key;
         inspector.Clear();
         Redraw();
+        if (UsesPortrait)
+        {
+            inspector.Add(new Label { Text = $"In landscape, '{layerId}' shows its portrait keys. Give it its own landscape keys to edit them separately." });
+            inspector.Add(Btn("Make landscape keys (copy of portrait)", () => { Change(() => LayoutEdit.AddLandscape(layout, layerId)); Select(null); }));
+            return;
+        }
+        if (landscape) inspector.Add(Btn("Use portrait keys in landscape", () => { Change(() => LayoutEdit.RemoveLandscape(layout, layerId)); Select(null); }));
         if (key is null || Locate(key) is not var (row, _))
         {
             inspector.Add(new Label { Text = "Tap a key to edit it. Drag a key to move it.\n\nActions: plain text types itself; " + string.Join("  ", ActionSyntax.Examples) });
@@ -146,6 +170,12 @@ public sealed class EditorPage : ContentPage
         inspector.Add(Field("Tap", ActionSyntax.Format(key.Tap), s => key.Tap = ActionSyntax.Parse(s)));
         inspector.Add(Field("Label (blank = from tap)", key.Label ?? "", s => key.Label = s.Length == 0 ? null : s));
         inspector.Add(Field("Width", key.Width.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture), s => key.Width = Math.Clamp(float.Parse(s, System.Globalization.CultureInfo.InvariantCulture), 0.1f, 20)));
+        var spacing = new Grid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Star)], ColumnSpacing = 8 };
+        spacing.Add(Field("Margin dp (blank = layout's)", Dp(key.Margin), s => key.Margin = ParseDp(s)), 0);
+        spacing.Add(Field("Padding dp (blank = layout's)", Dp(key.Padding), s => key.Padding = ParseDp(s)), 1);
+        inspector.Add(spacing);
+        inspector.Add(UI.Muted("Label sizes for this key, × normal (blank = layout's)"));
+        inspector.Add(ScaleFields(key.LabelScale, v => key.LabelScale = v));
         inspector.Add(Field("Long-press (space separated)", string.Join(' ', key.LongPress.Select(ActionSyntax.Format)),
             s => key.LongPress = [.. s.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(ActionSyntax.Parse)]));
         inspector.Add(Field("Behavior (@modtap:@mo:nav:200, @dance:a|b)", ActionSyntax.FormatBehavior(key.Behavior), s => key.Behavior = ActionSyntax.ParseBehavior(s)));
@@ -167,6 +197,9 @@ public sealed class EditorPage : ContentPage
             grid.Add(entry, c % 3, c / 3);
         }
         inspector.Add(grid);
+        inspector.Add(Field("Circle on the key (blank = tap)", key.Circle is null ? "" : ActionSyntax.Format(key.Circle), s => key.Circle = s.Length == 0 ? null : ActionSyntax.Parse(s)));
+        inspector.Add(Field("Flick out and back, per direction (N=A E=B …)", ActionSyntax.FormatDirs(key.FlickBack), s => key.FlickBack = ActionSyntax.ParseDirs(s)));
+        inspector.Add(Field("Long flick, per direction (N=1 E=2 …)", ActionSyntax.FormatDirs(key.LongFlick), s => key.LongFlick = ActionSyntax.ParseDirs(s)));
         inspector.Add(Field("Flick angles for this key (blank = layout's). Degrees, 0 = east, counter-clockwise: N=45-135 E=315-45",
             ActionSyntax.FormatZones(key.FlickZones), s => key.FlickZones = ActionSyntax.ParseZones(s)));
 
@@ -185,6 +218,29 @@ public sealed class EditorPage : ContentPage
         var entry = new Entry { Text = value };
         OnDone(entry, set);
         return new VerticalStackLayout { Children = { UI.Muted(label), entry } };
+    }
+
+    static string Dp(float? v) => v?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) ?? "";
+    /// <summary>Blank clears the override; otherwise dp, 0 to 40.</summary>
+    static float? ParseDp(string s) => s.Trim().Length == 0 ? null : Math.Clamp(float.Parse(s, System.Globalization.CultureInfo.InvariantCulture), 0, 40);
+
+    /// <summary>The five label-size multipliers, blank = inherit. Sets null once every part is blank.</summary>
+    View ScaleFields(LabelScale? scale, Action<LabelScale?> set)
+    {
+        var grid = new Grid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Star), new(GridLength.Star)], RowDefinitions = [new(GridLength.Auto), new(GridLength.Auto)], ColumnSpacing = 8 };
+        int i = 0;
+        foreach (var (name, get, put) in UI.LabelScaleParts)
+        {
+            grid.Add(Field(name, Dp(scale is null ? null : get(scale)), s =>
+            {
+                var next = scale ?? new LabelScale();
+                put(next, s.Trim().Length == 0 ? null : Math.Clamp(float.Parse(s.Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture), UI.MinScale, UI.MaxScale));
+                scale = next.IsEmpty ? null : next;
+                set(scale);
+            }), i % 3, i / 3);
+            i++;
+        }
+        return grid;
     }
 
     void OnDone(Entry entry, Action<string> set)
@@ -230,6 +286,10 @@ public sealed class EditorPage : ContentPage
         stack.Add(Field("Composer (hangul, telex, translit:itrans-hi@bn, kanakanji, pinyin, …)", layout.Composer ?? "", s => layout.Composer = s.Length == 0 ? null : s.Trim()));
         stack.Add(Field("Flick angles for all keys (blank = eight 45° sectors): N=45-135 E=315-45 S=225-315 W=135-225",
             ActionSyntax.FormatZones(layout.FlickZones), s => layout.FlickZones = ActionSyntax.ParseZones(s)));
+        stack.Add(Field("Key margin in dp, space around each key (blank = app setting)", Dp(layout.KeyMargin), s => layout.KeyMargin = ParseDp(s)));
+        stack.Add(Field("Key padding in dp, space inside each key around its label (blank = app setting)", Dp(layout.KeyPadding), s => layout.KeyPadding = ParseDp(s)));
+        stack.Add(UI.Muted("Label sizes for all keys, × normal (blank = app setting)"));
+        stack.Add(ScaleFields(layout.LabelScale, v => layout.LabelScale = v));
         stack.Add(Field("Font", layout.Font ?? "", s => layout.Font = s.Length == 0 ? null : s));
         stack.Add(Field("Accents (space separated: e=éèê a=àáâ)", string.Join(" ", layout.Accents.Select(kv => $"{kv.Key}={kv.Value}")),
             s => layout.Accents = s.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Split('=', 2)).Where(p => p.Length == 2).ToDictionary(p => p[0], p => p[1])));

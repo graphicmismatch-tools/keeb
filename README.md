@@ -41,6 +41,29 @@ Use the Release build. A Debug build installed with plain `adb install` leaves o
 
 To start using it, open the **keeb** app and tap **Enable keeb in system settings**. Then tap **Switch keyboard**, and choose which layouts the 🌐 key cycles through.
 
+## Publishing on Google Play
+
+Play takes an app bundle (`.aab`) signed with your upload key. Make the key once and keep it out of the repo:
+
+```sh
+keytool -genkeypair -v -keystore ~/keeb-upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000
+export KEEB_KEY_PASS=...   # the password you chose
+dotnet publish src/Keeb.App -f net10.0-android -c Release -p:AndroidPackageFormat=aab \
+  -p:AndroidKeyStore=true -p:AndroidSigningKeyStore=$HOME/keeb-upload.jks -p:AndroidSigningKeyAlias=upload \
+  -p:AndroidSigningStorePass=env:KEEB_KEY_PASS -p:AndroidSigningKeyPass=env:KEEB_KEY_PASS
+```
+
+Raise `ApplicationVersion` in `Keeb.App.csproj` for every upload.
+
+The app already meets Play's technical requirements: it targets API 36, ships 64-bit only (arm64-v8a, x86_64), and its native libraries are aligned for 16 KB pages.
+
+In Play Console:
+- **Privacy policy**: link to [`PRIVACY.md`](PRIVACY.md). The app also shows it under **About**.
+- **Data safety**: answer that no data is collected and no data is shared. keeb has no internet permission. Learned words stay on the device and are left out of cloud backup.
+- **App access**: nothing is restricted and there is no login.
+- **Ads**: none.
+- **Category**: Tools. Screenshots should show the keyboard in use and the settings app.
+
 ## Layout files
 
 A layout is JSON. You can edit it in three places:
@@ -56,6 +79,8 @@ A layout is JSON. You can edit it in three places:
   "composer": null,                 // optional input method, see below
   "accents": { "a": "äàá", "s": "ß" },  // long-press alternatives for plain text keys
   "flickZones": { "N": { "from": 45, "to": 135 } },  // optional, see "Flick angles"
+  "keyMargin": 2, "keyPadding": 4,  // optional, dp: space around / inside each key. Blank = the app setting
+  "labelScale": { "label": 1.2, "flick": 0.9, "hint": 1, "popup": 1, "preview": 1.5 },  // optional size multipliers; any part can be left out
   "theme": { "background": "#FF1E1F24", "key": "#FF3A3C43", "accent": "#FF6FA8FF" },  // optional: overrides the app theme
   "layers": [
     { "id": "base", "rows": [
@@ -64,14 +89,19 @@ A layout is JSON. You can edit it in three places:
       { "height": 1, "keys": [
         { "tap": { "type": "shift" }, "width": 1.5 },
         "yxcvbnm",
-        { "tap": { "type": "backspace" }, "width": 1.5 }
+        { "tap": { "type": "backspace" }, "width": 1.5, "margin": 4, "padding": 6, "labelScale": { "label": 0.8 } }  // per-key overrides
       ]}
     ]}
+  ],
+  "landscape": [                    // optional: layers to use instead when the phone is sideways, matched by id
+    { "id": "base", "rows": [ "qwertzuiopü" ] }   // with a base, null rows keep the inherited landscape row
   ],
   "combos":  [ { "keys": ["j", "k"], "action": { "type": "keycode", "code": "Esc" } } ],
   "leaders": [ { "sequence": "sig", "action": { "type": "text", "text": "— graphicmismatch" } } ]
 }
 ```
+
+Any layer can have a separate landscape version. When the phone is sideways, a layer listed under `landscape` replaces the layer with the same id, and a layer without one keeps its portrait keys. Layer switching doesn't change: `@mo:sym` opens the landscape `sym` if there is one. In the phone editor, set **Orientation** to Landscape and tap **Make landscape keys** to start from a copy of the portrait layer.
 
 A key can have these fields:
 - `tap`: what a normal tap does.
@@ -79,6 +109,9 @@ A key can have these fields:
 - `width`: in key units.
 - `longPress`: a list of actions for the long-press popup.
 - `flick`: an action for each direction, `N`/`NE`/`E`/`SE`/`S`/`SW`/`W`/`NW`, plus `Return` for a flick out and back.
+- `flickBack`: an action per direction for a flick out and back to the start, e.g. the capital of that flick's letter. Falls back to `flick.Return`, then to the plain flick.
+- `longFlick`: an action per direction for a flick that goes well past the key. Directions without one flick normally.
+- `circle`: an action for drawing a loop on the key, e.g. its capital letter. The built-in flick layouts use `circle` and `flickBack` for capitals.
 - `flickZones`: angle ranges for this key only.
 - `swipeable`: whether swipe typing can start on the key.
 - `behavior`: a mod-tap or tap-dance behavior.

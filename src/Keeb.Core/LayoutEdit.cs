@@ -64,11 +64,29 @@ public static class LayoutEdit
         return layer;
     }
 
+    /// <summary>Gives a layer its own landscape version, starting as a copy of its portrait rows. Returns the existing one if any.</summary>
+    public static Layer AddLandscape(Layout layout, string id)
+    {
+        if (layout.Landscape?.Find(l => l.Id == id) is { } existing) return existing;
+        var portrait = layout.Find(id) ?? throw new ArgumentException($"no layer '{id}'");
+        var copy = Json.LoadLayout(Json.Save(new Layout { Layers = [portrait] })).Layers[0]; // deep copy
+        (layout.Landscape ??= []).Add(copy);
+        return copy;
+    }
+
+    /// <summary>Drops a layer's landscape version, so landscape shows the portrait rows again.</summary>
+    public static void RemoveLandscape(Layout layout, string id)
+    {
+        layout.Landscape?.RemoveAll(l => l.Id == id);
+        if (layout.Landscape is []) layout.Landscape = null;
+    }
+
     /// <summary>Deletes a layer (never the base one) and turns every action that pointed at it into None.</summary>
     public static void DeleteLayer(Layout layout, string id)
     {
         if (layout.Layers.Count == 0 || layout.Layers[0].Id == id) throw new ArgumentException("the base layer can't be deleted");
         layout.Layers.RemoveAll(l => l.Id == id);
+        layout.Landscape?.RemoveAll(l => l.Id == id);
         MapActions(layout, a => a is LayerAction l && l.Target == id ? new NoneAction() : a);
     }
 
@@ -78,18 +96,21 @@ public static class LayoutEdit
         if (from == to) return;
         if (layout.Find(to) is not null) throw new ArgumentException($"layer '{to}' already exists");
         (layout.Find(from) ?? throw new ArgumentException($"no layer '{from}'")).Id = to;
+        if (layout.Landscape?.Find(l => l.Id == from) is { } land) land.Id = to;
         MapActions(layout, a => a is LayerAction l && l.Target == from ? l with { Target = to } : a);
     }
 
-    /// <summary>Rewrites every action in the layout: taps, long-press lists, flicks, behaviors, macros, combos, leaders.</summary>
+    /// <summary>Rewrites every action in the layout: taps, long-press lists, flicks, circles, behaviors, macros, combos, leaders.</summary>
     public static void MapActions(Layout layout, Func<KeyAction, KeyAction> f)
     {
         KeyAction M(KeyAction a) => f(a is MacroAction m ? m with { Actions = [.. m.Actions.Select(M)] } : a);
-        foreach (var key in layout.Layers.SelectMany(l => l.Rows).SelectMany(r => r.Keys))
+        foreach (var key in layout.AllLayers.SelectMany(l => l.Rows).SelectMany(r => r.Keys))
         {
             key.Tap = M(key.Tap);
             key.LongPress = [.. key.LongPress.Select(M)];
-            foreach (var dir in key.Flick.Keys.ToList()) key.Flick[dir] = M(key.Flick[dir]);
+            foreach (var flicks in new[] { key.Flick, key.FlickBack, key.LongFlick })
+                foreach (var dir in flicks.Keys.ToList()) flicks[dir] = M(flicks[dir]);
+            if (key.Circle is { } c) key.Circle = M(c);
             key.Behavior = key.Behavior switch
             {
                 ModTap mt => mt with { Hold = M(mt.Hold) },

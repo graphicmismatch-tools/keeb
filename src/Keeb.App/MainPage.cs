@@ -11,6 +11,7 @@ public sealed class MainPage : ContentPage
     readonly VerticalStackLayout layoutList = [];
     readonly VerticalStackLayout setup = [];
     readonly ContentView theme = new();
+    readonly ContentView gestures = new();
 
     static readonly Dictionary<Feature, (string Title, string? Help, string Icon)> FeatureText = new()
     {
@@ -35,11 +36,14 @@ public sealed class MainPage : ContentPage
         {
             var (title, help, icon) = FeatureText[f];
             features.Add(UI.Toggle(title, help, settings[f], on => { settings[f] = on; Save(); }, icon));
+            if (f == Feature.KeyPreview)
+                features.Add(UI.Toggle("Preview on the key", "Show it over the key you're pressing, not above it", settings.KeyPreviewOnKey, on => { settings.KeyPreviewOnKey = on; Save(); }, "visibility"));
         }
         var bilingual = new Entry { Placeholder = "e.g. de", Text = settings.BilingualWith, WidthRequest = 90 };
         bilingual.Unfocused += (_, _) => { settings.BilingualWith = string.IsNullOrWhiteSpace(bilingual.Text) ? null : bilingual.Text.Trim(); Save(); };
         features.Add(UI.Row("Second language", "Also suggest words from this language", bilingual, "translate"));
 
+        gestures.Content = GestureCard();
         Content = new ScrollView
         {
             Content = new VerticalStackLayout
@@ -50,7 +54,14 @@ public sealed class MainPage : ContentPage
                     UI.Header("Get started"), setup,
                     UI.Header("Look"),
                     theme,
+                    UI.Card(
+                        UI.Row("Key margin", "Space around each key, in dp. Layouts and keys can override it", Number(settings.KeyMargin, 0, 40, v => settings.KeyMargin = v), "open_with"),
+                        UI.Row("Key padding", "Space inside each key around its label, in dp", Number(settings.KeyPadding, 0, 40, v => settings.KeyPadding = v), "open_with"),
+                        UI.Nav("match_case", "Label sizes", "Legends, flick characters, hints, popups and preview", LabelSizes)),
                     UI.Header("Typing"), UI.Card([.. features]),
+                    UI.Header("Gestures"),
+                    UI.Muted("Distances are in key widths: 1 is one letter key."),
+                    gestures,
                     UI.Header("Layouts"),
                     UI.Muted("Checked layouts are in the 🌐 cycle, in the order you check them."),
                     UI.Card(layoutList),
@@ -65,7 +76,9 @@ public sealed class MainPage : ContentPage
                             if (await DisplayAlertAsync("Forget learned words?", "This can't be undone.", "Forget", "Cancel")) Store.ForgetLearned();
                         })),
                     UI.Header("About"),
-                    UI.Card(UI.Nav("info", "License and notices", "MIT © graphicmismatch, plus bundled data", ShowNotices)),
+                    UI.Card(
+                        UI.Nav("visibility", "Privacy policy", "Nothing leaves your phone", () => ShowText("Privacy", "PRIVACY.md")),
+                        UI.Nav("info", "License and notices", "MIT © graphicmismatch, plus bundled data", () => ShowText("Notices", "LICENSE", "THIRD_PARTY_NOTICES.md"))),
                 },
             },
         };
@@ -209,14 +222,61 @@ public sealed class MainPage : ContentPage
         return await new StreamReader(s).ReadToEndAsync();
     }
 
-    async Task ShowNotices()
+    async Task ShowText(string title, params string[] assets)
     {
         async Task<string> Asset(string n) { using var s = await FileSystem.OpenAppPackageFileAsync(n); return await new StreamReader(s).ReadToEndAsync(); }
-        var text = await Asset("LICENSE") + "\n\n" + await Asset("THIRD_PARTY_NOTICES.md");
-        await Navigation.PushAsync(new ContentPage { Title = "Notices", Content = new ScrollView { Content = new Label { Text = text, Padding = 16 } } });
+        var text = string.Join("\n\n", await Task.WhenAll(assets.Select(Asset)));
+        await Navigation.PushAsync(new ContentPage { Title = title, Content = new ScrollView { Content = new Label { Text = text, Padding = 16 } } });
     }
 
     void Save() => Store.Save(settings);
+
+    View GestureCard() =>
+        UI.Card(
+            UI.Row("Flick distance", "How far to drag before it's a flick. Lower is more sensitive", Number(settings.FlickDistance, 0.1f, 1.5f, v => settings.FlickDistance = v), "swipe"),
+            UI.Row("Long flick distance", "How far a flick goes to become a long flick", Number(settings.LongFlickDistance, 0.3f, 3, v => settings.LongFlickDistance = v), "swipe"),
+            UI.Row("Circle strictness", "Degrees a loop must turn, 200 to 340. Lower is easier; too low and flick-and-back becomes a circle", Number(settings.CircleDegrees, 200, 340, v => settings.CircleDegrees = v), "repeat"),
+            UI.Row("Long-press delay", "Milliseconds to hold for popups and backspace repeat", Number(settings.LongPressMs, 150, 1500, v => settings.LongPressMs = (int)v), "more_vert"),
+            UI.Row("Backspace repeat", "Milliseconds between deletes while held. Lower is faster", Number(settings.RepeatMs, 20, 300, v => settings.RepeatMs = (int)v), "backspace"),
+            UI.Row("Cursor speed", "Drag on space per cursor step. Lower is faster", Number(settings.TrackpadStep, 0.05f, 1, v => settings.TrackpadStep = v), "arrow_forward"),
+            UI.Flat("Reset gestures to defaults", ResetGestures));
+
+    /// <summary>App-wide label sizes: one multiplier per part, 1 = normal. Layouts and keys can override each.</summary>
+    Task LabelSizes()
+    {
+        var card = new VerticalStackLayout();
+        foreach (var (name, get, put) in UI.LabelScaleParts)
+            card.Add(UI.Row(name, null, Number(settings.LabelScale is { } s ? get(s) ?? 1 : 1, UI.MinScale, UI.MaxScale,
+                v => put(settings.LabelScale ??= new(), v == 1 ? null : v))));
+        var body = new VerticalStackLayout
+        {
+            Padding = new(16, 8, 16, 32), Spacing = 8,
+            Children = { UI.Muted($"Multipliers: 1 is the normal size, which already fits each key. {UI.MinScale} to {UI.MaxScale}."), UI.Card(card) },
+        };
+        return Navigation.PushAsync(new ContentPage { Title = "Label sizes", Content = new ScrollView { Content = body } });
+    }
+
+    void ResetGestures()
+    {
+        var d = new Settings();
+        (settings.FlickDistance, settings.LongFlickDistance, settings.CircleDegrees, settings.LongPressMs, settings.RepeatMs, settings.TrackpadStep) =
+            (d.FlickDistance, d.LongFlickDistance, d.CircleDegrees, d.LongPressMs, d.RepeatMs, d.TrackpadStep);
+        Save();
+        gestures.Content = GestureCard(); // rebuild the fields with the defaults
+    }
+
+    /// <summary>A numeric field that saves on leaving it, clamped to min..max; bad input puts back the last good value.</summary>
+    Entry Number(float value, float min, float max, Action<float> set)
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var e = new Entry { Text = value.ToString("0.##", inv), Keyboard = Keyboard.Numeric, WidthRequest = 70 };
+        e.Unfocused += (_, _) =>
+        {
+            if (float.TryParse(e.Text?.Replace(',', '.'), inv, out var v)) { value = Math.Clamp(v, min, max); set(value); Save(); }
+            e.Text = value.ToString("0.##", inv); // shows the clamped value, or puts back the last good one
+        };
+        return e;
+    }
 
     Task EnableKeyboard()
     {

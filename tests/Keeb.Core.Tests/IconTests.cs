@@ -22,6 +22,10 @@ public class IconTests
             Assert.NotNull(Icons.Path(Icons.For(a)!));
         Assert.Equal("keyboard_capslock_fill", Icons.For(new ShiftAction(), shift: true, caps: true));
         Assert.Null(Icons.For(new TextAction("a")));
+        // Forward delete is backspace flipped within the same 960 box.
+        var fwd = Icons.Path(Icons.For(new KeyCodeAction(KeyCode.Delete))!)!.Points.ToList();
+        var back = Icons.Path("backspace")!.Points.ToList();
+        Assert.Equal(960 - back.Max(p => p.X), fwd.Min(p => p.X), 0.01f);
     }
 
     [Fact]

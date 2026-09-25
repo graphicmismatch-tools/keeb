@@ -62,7 +62,7 @@
 
 		<!-- Raw Assets (also remove the "Resources\Raw" prefix) -->
 		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
-		<MauiAsset Include="..\..\THIRD_PARTY_NOTICES.md;..\..\LICENSE" LogicalName="%(Filename)%(Extension)" />
+		<MauiAsset Include="..\..\THIRD_PARTY_NOTICES.md;..\..\LICENSE;..\..\PRIVACY.md" LogicalName="%(Filename)%(Extension)" />
 	</ItemGroup>
 
 	<ItemGroup>

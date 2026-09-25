@@ -14,6 +14,8 @@ public class DictionaryTests
         Assert.Equal(1f, Dictionary.Distance("cat", "cats"), 3);
         Assert.True(Dictionary.Distance("cst", "cat", Adj) < Dictionary.Distance("cmt", "cat", Adj)); // s is next to a
         Assert.Equal(1f, Dictionary.Distance("cst", "cat"), 3);            // without a keyboard it's a plain substitution
+        Assert.Equal(0.7f, Dictionary.Distance("teh", "the", max: 0.8f), 3); // a bound above the answer changes nothing
+        Assert.Equal(float.PositiveInfinity, Dictionary.Distance("xyzzy", "the", max: 2)); // far words stop early
     }
 
     [Fact]
@@ -82,6 +84,16 @@ public class DictionaryTests
         if (!d.Contains("café")) d.Add("café", 50_000);
         var s = new Suggest(d) { Adjacent = Adj };
         Assert.Contains("café", s.For("cafe"));
+    }
+
+    [Fact]
+    public void CorrectionsSeeLearningAfterTheSameQuery()
+    {
+        var d = Dictionary.Parse("the\t1000", "en");
+        var s = new Suggest(d);
+        Assert.Equal("the", s.Correction("thw"));
+        d.Learn("thq", 100_000); // a new rival near "thw": the cached scan must not hide it
+        Assert.Equal("thq", s.Correction("thw"));
     }
 
     [Fact]

@@ -114,4 +114,40 @@ public class LayoutTests
         Assert.Equal(new TextAction("x"), layout.Layers[0].Rows[0].Keys[0].Tap);
         Assert.Contains("\"type\": \"layer\"", Json.Save(Json.BuiltinLayout("qwerty")));
     }
+
+    [Fact]
+    public void KeySpacingFallsBackKeyThenLayoutThenSettings()
+    {
+        var layout = Json.LoadLayout("""
+            {"name":"s","keyMargin":5,"layers":[{"id":"base","rows":[{"keys":[{"tap":{"type":"text","text":"a"},"margin":1,"padding":2},"b"]}]}]}
+            """);
+        var (a, b) = (layout.Layers[0].Rows[0].Keys[0], layout.Layers[0].Rows[0].Keys[1]);
+        Assert.Equal((1f, 2f), (layout.MarginFor(a, 3), layout.PaddingFor(a, 0)));
+        Assert.Equal((5f, 7f), (layout.MarginFor(b, 3), layout.PaddingFor(b, 7)));
+
+        var json = Json.Save(layout);
+        Assert.Contains("\"margin\": 1", json); // a key with spacing isn't written as shorthand
+        Assert.Contains("\"b\"", json);         // one without still is
+
+        var child = Json.LoadLayout("""{"name":"c","base":"s","keyPadding":4,"layers":[]}""", _ => layout);
+        Assert.Equal((5f, 4f), (child.KeyMargin, child.KeyPadding));
+    }
+
+    [Fact]
+    public void LabelScaleFallsBackPartByPart()
+    {
+        var layout = Json.LoadLayout("""
+            {"name":"s","labelScale":{"flick":0.8},"layers":[{"id":"base","rows":[{"keys":[{"tap":{"type":"text","text":"a"},"labelScale":{"label":1.5}},"b"]}]}]}
+            """);
+        var (a, b) = (layout.Layers[0].Rows[0].Keys[0], layout.Layers[0].Rows[0].Keys[1]);
+        var app = new LabelScale { Label = 1.2f, Hint = 2 };
+        Assert.Equal(1.5f, layout.ScaleFor(a, app, s => s.Label));   // key
+        Assert.Equal(0.8f, layout.ScaleFor(a, app, s => s.Flick));   // layout
+        Assert.Equal(2f, layout.ScaleFor(a, app, s => s.Hint));      // app
+        Assert.Equal(1f, layout.ScaleFor(a, app, s => s.Preview));   // default
+        Assert.Equal(1.2f, layout.ScaleFor(b, app, s => s.Label));
+        Assert.Equal(1f, layout.ScaleFor(b, null, s => s.Label));
+        Assert.Contains("\"labelScale\"", Json.Save(layout));
+        Assert.Contains("\"b\"", Json.Save(layout)); // b is still shorthand
+    }
 }

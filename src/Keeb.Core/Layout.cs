@@ -14,7 +14,7 @@ public sealed class Layout
     /// <summary>"hangul", "compose", "translit:itrans-hi", "multitap", "t9", "morse", "hex". See IComposer.Create.</summary>
     public string? Composer { get; set; }
     /// <summary>
-    /// Inherit from another layout by name: its layers, theme, font, composer and accents, overridden by this one.
+    /// Inherit from another layout by name: its layers, theme, font, composer, key margin/padding and accents, overridden by this one.
     /// A layer with the same id replaces rows by index; a null row keeps the base row. Resolved (and cleared) on load.
     /// </summary>
     public string? Base { get; set; }
@@ -24,12 +24,39 @@ public sealed class Layout
     public Dictionary<string, string> Accents { get; set; } = [];
     /// <summary>Layers[0] is the base layer.</summary>
     public List<Layer> Layers { get; set; } = [];
+    /// <summary>
+    /// Optional landscape versions of layers, matched by id: in landscape a layer listed here replaces the one in Layers.
+    /// Layers without one keep their portrait rows. Layer switching still goes by Layers; only the rows differ.
+    /// </summary>
+    public List<Layer>? Landscape { get; set; }
     public List<Combo> Combos { get; set; } = [];
     public List<LeaderSequence> Leaders { get; set; } = [];
     /// <summary>Angle range of each flick direction for every key (a key's own FlickZones win). Null = eight 45° sectors.</summary>
     public Dictionary<FlickDir, FlickZone>? FlickZones { get; set; }
+    /// <summary>Space around each key's face, in dp, for every key (a key's own Margin wins). Null = Settings.KeyMargin.</summary>
+    public float? KeyMargin { get; set; }
+    /// <summary>Space inside each key's face around its label and hints, in dp (a key's own Padding wins). Null = Settings.KeyPadding.</summary>
+    public float? KeyPadding { get; set; }
+
+    /// <summary>Label sizes for every key (a key's own LabelScale wins, part by part). Null = Settings.LabelScale.</summary>
+    public LabelScale? LabelScale { get; set; }
+
+    /// <summary>One part of the key's label scale: its own, else this layout's, else the app-wide one, else 1.</summary>
+    public float ScaleFor(Key key, LabelScale? app, Func<LabelScale, float?> part) =>
+        (key.LabelScale is { } k ? part(k) : null) ?? (LabelScale is { } l ? part(l) : null) ?? (app is { } a ? part(a) : null) ?? 1;
+
+    /// <summary>The key's margin: its own, else this layout's, else the app-wide one.</summary>
+    public float MarginFor(Key key, float fallback) => key.Margin ?? KeyMargin ?? fallback;
+    /// <summary>The key's padding: its own, else this layout's, else the app-wide one.</summary>
+    public float PaddingFor(Key key, float fallback) => key.Padding ?? KeyPadding ?? fallback;
 
     public Layer? Find(string id) => Layers.Find(l => l.Id == id);
+
+    /// <summary>The layer to show: its landscape version when there is one and the keyboard is landscape.</summary>
+    public Layer? Find(string id, bool landscape) => landscape && Landscape?.Find(l => l.Id == id) is { } l ? l : Find(id);
+
+    /// <summary>Layers plus their landscape versions: everything that holds keys.</summary>
+    [JsonIgnore] public IEnumerable<Layer> AllLayers => Landscape is null ? Layers : Layers.Concat(Landscape);
 
     /// <summary>The key's long-press list, else its accents from <see cref="Accents"/>.</summary>
     public List<KeyAction> LongPressFor(Key key)
@@ -41,15 +68,16 @@ public sealed class Layout
     /// <summary>Every action anywhere in the layout, nested ones included (long-press, flick, macro, behaviors, combos).</summary>
     public IEnumerable<KeyAction> AllActions()
     {
-        var roots = Layers.SelectMany(l => l.Rows).SelectMany(r => r.Keys).SelectMany(k =>
-            new[] { k.Tap }.Concat(k.LongPress).Concat(k.Flick.Values).Concat(k.Behavior switch
+        var roots = AllLayers.SelectMany(l => l.Rows).SelectMany(r => r.Keys).SelectMany(k =>
+            new[] { k.Tap }.Concat(k.LongPress).Concat(k.Flick.Values).Concat(k.FlickBack.Values).Concat(k.LongFlick.Values)
+            .Concat(k.Circle is null ? [] : [k.Circle]).Concat(k.Behavior switch
             {
                 ModTap m => [m.Hold],
                 TapDance t => t.Actions,
                 _ => [],
             }))
             .Concat(Combos.Select(c => c.Action)).Concat(Leaders.Select(l => l.Action))
-            .Concat(Layers.SelectMany(l => l.Rows).SelectMany(r => r.Keys).SelectMany(LongPressFor));
+            .Concat(AllLayers.SelectMany(l => l.Rows).SelectMany(r => r.Keys).SelectMany(LongPressFor));
         return roots.SelectMany(Flatten);
         static IEnumerable<KeyAction> Flatten(KeyAction a) =>
             a is MacroAction m ? m.Actions.SelectMany(Flatten).Prepend(a) : [a];
@@ -61,6 +89,8 @@ public sealed class Layout
         var errors = new List<string>();
         if (Layers.Count == 0) errors.Add("no layers");
         foreach (var dup in Layers.GroupBy(l => l.Id).Where(g => g.Count() > 1)) errors.Add($"duplicate layer '{dup.Key}'");
+        foreach (var dup in (Landscape ?? []).GroupBy(l => l.Id).Where(g => g.Count() > 1)) errors.Add($"duplicate landscape layer '{dup.Key}'");
+        foreach (var l in Landscape ?? []) if (Find(l.Id) is null) errors.Add($"landscape layer '{l.Id}' has no portrait layer");
         foreach (var a in AllActions().OfType<LayerAction>())
             if (Find(a.Target) is null) errors.Add($"layer target '{a.Target}' does not exist");
         return errors;
@@ -93,21 +123,45 @@ public sealed class Key
     public string? Label { get; set; }
     public KeyAction Tap { get; set; } = new NoneAction();
     public List<KeyAction> LongPress { get; set; } = [];
-    /// <summary>MessagEase-style: 8 directions plus Return (out and back).</summary>
+    /// <summary>MessagEase-style: 8 directions plus Return (out and back in any direction).</summary>
     public Dictionary<FlickDir, KeyAction> Flick { get; set; } = [];
+    /// <summary>Out in a direction and back to the start: capitals in the flick layouts. Falls back to Flick[Return], then Flick.</summary>
+    public Dictionary<FlickDir, KeyAction> FlickBack { get; set; } = [];
+    /// <summary>A flick well past the key (Gestures.LongFlickDistance). Directions without one flick normally.</summary>
+    public Dictionary<FlickDir, KeyAction> LongFlick { get; set; } = [];
+    /// <summary>Drawing a loop on the key (MessagEase: the capital of its letter). Null = a circle is a tap.</summary>
+    public KeyAction? Circle { get; set; }
     public bool Swipeable { get; set; }
     public KeyBehavior? Behavior { get; set; }
     /// <summary>Per-key flick angle ranges; overrides Layout.FlickZones.</summary>
     public Dictionary<FlickDir, FlickZone>? FlickZones { get; set; }
+    /// <summary>Space around this key's face in dp; overrides Layout.KeyMargin. Drawing only: the touch area is the whole cell.</summary>
+    public float? Margin { get; set; }
+    /// <summary>Space inside this key's face around its label in dp; overrides Layout.KeyPadding.</summary>
+    public float? Padding { get; set; }
+    /// <summary>This key's label sizes; overrides Layout.LabelScale part by part.</summary>
+    public LabelScale? LabelScale { get; set; }
 
     [JsonIgnore] public string Name => Id ?? Label ?? (Tap as TextAction)?.Text ?? Tap.GetType().Name;
-    [JsonIgnore] public bool IsSpacer => Label is null && Tap is NoneAction && Flick.Count == 0;
+    /// <summary>What a flick-type gesture types: the specific binding, else the fallbacks documented on each field.</summary>
+    public KeyAction Resolve(GestureKind kind, FlickDir dir) => kind switch
+    {
+        GestureKind.Flick => Flick.GetValueOrDefault(dir) ?? Tap,
+        GestureKind.ReturnFlick => FlickBack.GetValueOrDefault(dir) ?? Flick.GetValueOrDefault(FlickDir.Return) ?? Flick.GetValueOrDefault(dir) ?? Tap,
+        GestureKind.LongFlick => LongFlick.GetValueOrDefault(dir) ?? Flick.GetValueOrDefault(dir) ?? Tap,
+        GestureKind.Circle => Circle ?? Tap,
+        _ => Tap,
+    };
+
+    [JsonIgnore] public bool HasFlicks => Flick.Count > 0 || FlickBack.Count > 0 || LongFlick.Count > 0 || Circle is not null;
+    [JsonIgnore] public bool IsSpacer => Label is null && Tap is NoneAction && !HasFlicks;
 
     /// <summary>What a shorthand string expands to: a text key, swipeable when it's a letter.</summary>
     public static Key Plain(string grapheme) => new() { Tap = new TextAction(grapheme), Swipeable = grapheme.All(Words.IsWordChar) };
 
     [JsonIgnore] internal bool IsPlain => Tap is TextAction t && Id is null && Label is null && Width == 1 && LongPress.Count == 0 && FlickZones is null
-        && Flick.Count == 0 && Behavior is null && Words.Graphemes(t.Text).Count == 1 && Swipeable == t.Text.All(Words.IsWordChar);
+        && Margin is null && Padding is null && LabelScale is null
+        && !HasFlicks && Behavior is null && Words.Graphemes(t.Text).Count == 1 && Swipeable == t.Text.All(Words.IsWordChar);
 }
 
 public enum FlickDir { N, NE, E, SE, S, SW, W, NW, Return }
@@ -125,6 +179,26 @@ public sealed record FlickZone(float From, float To)
         return span == 0 ? true : off <= span;
     }
     public static float Norm(float deg) => ((deg % 360) + 360) % 360;
+}
+
+/// <summary>
+/// Size multipliers for the text and icons drawn on keys; 1 is the normal size, which already scales with the key.
+/// Null parts inherit (key → layout → Settings → 1).
+/// </summary>
+public sealed class LabelScale
+{
+    /// <summary>The main legend or icon.</summary>
+    public float? Label { get; set; }
+    /// <summary>The small flick characters around the legend.</summary>
+    public float? Flick { get; set; }
+    /// <summary>The long-press hint in the corner.</summary>
+    public float? Hint { get; set; }
+    /// <summary>The long-press popup's choices.</summary>
+    public float? Popup { get; set; }
+    /// <summary>The key preview.</summary>
+    public float? Preview { get; set; }
+
+    [JsonIgnore] public bool IsEmpty => Label is null && Flick is null && Hint is null && Popup is null && Preview is null;
 }
 
 /// <summary>Colors as "#RRGGBB" or "#AARRGGBB".</summary>

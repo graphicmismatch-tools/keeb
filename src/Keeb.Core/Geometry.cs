@@ -39,10 +39,11 @@ public sealed class Geometry
     /// <summary>Letters whose keys touch, including diagonals.</summary>
     public IReadOnlyDictionary<char, HashSet<char>> Neighbors { get; }
 
-    public Geometry(Layout layout, string layerId, float width, float height)
+    /// <param name="landscape">Use the layer's landscape version (Layout.Landscape) when it has one.</param>
+    public Geometry(Layout layout, string layerId, float width, float height, bool landscape = false)
     {
         Layout = layout;
-        Layer = layout.Find(layerId) ?? throw new ArgumentException($"no layer '{layerId}'", nameof(layerId));
+        Layer = layout.Find(layerId, landscape) ?? throw new ArgumentException($"no layer '{layerId}'", nameof(layerId));
         Width = width;
         Height = height;
         var rows = Layer.Rows;

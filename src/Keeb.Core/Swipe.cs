@@ -20,9 +20,8 @@ public static class Swipe
         // ponytail: linear scan of the pruned word list; move to a trie beam search if it's too slow on big dictionaries.
         var scored = new List<(string Word, double Score)>();
         var ideal = new List<Point>();
-        foreach (var (word, freq) in dictionary.All)
+        foreach (var (word, _, folded, freq) in dictionary.Entries)
         {
-            var folded = Words.Fold(word, dictionary.Language);
             if (folded.Length < 2 || !starts.Contains(folded[0]) || !ends.Contains(folded[^1])) continue;
             ideal.Clear();
             char prev = '\0';

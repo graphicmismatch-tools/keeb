@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 
@@ -91,7 +92,11 @@ public sealed class Dictionary
     readonly Dictionary<string, long> freq = new(StringComparer.Ordinal);   // lower-case word -> base frequency
     readonly Dictionary<string, string> spelling = new(StringComparer.Ordinal); // lower-case -> as listed
     readonly Dictionary<string, int> user = new(StringComparer.Ordinal);    // lower-case -> times learned
+    readonly Dictionary<string, string> folded = new(StringComparer.Ordinal);  // lower-case -> Fold(word), for swipe
     long total;
+
+    /// <summary>Bumped on every change, so callers can cache query results.</summary>
+    internal int Version { get; private set; }
 
     public string Language { get; }
     public int Count => spelling.Count;
@@ -141,28 +146,31 @@ public sealed class Dictionary
         {
             spelling[lower] = word;
             var node = root;
-            foreach (char c in Words.Fold(word, Language))
+            foreach (char c in folded[lower] = Words.Fold(word, Language))
                 node = (node.Kids ??= []).TryGetValue(c, out var n) ? n : (node.Kids[c] = new Node());
             (node.Words ??= []).Add(lower);
         }
         freq[lower] = freq.GetValueOrDefault(lower) + frequency;
         total += frequency;
+        Version++;
     }
 
     /// <summary>What one learned use is worth: the average frequency of a listed word.</summary>
     long UserUnit => Math.Max(1, total / Math.Max(1, freq.Count));
 
-    public long Frequency(string word)
-    {
-        var lower = Words.Lower(word, Language);
-        return freq.GetValueOrDefault(lower) + user.GetValueOrDefault(lower) * UserUnit;
-    }
+    public long Frequency(string word) => FrequencyOf(Words.Lower(word, Language));
+
+    long FrequencyOf(string lower) => freq.GetValueOrDefault(lower) + user.GetValueOrDefault(lower) * UserUnit;
 
     /// <summary>Exact (case-insensitive, accent-sensitive) membership, including learned words.</summary>
     public bool Contains(string word) => Frequency(word) > 0;
 
     /// <summary>All words as listed, with effective frequency.</summary>
-    public IEnumerable<(string Word, long Freq)> All => spelling.Select(kv => (kv.Value, Frequency(kv.Key)));
+    public IEnumerable<(string Word, long Freq)> All => spelling.Select(kv => (kv.Value, FrequencyOf(kv.Key)));
+
+    /// <summary>Like All, plus each word's lower-case and folded forms, so hot loops don't recompute them.</summary>
+    internal IEnumerable<(string Word, string Lower, string Folded, long Freq)> Entries =>
+        spelling.Select(kv => (kv.Value, kv.Key, folded[kv.Key], FrequencyOf(kv.Key)));
 
     /// <summary>Words that start with the prefix, ignoring case and accents, most frequent first.</summary>
     public List<(string Word, long Freq)> Complete(string prefix, int max = 10)
@@ -175,7 +183,7 @@ public sealed class Dictionary
         var stack = new Stack<Node>([node]);
         while (stack.TryPop(out var n))
         {
-            if (n.Words is not null) found.AddRange(n.Words.Select(w => (spelling[w], Frequency(w))));
+            if (n.Words is not null) found.AddRange(n.Words.Select(w => (spelling[w], FrequencyOf(w))));
             if (n.Kids is not null) foreach (var k in n.Kids.Values) stack.Push(k);
         }
         return [.. found.OrderByDescending(f => f.Item2).Take(max)];
@@ -187,6 +195,7 @@ public sealed class Dictionary
         var lower = Words.Lower(word, Language);
         if (!spelling.ContainsKey(lower)) Add(word, 0);
         user[lower] = user.GetValueOrDefault(lower) + times;
+        Version++;
     }
 
     public IReadOnlyDictionary<string, int> UserWords => user;
@@ -215,26 +224,40 @@ public sealed class Dictionary
     /// <summary>
     /// Damerau-Levenshtein (optimal string alignment) with keyboard-aware costs: insert/delete 1, substitution 1,
     /// substituting a neighboring key 0.5, an accent-only difference 0.1, and a transposition 0.7. Compare lower-case strings.
+    /// Stops early and returns infinity once the distance must exceed <paramref name="max"/>.
     /// </summary>
-    public static float Distance(string a, string b, Func<char, char, bool>? adjacent = null)
+    public static float Distance(string a, string b, Func<char, char, bool>? adjacent = null, float max = float.PositiveInfinity)
     {
-        var d = new float[a.Length + 1, b.Length + 1];
-        static char Base(char c) => c < 128 ? c : Words.Fold(c.ToString()) is [var f, ..] ? f : c;
-        var fa = a.Select(Base).ToArray();
-        var fb = b.Select(Base).ToArray();
-        for (int i = 0; i <= a.Length; i++) d[i, 0] = i;
-        for (int j = 0; j <= b.Length; j++) d[0, j] = j;
+        // Three rolling rows (the transposition looks back two), on the stack for normal word lengths.
+        int w = b.Length + 1;
+        Span<float> rows = 3 * w <= 256 ? stackalloc float[3 * w] : new float[3 * w];
+        Span<float> prev2 = rows[..w], prev = rows[w..(2 * w)], cur = rows[(2 * w)..];
+        for (int j = 0; j < w; j++) prev[j] = j;
+        float prevMin = 0;
         for (int i = 1; i <= a.Length; i++)
-            for (int j = 1; j <= b.Length; j++)
+        {
+            cur[0] = i;
+            float curMin = i;
+            char x = a[i - 1];
+            for (int j = 1; j < w; j++)
             {
-                char x = a[i - 1], y = b[j - 1];
+                char y = b[j - 1];
                 float sub = x == y ? 0
-                    : fa[i - 1] == fb[j - 1] ? 0.1f
+                    : Base(x) == Base(y) ? 0.1f
                     : adjacent?.Invoke(x, y) == true ? 0.5f : 1f;
-                float v = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1), d[i - 1, j - 1] + sub);
-                if (i > 1 && j > 1 && x == b[j - 2] && a[i - 2] == y) v = Math.Min(v, d[i - 2, j - 2] + 0.7f);
-                d[i, j] = v;
+                float v = Math.Min(Math.Min(prev[j] + 1, cur[j - 1] + 1), prev[j - 1] + sub);
+                if (i > 1 && j > 1 && x == b[j - 2] && a[i - 2] == y) v = Math.Min(v, prev2[j - 2] + 0.7f);
+                cur[j] = v;
+                curMin = Math.Min(curMin, v);
             }
-        return d[a.Length, b.Length];
+            // Every cell builds on the two rows above it (the transposition reaches back two), so once both are past max, so is the end.
+            if (curMin > max && prevMin > max) return float.PositiveInfinity;
+            prevMin = curMin;
+            var t = prev2; prev2 = prev; prev = cur; cur = t;
+        }
+        return prev[b.Length];
     }
+
+    static readonly ConcurrentDictionary<char, char> bases = new();
+    static char Base(char c) => c < 128 ? c : bases.GetOrAdd(c, static c => Words.Fold(c.ToString()) is [var f, ..] ? f : c);
 }

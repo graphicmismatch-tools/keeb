@@ -80,6 +80,7 @@ public sealed class ThemePage : ContentPage
         if (preview.Width <= 0) return;
         drawable.Geometry = new Geometry(Json.BuiltinLayout("qwerty"), "base", (float)preview.Width, (float)preview.Height);
         drawable.Theme = Current;
+        (drawable.Margin, drawable.Padding, drawable.LabelScale) = (settings.KeyMargin, settings.KeyPadding, settings.LabelScale);
         preview.Invalidate();
     }
 
