@@ -52,8 +52,11 @@ public sealed class KeyboardState
     Settings settings;
     Geometry? geometry;
     bool sensitive, swiped;
-    long now, lastShiftMs = long.MinValue / 2;
+    bool autoShift;                     // Shift was turned on by CapsHint, not by the user
+    bool autoSpace;                     // the last thing typed is the space after a picked suggestion
+    long now, lastShiftMs = long.MinValue / 2, lastSpaceMs = long.MinValue / 2;
     string word = "", lastCommitted = "", shownLayer = "";
+    string tail = "";                   // the last few characters keeb typed, for double-space period
     List<string> suggestions = [];
     UnicodeHex? hex;
     Mods oneShot, held;
@@ -123,6 +126,7 @@ public sealed class KeyboardState
         Settings = settings;
         Composer?.Flush();
         (word, hex, oneShot, held, Shift, Caps, swiped, lastCommitted) = ("", null, Mods.None, Mods.None, false, false, false, "");
+        (autoShift, autoSpace, tail) = (false, false, "");
         stack.Clear();
         behaviors = new Behaviors(Layout) { Enabled = Effective.Behaviors };
         shownLayer = "";
@@ -137,7 +141,7 @@ public sealed class KeyboardState
         fx = [];
         bool composing = word.Length > 0 || Composer?.Composing.Length > 0 || hex is not null;
         Composer?.Flush();
-        (word, hex, swiped, lastCommitted) = ("", null, false, "");
+        (word, hex, swiped, lastCommitted, autoSpace, tail) = ("", null, false, "", false, "");
         Suggest?.ForgetRevert();
         if (composing) { fx.Add(new FinishComposing()); SetSuggestions([]); }
         return fx;
@@ -153,7 +157,7 @@ public sealed class KeyboardState
             case GestureKind.Press: Run(behaviors.Press(g.Pointer, key, now)); break;
             case GestureKind.Popup: break;
             case GestureKind.SpaceTrackpad: FinishAll(); fx.Add(new MoveCursor(g.Steps)); break;
-            case GestureKind.BackspaceDrag: FinishAll(); fx.Add(new DeleteWordsBackward(g.Steps)); Release(g, new NoneAction()); break;
+            case GestureKind.BackspaceDrag: FinishAll(); fx.Add(new DeleteWordsBackward(g.Steps)); (autoSpace, tail) = (false, ""); Release(g, new NoneAction()); break;
             case GestureKind.Release: Release(g, new NoneAction()); break;
             case GestureKind.Tap: Release(g, key.Tap); break;
             case GestureKind.LongPress:
@@ -189,6 +193,20 @@ public sealed class KeyboardState
         return fx;
     }
 
+    /// <summary>
+    /// From the editor after each edit and cursor move: whether the cursor is where the field wants a capital
+    /// (Android getCursorCapsMode, which follows the field's capitalization flags). Turns Shift on or off;
+    /// a Shift the user pressed is left alone. Skipped for composers, where capitals change what a key means.
+    /// </summary>
+    public List<Effect> CapsHint(bool capital)
+    {
+        fx = [];
+        bool want = capital && Effective.AutoCaps && Composer is null && hex is null && word.Length == 0 && !Caps && !CapsWord;
+        if (want && !Shift) { Shift = autoShift = true; fx.Add(new Redraw()); }
+        else if (!want && autoShift && Shift) { Shift = autoShift = false; fx.Add(new Redraw()); }
+        return fx;
+    }
+
     public List<Effect> PickSuggestion(int index)
     {
         fx = [];
@@ -199,7 +217,7 @@ public sealed class KeyboardState
             var w = suggestions[index];
             Learn(w);
             CommitText(w + " ");
-            (word, swiped) = ("", false);
+            (word, swiped, autoSpace) = ("", false, true);
             SetSuggestions([]);
         }
         return fx;
@@ -310,6 +328,7 @@ public sealed class KeyboardState
     void Act(KeyAction action)
     {
         if (action is not BackspaceAction) Suggest?.ForgetRevert();
+        if (action is not (TextAction or SpaceAction or LayerAction or ShiftAction or CapsLockAction or NoneAction)) (autoSpace, tail) = (false, ""); // paste, delete word…: the text before the cursor is unknown
         if (behaviors.LeaderActive && action is TextAction lt)
         {
             if (behaviors.FeedLeader(lt.Text, now).Fire is { } fire) Act(fire);
@@ -335,13 +354,14 @@ public sealed class KeyboardState
                 if (Mods != Mods.None) SendKeyWithMods("Enter"); else fx.Add(new Enter());
                 break;
             case ShiftAction:
+                autoShift = false;
                 if (Caps) (Caps, Shift) = (false, false);
                 else if (Shift && now - lastShiftMs < 350) Caps = true;
                 else Shift = !Shift;
                 lastShiftMs = now;
                 fx.Add(new Redraw());
                 break;
-            case CapsLockAction: Caps = !Caps; Shift = Caps; fx.Add(new Redraw()); break;
+            case CapsLockAction: autoShift = false; Caps = !Caps; Shift = Caps; fx.Add(new Redraw()); break;
             case LayerAction l: SwitchLayer(l); break;
             case NextLayoutAction: NextLayout(); break;
             case ToggleFeatureAction f:
@@ -401,13 +421,14 @@ public sealed class KeyboardState
         if (CapsWord) return Words.Upper(text, Layout.Language);
         if (!Shift && !Caps) return text;
         var upper = Words.Upper(text, Layout.Language);
-        if (Shift && !Caps) { Shift = false; fx.Add(new Redraw()); }
+        if (Shift && !Caps) { Shift = autoShift = false; fx.Add(new Redraw()); }
         return upper;
     }
 
     void SendKeyWithMods(string code)
     {
         fx.Add(new SendKey(code, Mods));
+        (autoSpace, tail) = (false, ""); // Ctrl+V and friends
         if (oneShot != Mods.None) { oneShot = Mods.None; fx.Add(new Redraw()); }
     }
 
@@ -417,6 +438,13 @@ public sealed class KeyboardState
     {
         if (hex is not null) { var c = hex.Input(text, now); if (hex.Done) hex = null; CommitText(c); if (hex is not null) fx.Add(new SetComposing(hex.Composing)); return; }
         if (Composer is not null) { EmitComposer(Composer.Input(text, now)); return; }
+        if (autoSpace && Effective.SmartPunctuation && text is "." or "," or "!" or "?" or ";" or ":")
+        {
+            fx.Add(new DeleteText(1)); // "word " + "." -> "word. "
+            CommitText(text + " ");
+            return; // autoSpace stays on: "..." and a following space work the same way
+        }
+        autoSpace = false;
         bool wordish = text.All(Words.IsWordChar) || (word.Length > 0 && text.All(Words.IsApostrophe));
         if (Tracking && wordish)
         {
@@ -434,6 +462,18 @@ public sealed class KeyboardState
     void Space()
     {
         if (hex is not null || Composer is not null) { Type(" "); return; }
+        bool quick = now - lastSpaceMs < 1000;
+        lastSpaceMs = now;
+        if (word.Length == 0 && Effective.SmartPunctuation)
+        {
+            if (autoSpace) { autoSpace = false; return; } // the suggestion already added the space
+            if (quick && tail.Length >= 2 && tail[^1] == ' ' && char.IsLetterOrDigit(tail[^2]) && !Words.IsNoSpaceLanguage(Layout.Language))
+            {
+                fx.Add(new DeleteText(1));
+                CommitText(". ");
+                return;
+            }
+        }
         if (word.Length == 0) { CommitText(" "); return; }
         var final = Suggest!.WordEnded(word, Effective.Autocorrect && !swiped);
         Learn(final);
@@ -466,7 +506,7 @@ public sealed class KeyboardState
             fx.Add(new SetComposing(word));
             UpdateSuggestions();
         }
-        else fx.Add(new DeleteBackward());
+        else { fx.Add(new DeleteBackward()); tail = ""; }
     }
 
     void KanaCycle()
@@ -485,7 +525,11 @@ public sealed class KeyboardState
             ? Swipe.Decode(g.Path, geometry, Suggest.Dictionary) : [];
         if (words.Count == 0) { Act(g.Key.Tap); return; }
         if (word.Length > 0) { CommitText(word + " "); word = ""; }
-        word = Shift || Caps ? ApplyShift(words[0]) : words[0];
+        var lang = Layout.Language;
+        words = Caps || CapsWord ? [.. words.Select(w => Words.Upper(w, lang))]
+            : Shift ? [.. words.Select(w => Words.Upper(w[..1], lang) + w[1..])] : words; // shift capitalizes, not SHOUTS
+        if (Shift && !Caps) { Shift = autoShift = false; fx.Add(new Redraw()); }
+        word = words[0];
         swiped = true;
         fx.Add(new SetComposing(word));
         suggestions = words;
@@ -522,6 +566,7 @@ public sealed class KeyboardState
         if (text.Length == 0) return;
         fx.Add(new Commit(text));
         lastCommitted = text;
+        tail = (tail + text)[Math.Max(0, tail.Length + text.Length - 4)..];
     }
 
     void EmitComposer(string commit)
@@ -542,6 +587,7 @@ public sealed class KeyboardState
             Learn(word);
             fx.Add(new FinishComposing());
             lastCommitted = word;
+            tail = word;
             (word, swiped) = ("", false);
             SetSuggestions([]);
         }
@@ -587,7 +633,7 @@ public sealed class KeyboardState
         FinishAll();
         LayoutIndex = Math.Clamp(index, 0, Layouts.Count - 1);
         stack.Clear();
-        (Shift, Caps, oneShot, held) = (false, false, Mods.None, Mods.None);
+        (Shift, Caps, oneShot, held, autoShift, autoSpace) = (false, false, Mods.None, Mods.None, false, false);
         Load();
         shownLayer = "";
         EmitLayer();

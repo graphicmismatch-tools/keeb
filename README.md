@@ -4,10 +4,11 @@ An on-screen keyboard where the keyboard itself is data, in the spirit of QMK/VI
 
 - **Typing styles.** Gboard-style keys with long-press popups, flick keys in the Thumbkey/MessagEase/Japanese 12-key style, and swipe typing.
 - **Suggestions.** A suggestion row with autocomplete and autocorrect. Backspace right after an autocorrect undoes it, and new words are learned.
+- **Sentences.** Capitals at the start of a sentence, wherever the text field asks for them. Double space types ". ", and punctuation after a picked suggestion goes before its space.
 - **QMK behaviors.** Layers (MO/TG/TO/OSL), mod-tap, tap-dance, combos, leader sequences, macros, Ctrl/Alt/Meta, arrow keys and F-keys.
 - **Gestures.** Drag on the space bar to move the cursor, and swipe left from backspace to delete whole words.
 - **Languages.** 66 built-in layouts across Latin, Cyrillic, Greek, Hebrew, Arabic, Persian, Urdu, 9 Indic scripts, Thai, Burmese, Khmer, Amharic, Georgian, Armenian, Korean, Japanese and Chinese.
-- **On/off switches.** Every feature can be turned off: suggestions, autocorrect, swipe, flick, long-press, learning, haptics, sound, key preview, space trackpad and behaviors.
+- **On/off switches.** Every feature can be turned off: suggestions, autocorrect, auto-capitalize, smart punctuation, swipe, flick, long-press, learning, haptics, sound, key preview, space trackpad and behaviors.
 - **Privacy.** In password fields, and in fields that ask for no suggestions or no personalized learning, suggestions, swipe and learning are always off, whatever the switches say.
 
 ## Layout of the repo

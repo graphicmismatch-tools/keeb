@@ -48,6 +48,18 @@ public class SwipeTests
     }
 
     [Fact]
+    public void ShiftedSwipeCapitalizesInsteadOfShouting()
+    {
+        var kb = new KeyboardState([Json.BuiltinLayout("qwerty")], new Settings()) { Geometry = Qwerty };
+        kb.CapsHint(true); // sentence start
+        var h = Qwerty.HitTest(Qwerty.Centers['h'])!.Key;
+        var fx = kb.Handle(new(GestureKind.Swipe, 1, h, 0) { Path = PathThrough("helo"), Final = true });
+        Assert.Contains(new SetComposing("Hello"), fx);
+        Assert.Equal("Hello", kb.CurrentSuggestions[0]);
+        Assert.False(kb.Shift);
+    }
+
+    [Fact]
     public void ResampleIsEvenlySpaced()
     {
         var r = Swipe.Resample([new(0, 0), new(10, 0), new(10, 10)], 5);

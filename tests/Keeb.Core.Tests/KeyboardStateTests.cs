@@ -211,4 +211,88 @@ public class KeyboardStateTests
         Do(GestureKind.Tap);
         Assert.Equal("xuUOo", composing);
     }
+
+    [Fact]
+    public void AutoCapsShiftsOnceAndNeverOverridesTheUser()
+    {
+        var kb = New();
+        Assert.Contains(new Redraw(), kb.CapsHint(true));
+        Assert.True(kb.Shift);
+        Assert.Equal("A", Committed(kb.Do(new TextAction("a"))));
+        Assert.False(kb.Shift);
+        kb.CapsHint(false);
+        Assert.Equal("b", Committed(kb.Do(new TextAction("b"))));
+
+        kb.CapsHint(true);
+        kb.CapsHint(false); // cursor moved mid-sentence: the automatic shift goes away
+        Assert.False(kb.Shift);
+
+        kb.Do(new ShiftAction()); // the user's own shift stays
+        kb.CapsHint(false);
+        Assert.True(kb.Shift);
+
+        var off = New();
+        off.Settings = new Settings { AutoCaps = false };
+        off.CapsHint(true);
+        Assert.False(off.Shift);
+    }
+
+    [Fact]
+    public void AutoCapsSkipsComposers()
+    {
+        var kb = New(Json.BuiltinLayout("hi"));
+        kb.CapsHint(true);
+        Assert.NotNull(kb.Composer); // ITRANS: "A" is आ, not a capital
+        Assert.False(kb.Shift);
+    }
+
+    static KeyboardState WithWords() =>
+        new([Layered], new Settings(), l => Dictionary.Parse("hello\t100\nhelp\t50\n", l), _ => null);
+
+    static string Typed(IEnumerable<Effect> fx, string before)
+    {
+        foreach (var e in fx)
+            before = e switch
+            {
+                DeleteText d => before[..^d.Length],
+                Commit c => before + c.Text,
+                _ => before,
+            };
+        return before;
+    }
+
+    [Fact]
+    public void DoubleSpaceTypesAPeriod()
+    {
+        var kb = New(); // no dictionary: letters commit straight away
+        kb.Handle(new(GestureKind.Tap, 1, K(Layered, "a"), 0) { Final = true });
+        string text = Typed(kb.Handle(new(GestureKind.Tap, 1, Space, 100) { Final = true }), "a");
+        text = Typed(kb.Handle(new(GestureKind.Tap, 1, Space, 300) { Final = true }), text);
+        Assert.Equal("a. ", text);
+        text = Typed(kb.Handle(new(GestureKind.Tap, 1, Space, 500) { Final = true }), text);
+        Assert.Equal("a.  ", text); // no second period
+
+        var slow = New();
+        slow.Handle(new(GestureKind.Tap, 1, K(Layered, "a"), 0) { Final = true });
+        slow.Handle(new(GestureKind.Tap, 1, Space, 100) { Final = true });
+        Assert.Equal(" ", Committed(slow.Handle(new(GestureKind.Tap, 1, Space, 5000) { Final = true })));
+    }
+
+    static Key Space => Layered.Layers[0].Rows[0].Keys.First(k => k.Tap is SpaceAction);
+
+    [Fact]
+    public void PunctuationAfterASuggestionTakesItsSpace()
+    {
+        var kb = WithWords();
+        foreach (var c in "hel") kb.Do(new TextAction(c.ToString()));
+        int i = kb.CurrentSuggestions.ToList().IndexOf("hello");
+        string text = Typed(kb.PickSuggestion(i), "");
+        Assert.Equal("hello ", text);
+        text = Typed(kb.Do(new TextAction(".")), text);
+        Assert.Equal("hello. ", text);
+        Assert.Empty(kb.Do(new SpaceAction()).OfType<Commit>()); // the space is already there
+
+        kb.Do(new UtilAction(Util.Paste)); // unknown text now: never delete blindly
+        Assert.DoesNotContain(kb.Do(new TextAction(",")), e => e is DeleteText);
+    }
 }

@@ -26,6 +26,8 @@ public sealed class MainPage : ContentPage
         [Feature.KeyPreview] = ("Key preview", "Show the letter above your finger", "visibility"),
         [Feature.SpaceTrackpad] = ("Space bar cursor", "Slide on space to move the cursor", "arrow_forward"),
         [Feature.Behaviors] = ("Advanced key behaviors", "Mod-tap, tap-dance, combos and leader keys", "layers"),
+        [Feature.AutoCaps] = ("Auto-capitalize", "Capitals at the start of a sentence", "match_case"),
+        [Feature.SmartPunctuation] = ("Smart punctuation", "Double space types a period; punctuation after a suggestion replaces its space", "edit"),
     };
 
     public MainPage()
@@ -104,7 +106,7 @@ public sealed class MainPage : ContentPage
             UI.Divider(),
             Step(2, "Switch to keeb", "Pick it as your keyboard", selected, PickKeyboard),
             UI.Divider(),
-            new Entry { Placeholder = "Try it here" },
+            new Entry { Placeholder = "Try it here", Keyboard = Keyboard.Chat }, // sentence capitals, like a messaging app
             new Entry { Placeholder = "Password field (no suggestions or learning)", IsPassword = true }));
     }
 

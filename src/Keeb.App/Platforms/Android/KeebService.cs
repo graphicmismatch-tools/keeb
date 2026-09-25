@@ -98,6 +98,7 @@ public sealed class KeebService : InputMethodService
         bool numeric = cls is InputTypes.ClassNumber or InputTypes.ClassPhone or InputTypes.ClassDatetime;
         if (numeric && numpad >= 0 && kb.LayoutIndex != numpad) { textLayout = kb.LayoutIndex; Apply(kb.SelectLayout(numpad)); }
         else if (!numeric && kb.LayoutIndex == numpad && textLayout is { } back) { textLayout = null; Apply(kb.SelectLayout(back)); }
+        UpdateCaps();
         handler.RemoveCallbacksAndMessages(null);
         Tick();
     }
@@ -115,7 +116,15 @@ public sealed class KeebService : InputMethodService
         base.OnUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd);
         // ponytail: "was this our own edit?" is one flag per batch; a field that reformats text on its own can slip through.
         if (ignoreNextSelection) { ignoreNextSelection = false; return; }
-        if (kb is not null && (newSelStart != newSelEnd || candidatesStart < 0 || newSelEnd != candidatesEnd)) Apply(kb.Reset());
+        if (kb is not null && (newSelStart != newSelEnd || candidatesStart < 0 || newSelEnd != candidatesEnd)) { Apply(kb.Reset()); UpdateCaps(); }
+    }
+
+    /// <summary>Auto-capitalize: the field says, from its own capitalization flags, whether the cursor wants a capital.</summary>
+    void UpdateCaps()
+    {
+        if (kb is null || editor is null || CurrentInputConnection is not { } ic) return;
+        var mode = ic.GetCursorCapsMode((CapitalizationMode)(int)(editor.InputType & (InputTypes.TextFlagCapCharacters | InputTypes.TextFlagCapWords | InputTypes.TextFlagCapSentences)));
+        Apply(kb.CapsHint(mode != 0));
     }
 
     void Tick()
@@ -223,7 +232,7 @@ public sealed class KeebService : InputMethodService
             }
         }
         ic?.EndBatchEdit();
-        if (edited) ignoreNextSelection = true;
+        if (edited) { ignoreNextSelection = true; UpdateCaps(); }
     }
 
     void Key(Keycode code, MetaKeyStates meta = 0)
