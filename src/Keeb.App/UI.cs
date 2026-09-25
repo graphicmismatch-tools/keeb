@@ -103,5 +103,32 @@ public static class UI
 
     public static void Tap(View v, Action action) => Tap(v, () => { action(); return Task.CompletedTask; });
 
+    /// <summary>
+    /// A themed bottom sheet of choices (the native action sheet ignores the app theme and greys its items).
+    /// Returns the chosen label, or null when dismissed.
+    /// </summary>
+    public static async Task<string?> Choose(INavigation nav, string title, params (string Icon, string Label)[] options)
+    {
+        var done = new TaskCompletionSource<string?>();
+        var list = new VerticalStackLayout { Spacing = 0 };
+        list.Add(new Label { Text = title, FontAttributes = FontAttributes.Bold, FontSize = 18, Margin = new(0, 8, 0, 8) });
+        var sheet = new ContentPage { BackgroundColor = Color.FromRgba(0, 0, 0, 0.5) };
+        async Task Close(string? choice) { if (done.TrySetResult(choice)) await nav.PopModalAsync(false); }
+        foreach (var (icon, label) in options)
+        {
+            var row = Row(label, null, new ContentView(), icon);
+            Tap(row, () => Close(label));
+            list.Add(row);
+        }
+        var card = new Border { StyleClass = ["card"], Padding = new(20, 12, 20, 24), Content = list, VerticalOptions = LayoutOptions.End, Margin = new(8) };
+        var backdrop = new Grid { Children = { card } };
+        Tap(backdrop, () => Close(null));
+        Tap(card, () => { }); // taps on the sheet itself don't dismiss
+        sheet.Content = backdrop;
+        sheet.Disappearing += (_, _) => done.TrySetResult(null); // back button
+        await nav.PushModalAsync(sheet, false);
+        return await done.Task;
+    }
+
     public static Color Hex(string hex) { try { return Color.FromArgb(hex); } catch { return Colors.Transparent; } }
 }

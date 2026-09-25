@@ -196,7 +196,7 @@ public sealed class EditorPage : ContentPage
     {
         var entry = new Entry { Text = value };
         OnDone(entry, set);
-        return new VerticalStackLayout { Children = { new Label { Text = label, FontSize = 12 }, entry } };
+        return new VerticalStackLayout { Children = { UI.Muted(label), entry } };
     }
 
     void OnDone(Entry entry, Action<string> set)

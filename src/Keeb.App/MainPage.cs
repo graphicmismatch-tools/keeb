@@ -139,7 +139,9 @@ public sealed class MainPage : ContentPage
 
     async Task LayoutMenu(string name)
     {
-        var choice = await DisplayActionSheetAsync(name, "Cancel", Store.IsUserLayout(name) ? "Delete" : null, "Edit", "Duplicate", "Export");
+        (string, string)[] options = [("edit", "Edit"), ("layers", "Duplicate"), ("ios_share", "Export")];
+        if (Store.IsUserLayout(name)) options = [.. options, ("delete", "Delete")];
+        var choice = await UI.Choose(Navigation, name, options);
         switch (choice)
         {
             case "Edit": await Navigation.PushAsync(new EditorPage(name)); break;
