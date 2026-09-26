@@ -260,4 +260,33 @@ public class LearnedSuggestionTests
         Assert.True(d.Contains("good")); // listed: stays, just unlearned
         Assert.False(d.Forget("goodness")); // never learned
     }
+
+    [Fact]
+    public void TrieWalkFindsExactlyWhatAFullScanFinds()
+    {
+        var de = Json.BuiltinDictionary("de")!;
+        var geo = new Geometry(Json.BuiltinLayout("qwertz"), "base", 400, 200);
+        var adjacent = geo.Adjacent;
+        var rnd = new Random(3);
+        var words = de.All.Select(w => w.Word).ToList();
+        for (int n = 0; n < 100; n++)
+        {
+            var w = Words.Lower(words[rnd.Next(words.Count)], "de").ToCharArray().ToList();
+            for (int e = rnd.Next(1, 3); e > 0 && w.Count > 1; e--) // one or two typos
+            {
+                int i = rnd.Next(w.Count - 1);
+                switch (rnd.Next(4))
+                {
+                    case 0: w[i] = (char)('a' + rnd.Next(26)); break;
+                    case 1: w.RemoveAt(i); break;
+                    case 2: w.Insert(i, (char)('a' + rnd.Next(26))); break;
+                    default: (w[i], w[i + 1]) = (w[i + 1], w[i]); break;
+                }
+            }
+            var typed = new string([.. w]);
+            var scan = de.Entries.Where(x => Dictionary.Distance(typed, x.Lower, adjacent, 2) <= 2).Select(x => x.Lower).ToHashSet();
+            var walk = de.Near(typed, 2, geo.AdjacentFolded).Where(x => Dictionary.Distance(typed, x.Lower, adjacent, 2) <= 2).Select(x => x.Lower).ToHashSet();
+            Assert.True(scan.SetEquals(walk), $"{typed}: scan {string.Join(",", scan.Except(walk))} walk {string.Join(",", walk.Except(scan))}");
+        }
+    }
 }

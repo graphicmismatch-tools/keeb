@@ -182,6 +182,66 @@ public sealed class Dictionary
     internal IEnumerable<(string Word, string Lower, string Folded, long Freq)> Entries =>
         spelling.Select(kv => (kv.Value, kv.Key, folded[kv.Key], FrequencyOf(kv.Key)));
 
+    /// <summary>
+    /// The entries whose folded form is within <paramref name="max"/> of the folded typed word, walking the trie and
+    /// skipping every subtree that can't get there. The distance here is a lower bound of Distance (any mismatch
+    /// 0.5 for letters that may be neighbors (all of them without <paramref name="adjacentFolded"/>) and 1 otherwise, accents
+    /// free, transposition 0.7), so nothing Distance would accept is missed; callers compute the exact one.
+    /// </summary>
+    internal List<(string Word, string Lower, string Folded, long Freq)> Near(string typed, float max, Func<char, char, bool>? adjacentFolded = null)
+    {
+        var t = Words.Fold(typed, Language);
+        int n = t.Length;
+        var found = new List<(string, string, string, long)>();
+        // One row per depth, reused: the walk is depth-first. A word can't be longer than typed + max.
+        var rows = new float[n + (int)max + 2][];
+        for (int d = 0; d < rows.Length; d++) rows[d] = new float[n + 1];
+        for (int j = 0; j <= n; j++) rows[0][j] = j;
+        Visit(root, 0, float.PositiveInfinity, '\0');
+        return found;
+
+        void Visit(Node node, int depth, float aboveMin, char last)
+        {
+            var row = rows[depth];
+            float rowMin = float.PositiveInfinity;
+            for (int j = 0; j <= n; j++) rowMin = Math.Min(rowMin, row[j]);
+            if (node.Words is not null && row[n] <= max)
+                foreach (var lower in node.Words) found.Add((spelling[lower], lower, folded[lower], FrequencyOf(lower)));
+            // A child's cells build on this row (+0.5 or more) and, through a transposition, the row above (+0.7):
+            // once neither can reach max, nothing below can.
+            if (node.Kids is null || depth + 1 >= rows.Length || (rowMin > max && aboveMin + 0.7f > max)) return;
+            var above = depth > 0 ? rows[depth - 1] : null;
+            var next = rows[depth + 1];
+            foreach (var (c, kid) in node.Kids)
+            {
+                next[0] = row[0] + 1;
+                for (int j = 1; j <= n; j++)
+                {
+                    float sub = t[j - 1] == c ? 0 : adjacentFolded is null || adjacentFolded(t[j - 1], c) ? 0.5f : 1;
+                    float v = Math.Min(Math.Min(row[j] + 1, next[j - 1] + 1), row[j - 1] + sub);
+                    if (above is not null && j > 1 && t[j - 1] == last && t[j - 2] == c) v = Math.Min(v, above[j - 2] + 0.7f);
+                    next[j] = v;
+                }
+                Visit(kid, depth + 1, rowMin, c);
+            }
+        }
+    }
+
+    /// <summary>The entries whose folded form starts with one of these letters (swipe: the letters near the path's start).</summary>
+    internal IEnumerable<(string Word, string Lower, string Folded, long Freq)> StartingWith(IEnumerable<char> firsts)
+    {
+        foreach (char c in firsts)
+        {
+            if (root.Kids is null || !root.Kids.TryGetValue(c, out var start)) continue;
+            var stack = new Stack<Node>([start]);
+            while (stack.TryPop(out var node))
+            {
+                if (node.Words is not null) foreach (var lower in node.Words) yield return (spelling[lower], lower, folded[lower], FrequencyOf(lower));
+                if (node.Kids is not null) foreach (var k in node.Kids.Values) stack.Push(k);
+            }
+        }
+    }
+
     /// <summary>Words that start with the prefix, ignoring case and accents, most frequent first.</summary>
     public List<(string Word, long Freq)> Complete(string prefix, int max = 10)
     {

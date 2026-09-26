@@ -17,12 +17,12 @@ public static class Swipe
         var starts = Near(geometry, path[0]);
         var ends = Near(geometry, path[^1]);
 
-        // ponytail: linear scan of the pruned word list; move to a trie beam search if it's too slow on big dictionaries.
+        // ponytail: scores every word that starts near the path's start; a trie beam search if 1M-word lists get slow.
         var scored = new List<(string Word, double Score)>();
         var ideal = new List<Point>();
-        foreach (var (word, _, folded, freq) in dictionary.Entries)
+        foreach (var (word, _, folded, freq) in dictionary.StartingWith(starts))
         {
-            if (folded.Length < 2 || !starts.Contains(folded[0]) || !ends.Contains(folded[^1])) continue;
+            if (folded.Length < 2 || !ends.Contains(folded[^1])) continue;
             ideal.Clear();
             char prev = '\0';
             bool ok = true;

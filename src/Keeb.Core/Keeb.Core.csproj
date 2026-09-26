@@ -14,4 +14,8 @@
     <EmbeddedResource Include="Composers/*.json" LogicalName="Composers/%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Keeb.Core.Tests" />
+  </ItemGroup>
+
 </Project>

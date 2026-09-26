@@ -124,4 +124,13 @@ public sealed class Geometry
     }
 
     public bool Adjacent(char a, char b) => Neighbors.TryGetValue(a, out var n) && n.Contains(b);
+
+    HashSet<(char, char)>? foldedPairs;
+    /// <summary>
+    /// Adjacent with accents dropped: true when some keys that fold to a and b touch (ü next to p makes u, p adjacent).
+    /// Where Adjacent(x, y) holds, AdjacentFolded(Fold(x), Fold(y)) does too, so a distance built on it never overestimates.
+    /// </summary>
+    public bool AdjacentFolded(char a, char b) => (foldedPairs ??= [.. Neighbors.SelectMany(kv => kv.Value.Select(n => (F(kv.Key), F(n))))]).Contains((a, b));
+
+    static char F(char c) => Words.Fold(c.ToString()) is [var f, ..] ? f : c;
 }

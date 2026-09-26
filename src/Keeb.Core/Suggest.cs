@@ -10,6 +10,8 @@ public sealed class Suggest(Dictionary dictionary)
     /// <summary>Key adjacency for the edit distance; set it from the live Geometry.</summary>
     public Func<char, char, bool>? Adjacent { get => adjacent; set { adjacent = value; memo = null; } }
     Func<char, char, bool>? adjacent;
+    /// <summary>Adjacency of accent-free letters (Geometry.AdjacentFolded): lets the trie walk skip more.</summary>
+    public Func<char, char, bool>? AdjacentFolded { get; set; }
     /// <summary>Share of the candidates' probability mass the best correction needs before autocorrect applies it.</summary>
     public float Threshold { get; set; } = 0.6f;
     /// <summary>Weighted edit distance past which a word is not a correction candidate.</summary>
@@ -27,9 +29,8 @@ public sealed class Suggest(Dictionary dictionary)
     {
         if (memo is var (t, v, cached) && t == typed && v == Dictionary.Version) return cached;
         var lower = Words.Lower(typed, Lang);
-        // ponytail: linear scan of the word list; switch to a trie walk with a distance bound for 1M-word dictionaries.
         var list = new List<(string, float, double)>();
-        foreach (var (word, wordLower, _, f) in Dictionary.Entries)
+        foreach (var (word, wordLower, _, f) in Dictionary.Near(lower, MaxDistance, AdjacentFolded)) // a trie walk: only words that can be close
         {
             if (Math.Abs(word.Length - lower.Length) > MaxDistance) continue;
             float dist = Dictionary.Distance(lower, wordLower, Adjacent, MaxDistance);

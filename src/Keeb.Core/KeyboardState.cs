@@ -125,7 +125,7 @@ public sealed class KeyboardState
             if (fieldKind != FieldKind.Text) Effective.Autocorrect = Effective.SmartPunctuation = Effective.Predictions = false; // "john@" isn't a typo
             behaviors.Enabled = Effective.Behaviors;
             Suggest = SuggestFor(Layout.Language); // BilingualWith may have changed
-            if (Suggest is not null) Suggest.Adjacent = geometry is null ? null : geometry.Adjacent;
+            WireAdjacency();
         }
     }
 
@@ -133,7 +133,7 @@ public sealed class KeyboardState
     public Geometry? Geometry
     {
         get => geometry;
-        set { geometry = value; if (Suggest is not null) Suggest.Adjacent = value is null ? null : value.Adjacent; }
+        set { geometry = value; WireAdjacency(); }
     }
 
     // ---- Inputs ----
@@ -445,8 +445,15 @@ public sealed class KeyboardState
         try { Composer = IComposer.Create(Layout.Composer, Layout.Language, Dict, Conv); }
         catch (Exception e) when (e is ArgumentException or FileNotFoundException) { Composer = null; } // a missing table must not kill the keyboard
         Suggest = SuggestFor(Layout.Language);
-        if (Suggest is not null) Suggest.Adjacent = geometry is null ? null : geometry.Adjacent;
+        WireAdjacency();
         behaviors = new Behaviors(Layout) { Enabled = Effective.Behaviors };
+    }
+
+    void WireAdjacency()
+    {
+        if (Suggest is null) return;
+        Suggest.Adjacent = geometry is null ? null : geometry.Adjacent;
+        Suggest.AdjacentFolded = geometry is null ? null : geometry.AdjacentFolded;
     }
 
     Dictionary? Dict(string name) => dictionaries.GetOrAdd(name, n => new(() => loadDictionary(n))).Value;
