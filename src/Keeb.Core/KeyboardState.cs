@@ -88,6 +88,8 @@ public sealed class KeyboardState
     public Mods Mods => oneShot | held;
     /// <summary>QMK Caps Word: capitals until the word ends (space, enter or punctuation other than _ and -).</summary>
     public bool CapsWord { get; private set; }
+    /// <summary>Incognito (Util.Incognito): nothing is learned and no copies are kept, until it's toggled off.</summary>
+    public bool Incognito { get; private set; }
     /// <summary>A dynamic macro is being recorded.</summary>
     public bool Recording => recording is not null;
     public Settings Effective { get; private set; }
@@ -119,6 +121,7 @@ public sealed class KeyboardState
         {
             settings = value;
             Effective = value.Effective(sensitive);
+            if (Incognito) Effective.Learning = Effective.Clipboard = false;
             if (fieldKind != FieldKind.Text) Effective.Autocorrect = Effective.SmartPunctuation = Effective.Predictions = false; // "john@" isn't a typo
             behaviors.Enabled = Effective.Behaviors;
             Suggest = SuggestFor(Layout.Language); // BilingualWith may have changed
@@ -284,7 +287,7 @@ public sealed class KeyboardState
     /// </summary>
     public void AddClip(string text, long ms)
     {
-        if (!settings.Clipboard || string.IsNullOrWhiteSpace(text)) return;
+        if (!settings.Clipboard || Incognito || string.IsNullOrWhiteSpace(text)) return;
         clips.RemoveAll(c => c.Text == text || ms - c.Ms >= ClipMs);
         clips.Insert(0, (text, ms));
         if (clips.Count > ClipLimit) clips.RemoveRange(ClipLimit, clips.Count - ClipLimit);
@@ -372,7 +375,7 @@ public sealed class KeyboardState
         CapsLockAction => "⇪",
         BackspaceAction => "⌫",
         EnterAction => "⏎",
-        SpaceAction => Layout.Name, // like Gboard: the space bar says which layout is active
+        SpaceAction => Incognito ? "🕶 " + Layout.Name : Layout.Name, // like Gboard: the space bar says which layout is active
         LayerAction l => l.Target,
         NextLayoutAction => "🌐",
         ToggleFeatureAction f => f.Feature.ToString(),
@@ -431,7 +434,7 @@ public sealed class KeyboardState
         Util.DeleteWord => "⌫ word", Util.DeleteWordForward => "word ⌦", Util.CapsWord => "Caps word", Util.ToggleCase => "Aa",
         Util.Repeat => "Repeat", Util.MacroRecord => "Rec", Util.MacroPlay => "Play", Util.MediaPlayPause => "⏯",
         Util.MediaNext => "⏭", Util.MediaPrevious => "⏮", Util.VolumeUp => "Vol+", Util.VolumeDown => "Vol−", Util.VolumeMute => "Mute",
-        Util.HideKeyboard => "Hide", Util.SwitchKeyboard => "IME", Util.OpenSettings => "Settings", Util.Clipboard => "Clips",
+        Util.HideKeyboard => "Hide", Util.SwitchKeyboard => "IME", Util.OpenSettings => "Settings", Util.Clipboard => "Clips", Util.Incognito => "🕶",
         _ => u.ToString(),
     };
 
@@ -581,6 +584,7 @@ public sealed class KeyboardState
         switch (u)
         {
             case Util.CapsWord: CapsWord = !CapsWord; fx.Add(new Redraw()); break;
+            case Util.Incognito: Incognito = !Incognito; Settings = settings; fx.Add(new Redraw()); break;
             case Util.Repeat: if (lastAction is { } again) Act(again); break;
             case Util.MacroRecord:
                 // One slot, like QMK's. Saved with the settings so it survives restarts, except when recorded in a

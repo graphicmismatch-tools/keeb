@@ -540,4 +540,22 @@ public class KeyboardStateTests
         Assert.Equal("Be right back", kb.CurrentSuggestions[0]); // follows a capital, e.g. from auto-caps
         Assert.False(kb.Suggest!.Dictionary.Contains("be right back")); // a phrase isn't learned as a word
     }
+
+    [Fact]
+    public void IncognitoLearnsNothingUntilOff()
+    {
+        var dict = Dictionary.Parse("hello\t10\n", "en");
+        var kb = new KeyboardState([Layered], new Settings(), _ => dict, _ => null);
+        kb.Do(new UtilAction(Util.Incognito));
+        Assert.StartsWith("🕶", kb.LabelFor(new SpaceAction()));
+        foreach (var c in "zorblax") kb.Do(new TextAction(c.ToString()));
+        kb.Do(new SpaceAction());
+        kb.AddClip("secret", 0);
+        Assert.False(dict.Contains("zorblax"));
+        Assert.DoesNotContain(kb.Do(new UtilAction(Util.Clipboard)), e => e is Suggestions { Words.Count: > 0 });
+        kb.StartInput(false); // a new field: still incognito
+        Assert.False(kb.Effective.Learning);
+        kb.Do(new UtilAction(Util.Incognito));
+        Assert.True(kb.Effective.Learning);
+    }
 }

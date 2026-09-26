@@ -611,7 +611,13 @@
               }
             },
             {
-              "width": 2,
+              "tap": {
+                "type": "util",
+                "util": "Incognito"
+              }
+            },
+            {
+              "width": 1,
               "tap": {
                 "type": "space"
               }

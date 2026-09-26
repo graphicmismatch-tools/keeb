@@ -139,6 +139,7 @@ Action types are `text`, `keycode`, `shift`, `capslock`, `backspace`, `enter`, `
 | `@hex` `@leader` `@convert` `@kana` `@none` | Unicode hex entry, leader key, kanji/hanzi convert, the ゛゜小 key, nothing |
 | `@cut` `@copy` `@paste` `@pasteplain` `@selectall` `@undo` `@redo` `@find` | editing (QMK `KC_CUT`, `KC_COPY`, `KC_PSTE`, `KC_UNDO`, `KC_AGIN`, `KC_FIND`) |
 | `@clipboard` | clipboard history: your last 20 copies in the suggestion row, kept in memory for an hour |
+| `@incognito` | nothing is learned and no copies are kept until you tap it again; the space bar shows 🕶 |
 | `@wordleft` `@wordright` `@deleteword` `@deletewordforward` | move or delete by word |
 | `@capsword` | QMK Caps Word: capitals until the word ends |
 | `@togglecase` | cycle the selection, or the word before the cursor: lower → UPPER → Title |
@@ -153,7 +154,7 @@ In JSON, a utility is `{ "type": "util", "util": "Copy" }`.
 
 The built-in layouts have two utility layers:
 - **nav**: open it by long-pressing **?123**, or from the second symbols page. It has arrows, Home/End, PgUp/PgDn, undo/redo, word jumps, select all, cut, copy, paste, delete word, Caps Word and case toggle.
-- **tools**: open it from nav. It has media and volume keys, Repeat, macro record and play, find, plain-text paste, clipboard history, switching keyboards, hiding the keyboard, and settings.
+- **tools**: open it from nav. It has media and volume keys, Repeat, macro record and play, find, plain-text paste, clipboard history, incognito, switching keyboards, hiding the keyboard, and settings.
 
 ### Flick angles
 
