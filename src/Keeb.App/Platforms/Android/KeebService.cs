@@ -204,6 +204,12 @@ public sealed class KeebService : InputMethodService
 
     public override bool OnKeyUp(Keycode keyCode, KeyEvent? e) => ate.Remove(keyCode) || base.OnKeyUp(keyCode, e);
 
+    /// <summary>
+    /// Never the full-screen text box Android uses in landscape by default: the app stays visible above the keys,
+    /// which take under half the height there.
+    /// </summary>
+    public override bool OnEvaluateFullscreenMode() => false;
+
     /// <summary>Android hides the keys while a physical keyboard is attached; composers still need their candidate strip.</summary>
     public override bool OnEvaluateInputViewShown() => base.OnEvaluateInputViewShown() || kb?.Composer is not null;
 
