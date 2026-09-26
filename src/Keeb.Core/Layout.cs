@@ -299,6 +299,8 @@ public enum Util
     Clipboard,
     // No learning and no clipboard history until toggled off
     Incognito,
+    // Cycle Settings.OneHanded: off → left → right
+    OneHanded,
 }
 
 /// <summary>QMK semantics. MO: active while held. TG: toggle. TO: switch, clearing the stack. OSL: for the next key only.</summary>

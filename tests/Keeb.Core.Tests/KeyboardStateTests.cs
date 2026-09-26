@@ -558,6 +558,14 @@ public class KeyboardStateTests
     }
 
     [Fact]
+    public void OneHandedKeyCyclesOffLeftRightAndSaves()
+    {
+        var kb = new KeyboardState([Layered], new Settings(), _ => null, _ => null);
+        var sides = Enumerable.Range(0, 3).Select(_ => Assert.Single(kb.Do(ActionSyntax.Parse("@onehanded")).OfType<SettingsChanged>()).Settings.OneHanded);
+        Assert.Equal([Hand.Left, Hand.Right, Hand.Off], sides);
+    }
+
+    [Fact]
     public void IncognitoLearnsNothingUntilOff()
     {
         var dict = Dictionary.Parse("hello\t10\n", "en");

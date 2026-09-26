@@ -14,7 +14,7 @@ public static class ActionSyntax
         "@key:Left", "@key:Tab", "@key:Esc", "@mod:Ctrl", "@mod:Alt", "@toggle:Swipe", "@macro:a|b", "@hex", "@leader",
         "@convert", "@kana", "@none",
         "@cut", "@copy", "@paste", "@selectall", "@undo", "@redo", "@wordleft", "@wordright", "@deleteword", "@capsword",
-        "@togglecase", "@repeat", "@macrorecord", "@macroplay", "@mediaplaypause", "@volumeup", "@hidekeyboard",
+        "@togglecase", "@repeat", "@macrorecord", "@macroplay", "@mediaplaypause", "@volumeup", "@hidekeyboard", "@onehanded",
     ];
 
     public static KeyAction Parse(string s)

@@ -439,7 +439,7 @@ public sealed class KeyboardState
         Util.DeleteWord => "⌫ word", Util.DeleteWordForward => "word ⌦", Util.CapsWord => "Caps word", Util.ToggleCase => "Aa",
         Util.Repeat => "Repeat", Util.MacroRecord => "Rec", Util.MacroPlay => "Play", Util.MediaPlayPause => "⏯",
         Util.MediaNext => "⏭", Util.MediaPrevious => "⏮", Util.VolumeUp => "Vol+", Util.VolumeDown => "Vol−", Util.VolumeMute => "Mute",
-        Util.HideKeyboard => "Hide", Util.SwitchKeyboard => "IME", Util.OpenSettings => "Settings", Util.Clipboard => "Clips", Util.Incognito => "🕶",
+        Util.HideKeyboard => "Hide", Util.SwitchKeyboard => "IME", Util.OpenSettings => "Settings", Util.Clipboard => "Clips", Util.Incognito => "🕶", Util.OneHanded => "✋",
         _ => u.ToString(),
     };
 
@@ -601,6 +601,11 @@ public sealed class KeyboardState
         {
             case Util.CapsWord: CapsWord = !CapsWord; fx.Add(new Redraw()); break;
             case Util.Incognito: Incognito = !Incognito; fx.Add(new Redraw()); break;
+            case Util.OneHanded:
+                settings.OneHanded = (Hand)(((int)settings.OneHanded + 1) % 3);
+                Settings = settings;
+                fx.Add(new SettingsChanged(settings));
+                break;
             case Util.Repeat: if (lastAction is { } again) Act(again); break;
             case Util.MacroRecord:
                 // One slot, like QMK's. Saved with the settings so it survives restarts, except when recorded in a

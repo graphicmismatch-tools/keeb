@@ -142,6 +142,7 @@ Action types are `text`, `keycode`, `shift`, `capslock`, `backspace`, `enter`, `
 | `@cut` `@copy` `@paste` `@pasteplain` `@selectall` `@undo` `@redo` `@find` | editing (QMK `KC_CUT`, `KC_COPY`, `KC_PSTE`, `KC_UNDO`, `KC_AGIN`, `KC_FIND`) |
 | `@clipboard` | clipboard history: your last 20 copies in the suggestion row, kept in memory for an hour |
 | `@incognito` | nothing is learned and no copies are kept until you tap it again or the keyboard restarts; the space bar shows 🕶 |
+| `@onehanded` | cycle one-handed mode: off → left → right (saved, like the setting) |
 | `@wordleft` `@wordright` `@deleteword` `@deletewordforward` | move or delete by word |
 | `@capsword` | QMK Caps Word: capitals until the word ends |
 | `@togglecase` | cycle the selection, or the word before the cursor: lower → UPPER → Title |
@@ -156,7 +157,7 @@ In JSON, a utility is `{ "type": "util", "util": "Copy" }`.
 
 The built-in layouts have two utility layers:
 - **nav**: open it by long-pressing **?123**, or from the second symbols page. It has arrows, Home/End, PgUp/PgDn, undo/redo, word jumps, select all, cut, copy, paste, delete word, Caps Word and case toggle.
-- **tools**: open it from nav. It has media and volume keys, Repeat, macro record and play, find, plain-text paste, clipboard history, incognito, switching keyboards, hiding the keyboard, and settings.
+- **tools**: open it from nav. It has media and volume keys, Repeat, macro record and play, find, plain-text paste, clipboard history, incognito, one-handed mode, switching keyboards, hiding the keyboard, and settings.
 
 ### Flick angles
 
@@ -172,7 +173,7 @@ The editor uses the same short form: `N=45-135 E=315-45 S=225-315 W=135-225`.
 
 ## One-handed and split
 
-**Settings → Look → One-handed** (Off, Left, Right) shrinks the keys to **One-handed width** of the screen (0.5 to 1, default 0.8) against that side. Touches in the empty strip beside them type nothing.
+**Settings → Look → One-handed** (Off, Left, Right) shrinks the keys to **One-handed width** of the screen (0.5 to 1, default 0.8) against that side. Touches in the empty strip beside them type nothing. The ✋ key on the **tools** layer (`@onehanded`) cycles Off, Left and Right from the keyboard.
 
 **Settings → Look → Split keyboard** (Off, Landscape, Always) opens a gap of **Split gap** key widths (default 2) in the middle of every row. A key goes to the half its center is in, and a wide key across the middle, like the space bar, stretches over the gap. Both work with every layout, including your own.
 
