@@ -70,8 +70,8 @@ public sealed class KeebService : InputMethodService
         var layouts = store.EnabledLayouts(settings).Select(l => Emoji.Expand(l, CanDraw)).ToList();
         // Number/phone fields jump to the numpad even when it isn't in the globe cycle.
         if (layouts.All(l => l.Name != "numpad") && store.Layout("numpad") is { } numpad) layouts.Add(numpad);
-        var current = kb?.Layout.Name;
-        kb = new KeyboardState(layouts, settings, store.Dictionary, store.Conversion);
+        var (current, incognito) = (kb?.Layout.Name, kb?.Incognito == true);
+        kb = new KeyboardState(layouts, settings, store.Dictionary, store.Conversion) { Incognito = incognito }; // a settings change mustn't end it
         Task.Run(kb.Preload); // the other layouts' dictionaries, so switching to one doesn't stall the keys
         if (layouts.FindIndex(l => l.Name == current) is var keep and > 0) kb.SelectLayout(keep); // stay on the layout in use
         drawable.KeyLabel = kb.LabelFor;

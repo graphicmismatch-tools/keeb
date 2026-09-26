@@ -526,6 +526,22 @@ public class KeyboardStateTests
         pw.Do(new UtilAction(Util.MacroRecord));
         Assert.Empty(pw.Settings.Macro); // typed in a password field: never saved
         Assert.Equal("s", Committed(pw.Do(new UtilAction(Util.MacroPlay)))); // but still plays
+
+        // Started in a password field, stopped in a normal one: still never saved.
+        var across = new KeyboardState([Layered], new Settings(), _ => null, _ => null);
+        across.StartInput(inputIsSensitive: true);
+        across.Do(new UtilAction(Util.MacroRecord));
+        across.Do(new TextAction("p"));
+        across.StartInput(inputIsSensitive: false);
+        across.Do(new TextAction("x"));
+        across.Do(new UtilAction(Util.MacroRecord));
+        Assert.Empty(across.Settings.Macro);
+
+        var incognito = new KeyboardState([Layered], new Settings(), _ => null, _ => null) { Incognito = true };
+        incognito.Do(new UtilAction(Util.MacroRecord));
+        incognito.Do(new TextAction("i"));
+        incognito.Do(new UtilAction(Util.MacroRecord));
+        Assert.Empty(incognito.Settings.Macro);
     }
 
     [Fact]
@@ -557,5 +573,14 @@ public class KeyboardStateTests
         Assert.False(kb.Effective.Learning);
         kb.Do(new UtilAction(Util.Incognito));
         Assert.True(kb.Effective.Learning);
+    }
+
+    [Fact]
+    public void AShortcutKeyIsNotAutocorrected()
+    {
+        var settings = new Settings { Shortcuts = { ["brb"] = "be right back" } };
+        var kb = new KeyboardState([Layered], settings, l => Dictionary.Parse("bra\t1000\nbrb\t0\n", l), _ => null);
+        foreach (var c in "brb") kb.Do(new TextAction(c.ToString()));
+        Assert.Equal("brb ", Committed(kb.Do(new SpaceAction())));
     }
 }

@@ -139,12 +139,12 @@ Action types are `text`, `keycode`, `shift`, `capslock`, `backspace`, `enter`, `
 | `@hex` `@leader` `@convert` `@kana` `@none` | Unicode hex entry, leader key, kanji/hanzi convert, the ゛゜小 key, nothing |
 | `@cut` `@copy` `@paste` `@pasteplain` `@selectall` `@undo` `@redo` `@find` | editing (QMK `KC_CUT`, `KC_COPY`, `KC_PSTE`, `KC_UNDO`, `KC_AGIN`, `KC_FIND`) |
 | `@clipboard` | clipboard history: your last 20 copies in the suggestion row, kept in memory for an hour |
-| `@incognito` | nothing is learned and no copies are kept until you tap it again; the space bar shows 🕶 |
+| `@incognito` | nothing is learned and no copies are kept until you tap it again or the keyboard restarts; the space bar shows 🕶 |
 | `@wordleft` `@wordright` `@deleteword` `@deletewordforward` | move or delete by word |
 | `@capsword` | QMK Caps Word: capitals until the word ends |
 | `@togglecase` | cycle the selection, or the word before the cursor: lower → UPPER → Title |
 | `@repeat` | QMK Repeat Key: do the last key again |
-| `@macrorecord` `@macroplay` | QMK dynamic macro: record keys, then replay them. The macro is kept across restarts, unless it was recorded in a password field |
+| `@macrorecord` `@macroplay` | QMK dynamic macro: record keys, then replay them. The macro is kept across restarts, unless any of it was recorded in a password field or incognito |
 | `@mediaplaypause` `@medianext` `@mediaprevious` `@volumeup` `@volumedown` `@volumemute` | media keys |
 | `@hidekeyboard` `@switchkeyboard` `@opensettings` | hide keeb, go back to the previous keyboard, open settings |
 | `@modtap:@mo:nav:200` | a behavior: tap types the key, holding for 200 ms or more gives the hold action |

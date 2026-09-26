@@ -88,8 +88,13 @@ public sealed class KeyboardState
     public Mods Mods => oneShot | held;
     /// <summary>QMK Caps Word: capitals until the word ends (space, enter or punctuation other than _ and -).</summary>
     public bool CapsWord { get; private set; }
-    /// <summary>Incognito (Util.Incognito): nothing is learned and no copies are kept, until it's toggled off.</summary>
-    public bool Incognito { get; private set; }
+    /// <summary>
+    /// Incognito (Util.Incognito): nothing is learned and no copies are kept, until it's toggled off. The shell carries
+    /// it over when it rebuilds the keyboard state after a settings change.
+    /// </summary>
+    public bool Incognito { get => incognito; set { incognito = value; Settings = settings; } }
+    bool incognito;
+    bool recordedPrivately; // part of the macro being recorded was typed in a password field or incognito
     /// <summary>A dynamic macro is being recorded.</summary>
     public bool Recording => recording is not null;
     public Settings Effective { get; private set; }
@@ -525,7 +530,11 @@ public sealed class KeyboardState
         if (!keepsPredictions) predicted = false;
 
         if (CapsWord && EndsCapsWord(action)) { CapsWord = false; fx.Add(new Redraw()); }
-        if (recording is not null && action is not UtilAction { Util: Util.MacroRecord or Util.MacroPlay }) recording.Add(action);
+        if (recording is not null && action is not UtilAction { Util: Util.MacroRecord or Util.MacroPlay })
+        {
+            recording.Add(action);
+            recordedPrivately |= sensitive || Incognito;
+        }
         if (action is not (UtilAction { Util: Util.Repeat or Util.MacroRecord or Util.MacroPlay } or LayerAction or ShiftAction
             or CapsLockAction or ModifierAction or NoneAction or LeaderAction or ToggleFeatureAction or NextLayoutAction))
             lastAction = action;
@@ -591,16 +600,16 @@ public sealed class KeyboardState
         switch (u)
         {
             case Util.CapsWord: CapsWord = !CapsWord; fx.Add(new Redraw()); break;
-            case Util.Incognito: Incognito = !Incognito; Settings = settings; fx.Add(new Redraw()); break;
+            case Util.Incognito: Incognito = !Incognito; fx.Add(new Redraw()); break;
             case Util.Repeat: if (lastAction is { } again) Act(again); break;
             case Util.MacroRecord:
                 // One slot, like QMK's. Saved with the settings so it survives restarts, except when recorded in a
                 // password field: that one lives in memory only (settings go to cloud backup).
-                if (recording is null) recording = [];
+                if (recording is null) (recording, recordedPrivately) = ([], false);
                 else
                 {
                     (macro, recording) = (recording, null);
-                    settings.Macro = sensitive ? [] : [.. macro.Select(ActionSyntax.Format)];
+                    settings.Macro = recordedPrivately ? [] : [.. macro.Select(ActionSyntax.Format)];
                     fx.Add(new SettingsChanged(settings));
                 }
                 fx.Add(new Redraw());
@@ -687,7 +696,7 @@ public sealed class KeyboardState
         // so tapping after "hello" in "hello world" and typing " big" gives "hello big world".
         bool reopened = spaceFollows;
         spaceFollows = false;
-        var final = reopened ? word : Suggest!.WordEnded(word, Effective.Autocorrect && !swiped);
+        var final = reopened ? word : Suggest!.WordEnded(word, Effective.Autocorrect && !swiped && ShortcutFor(word) is null); // "brb" stays brb
         if (reopened) Suggest?.ForgetRevert();
         Learn(final);
         CommitWord(final);
@@ -771,6 +780,10 @@ public sealed class KeyboardState
         predicted = next.Count > 0;
     }
 
+    /// <summary>The text shortcut's phrase for a typed word (any case), or null.</summary>
+    string? ShortcutFor(string w) =>
+        settings.Shortcuts.FirstOrDefault(kv => Words.Lower(kv.Key, Layout.Language) == Words.Lower(w, Layout.Language)).Value is { Length: > 0 } p ? p : null;
+
     void UpdateSuggestions()
     {
         if (!Effective.Suggestions || Suggest is null || word.Length == 0) { SetSuggestions([]); return; }
@@ -782,12 +795,12 @@ public sealed class KeyboardState
             if (highlight < 0) { list.Insert(0, fix); highlight = 0; if (list.Count > 3) list.RemoveAt(3); }
         }
         // A text shortcut offers its phrase first: "brb" → "be right back".
-        if (settings.Shortcuts.FirstOrDefault(kv => Words.Lower(kv.Key, Layout.Language) == Words.Lower(word, Layout.Language)).Value is { Length: > 0 } phrase)
+        if (ShortcutFor(word) is { } phrase)
         {
             if (char.IsUpper(word[0])) phrase = Words.Upper(phrase[..1], Layout.Language) + phrase[1..]; // "Brb" at a sentence start
             list.Remove(phrase);
             list.Insert(0, phrase);
-            if (highlight >= 0) highlight = list.IndexOf(Suggest.Correction(word) ?? "");
+            highlight = -1; // space keeps a shortcut key as typed, so nothing is the autocorrect pick
             if (list.Count > 3) list.RemoveAt(3);
         }
         // An English word that names an emoji offers it last: "pizza" 🍕.
