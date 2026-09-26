@@ -70,9 +70,9 @@ public sealed class KeebService : InputMethodService
         var layouts = store.EnabledLayouts(settings).Select(l => Emoji.Expand(l, CanDraw)).ToList();
         // Number/phone fields jump to the numpad even when it isn't in the globe cycle.
         if (layouts.All(l => l.Name != "numpad") && store.Layout("numpad") is { } numpad) layouts.Add(numpad);
-        // ponytail: dictionaries load on the UI thread on first use of a language (Mozc ja ~1-2 s); move to a Task if it janks.
         var current = kb?.Layout.Name;
         kb = new KeyboardState(layouts, settings, store.Dictionary, store.Conversion);
+        Task.Run(kb.Preload); // the other layouts' dictionaries, so switching to one doesn't stall the keys
         if (layouts.FindIndex(l => l.Name == current) is var keep and > 0) kb.SelectLayout(keep); // stay on the layout in use
         drawable.KeyLabel = kb.LabelFor;
         drawable.ActionLabel = kb.LabelFor;

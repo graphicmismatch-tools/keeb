@@ -490,4 +490,15 @@ public class KeyboardStateTests
         var th = new KeyboardState([Json.BuiltinLayout("th")], new Settings(), l => Dictionary.Parse("ภาษา\t1\n", l), _ => null);
         Assert.Empty(th.Resume("ภาษาไทย", false)); // no spaces between words: no word to reopen
     }
+
+    [Fact]
+    public void PreloadLoadsEachDictionaryOnce()
+    {
+        int loads = 0;
+        var kb = new KeyboardState([Layered, Json.BuiltinLayout("qwertz")], new Settings(),
+            l => { Interlocked.Increment(ref loads); Thread.Sleep(20); return Dictionary.Parse("x\t1\n", l); }, _ => null);
+        Parallel.Invoke(kb.Preload, kb.Preload, () => kb.Do(new NextLayoutAction()));
+        Assert.Equal(2, loads); // en and de, however many threads asked
+        Assert.Equal("qwertz", kb.Layout.Name);
+    }
 }

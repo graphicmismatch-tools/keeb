@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Keeb.Core.Composers;
 
 namespace Keeb.Core;
@@ -48,8 +49,9 @@ public sealed class KeyboardState
     readonly Func<string, Dictionary?> loadDictionary;
     readonly Func<string, ConversionDictionary?> loadConversion;
     // Loaded once per name and shared (Suggest, T9, conversion), so learning survives layout switches.
-    readonly Dictionary<string, Dictionary?> dictionaries = [];
-    readonly Dictionary<string, ConversionDictionary?> conversions = [];
+    // Thread-safe and loaded once each, so Preload can warm them in the background while the keyboard is used.
+    readonly ConcurrentDictionary<string, Lazy<Dictionary?>> dictionaries = new();
+    readonly ConcurrentDictionary<string, Lazy<ConversionDictionary?>> conversions = new();
     readonly Dictionary<string, Suggest?> suggestCache = [];
     readonly List<(string Id, LayerMode Mode)> stack = [];
     List<Effect> fx = [];
@@ -443,8 +445,23 @@ public sealed class KeyboardState
         behaviors = new Behaviors(Layout) { Enabled = Effective.Behaviors };
     }
 
-    Dictionary? Dict(string name) => dictionaries.TryGetValue(name, out var d) ? d : dictionaries[name] = loadDictionary(name);
-    ConversionDictionary? Conv(string name) => conversions.TryGetValue(name, out var d) ? d : conversions[name] = loadConversion(name);
+    Dictionary? Dict(string name) => dictionaries.GetOrAdd(name, n => new(() => loadDictionary(n))).Value;
+    ConversionDictionary? Conv(string name) => conversions.GetOrAdd(name, n => new(() => loadConversion(n))).Value;
+
+    /// <summary>
+    /// Loads every layout's dictionaries (and its composer's), for a background thread: switching to a language
+    /// (Japanese's is 1-2 s) then doesn't stall the keys. Only the loaders run here; the state is untouched.
+    /// </summary>
+    public void Preload()
+    {
+        foreach (var layout in Layouts)
+        {
+            Dict(Words.PrimaryTag(layout.Language));
+            try { IComposer.Create(layout.Composer, layout.Language, Dict, Conv); }
+            catch (Exception e) when (e is ArgumentException or FileNotFoundException) { }
+        }
+        if (settings.BilingualWith is { } other) Dict(Words.PrimaryTag(other));
+    }
 
     Suggest? SuggestFor(string language)
     {
