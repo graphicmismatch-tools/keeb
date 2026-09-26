@@ -25,6 +25,7 @@ public sealed class EditorPage : ContentPage
     // Drag state.
     CPoint? downAt;
     bool dragging;
+    (Key Key, float StartWidth, float Unit, float StartX)? resizing; // dragging the selected key's right edge
 
     public EditorPage(string name)
     {
@@ -37,9 +38,24 @@ public sealed class EditorPage : ContentPage
 
         preview = new GraphicsView { Drawable = drawable, HeightRequest = 280 };
         preview.SizeChanged += (_, _) => Redraw();
-        preview.StartInteraction += (_, e) => { downAt = P(e.Touches[0]); dragging = false; };
+        preview.StartInteraction += (_, e) =>
+        {
+            (downAt, dragging) = (P(e.Touches[0]), false);
+            if (!UsesPortrait && selected is { } sel && drawable.Geometry is { } geo && geo.Keys.FirstOrDefault(b => b.Key == sel) is { } box
+                && OnRightEdge(box.Rect, downAt.Value))
+            {
+                undo.Push(Json.Save(layout));
+                resizing = (sel, sel.Width, geo.Unit, downAt.Value.X);
+            }
+        };
         preview.DragInteraction += (_, e) =>
         {
+            if (resizing is { } rs)
+            {
+                rs.Key.Width = LayoutEdit.ResizeWidth(rs.StartWidth, (P(e.Touches[0]).X - rs.StartX) / rs.Unit);
+                Redraw();
+                return;
+            }
             if (downAt is not { } start || drawable.Geometry?.HitTest(start) is not { } box) return;
             var at = P(e.Touches[0]);
             if (!dragging && (at - start).Length < 12) return;
@@ -49,13 +65,21 @@ public sealed class EditorPage : ContentPage
         };
         preview.EndInteraction += (_, e) =>
         {
+            if (resizing is { } rs)
+            {
+                if (rs.Key.Width == rs.StartWidth) undo.Pop(); // a tap on the handle changed nothing
+                (resizing, downAt) = (null, null);
+                Select(rs.Key); // refresh the Width field
+                Redraw();
+                return;
+            }
             var at = P(e.Touches[0]);
             if (dragging && drawable.Dragging is { } drag) Drop(drag.Key, at);
             else if (drawable.Geometry?.HitTest(at) is { } box) Select(box.Key);
             (downAt, dragging, drawable.Dragging) = (null, false, null);
             Redraw();
         };
-        preview.CancelInteraction += (_, _) => { (downAt, dragging, drawable.Dragging) = (null, false, null); Redraw(); };
+        preview.CancelInteraction += (_, _) => { (downAt, dragging, drawable.Dragging, resizing) = (null, false, null, null); Redraw(); };
 
         layers.SelectedIndexChanged += (_, _) =>
         {
@@ -138,6 +162,9 @@ public sealed class EditorPage : ContentPage
         layers.SelectedItem = layerId;
     }
 
+    /// <summary>The selected key's resize handle: its right edge, a finger's width either side.</summary>
+    static bool OnRightEdge(Keeb.Core.Rect r, CPoint p) => MathF.Abs(p.X - (r.X + r.W)) <= MathF.Max(14, r.W * 0.2f) && p.Y >= r.Y && p.Y < r.Y + r.H;
+
     void Drop(Key key, CPoint at)
     {
         if (UsesPortrait || drawable.Geometry?.HitTest(at) is not { } target || target.Key == key) return;
@@ -162,7 +189,7 @@ public sealed class EditorPage : ContentPage
         if (landscape) inspector.Add(Btn("Use portrait keys in landscape", () => { Change(() => LayoutEdit.RemoveLandscape(layout, layerId)); Select(null); }));
         if (key is null || Locate(key) is not var (row, _))
         {
-            inspector.Add(new Label { Text = "Tap a key to edit it. Drag a key to move it.\n\nActions: plain text types itself; " + string.Join("  ", ActionSyntax.Examples) });
+            inspector.Add(new Label { Text = "Tap a key to edit it. Drag a key to move it, or the selected key's right edge to change its width.\n\nActions: plain text types itself; " + string.Join("  ", ActionSyntax.Examples) });
             inspector.Add(Btn("+ row at bottom", () => Change(() => Layer.Rows.Add(new Row { Keys = [Key.Plain("a")] }))));
             return;
         }

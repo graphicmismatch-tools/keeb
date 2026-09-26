@@ -23,6 +23,12 @@ public static class LayoutEdit
         return true;
     }
 
+    /// <summary>
+    /// A key's width after dragging its right edge by <paramref name="dragUnits"/> key units from <paramref name="startWidth"/>,
+    /// snapped to quarter units and kept between 0.25 and 20. Both editors' resize handles use it.
+    /// </summary>
+    public static float ResizeWidth(float startWidth, float dragUnits) => Math.Clamp(MathF.Round((startWidth + dragUnits) * 4) / 4, 0.25f, 20);
+
     /// <summary>Moves a key to the end of a row (dropping onto a row's empty space).</summary>
     public static bool MoveToRow(Layer layer, Key key, int row)
     {

@@ -89,7 +89,7 @@ They're all in `src/Keeb.App/Platforms/Android/Resources/`. For Play, `store/ico
 ## Layout files
 
 A layout is JSON. You can edit it in three places:
-- **On the phone**, in the visual editor: tap a key to edit it, drag a key to move it. It also has a JSON page.
+- **On the phone**, in the visual editor: tap a key to edit it, drag a key to move it, and drag the selected key's right edge (the accent bar) to change its width in quarter-key steps. It also has a JSON page.
 - **In a browser**, with the VIA-style desktop/web editor kept in its own repo, [keeb-editor](https://github.com/graphicmismatch/keeb-editor). Download the result and import it on the phone.
 - **By hand**, then import the file.
 

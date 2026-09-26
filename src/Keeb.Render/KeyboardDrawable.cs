@@ -84,6 +84,9 @@ public sealed class KeyboardDrawable : IDrawable
             canvas.StrokeColor = C(theme.Accent);
             canvas.StrokeSize = 2;
             canvas.DrawRoundedRectangle(rect, Radius);
+            // The editor's resize handle: drag the right edge to change the width.
+            canvas.FillColor = C(theme.Accent);
+            canvas.FillRoundedRectangle(rect.Right - 3, rect.Center.Y - rect.Height * 0.2f, 6, rect.Height * 0.4f, 3);
         }
         rect = Inset(rect, layout.PaddingFor(key, Padding)); // label, icon and hints sit inside the padding
 

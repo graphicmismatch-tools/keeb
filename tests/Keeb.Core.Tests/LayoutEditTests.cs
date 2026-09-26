@@ -108,3 +108,14 @@ public class LayoutEditTests
         Assert.All(all, a => Assert.True(kb.LabelFor(a).Length > 0 || a is SpaceAction or NoneAction, a.ToString()));
     }
 }
+
+public class ResizeTests
+{
+    [Theory]
+    [InlineData(1, 0.6f, 1.5f)]   // snaps to quarters
+    [InlineData(1, 0.1f, 1f)]     // a small wobble keeps the width
+    [InlineData(1.5f, -5, 0.25f)] // never narrower than a quarter
+    [InlineData(19, 5, 20f)]      // or wider than 20
+    public void ResizeWidthSnapsAndClamps(float start, float drag, float expected) =>
+        Assert.Equal(expected, LayoutEdit.ResizeWidth(start, drag));
+}
