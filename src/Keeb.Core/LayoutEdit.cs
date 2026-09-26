@@ -119,6 +119,7 @@ public static class LayoutEdit
             };
         }
         for (int i = 0; i < layout.Combos.Count; i++) layout.Combos[i] = layout.Combos[i] with { Action = M(layout.Combos[i].Action) };
+        for (int i = 0; i < layout.Chords.Count; i++) layout.Chords[i] = layout.Chords[i] with { Action = M(layout.Chords[i].Action) };
         for (int i = 0; i < layout.Leaders.Count; i++) layout.Leaders[i] = layout.Leaders[i] with { Action = M(layout.Leaders[i].Action) };
     }
 }

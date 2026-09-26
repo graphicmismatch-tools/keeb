@@ -19,6 +19,13 @@ public sealed record TapDance(List<KeyAction> Actions, int WindowMs = 250) : Key
 /// <summary>All Keys (by Key.Name) pressed within WindowMs of each other fire Action instead.</summary>
 public sealed record Combo(List<string> Keys, KeyAction Action, int WindowMs = 60);
 
+/// <summary>
+/// Chorded typing: the keys (by Key.Name) held together, in any order and rolled or not, fire Action when the last
+/// of them is lifted. A key in any chord only types through chords; alone it types its own one-key chord, else its tap.
+/// Unlike combos these are always on, since a chord layout can't type without them.
+/// </summary>
+public sealed record Chord(List<string> Keys, KeyAction Action);
+
 /// <summary>After a LeaderAction, typing Sequence fires Action.</summary>
 public sealed record LeaderSequence(string Sequence, KeyAction Action);
 
@@ -43,6 +50,7 @@ public sealed class Behaviors(Layout layout)
         public required Key Key;
         public required long DownMs;
         public bool Consumed;      // swallowed by a combo
+        public bool Chord;         // part of the chord being pressed
         public ModTap? ModTap;     // pending mod-tap
         public bool Holding;       // mod-tap past its term
         public KeyAction? MoHold;  // plain MO layer key
@@ -52,6 +60,8 @@ public sealed class Behaviors(Layout layout)
     (Key Key, TapDance Dance, int Count, long LastMs)? dance;
     string? leader;
     long leaderMs;
+    readonly HashSet<string> chordKeys = [.. layout.Chords.SelectMany(c => c.Keys)];
+    readonly HashSet<string> chord = [];
 
     public bool LeaderActive => leader is not null;
 
@@ -65,6 +75,7 @@ public sealed class Behaviors(Layout layout)
 
         var entry = new Held { Key = key, DownMs = ms };
         held[pointer] = entry;
+        if (chordKeys.Contains(key.Name)) { entry.Chord = true; chord.Add(key.Name); return steps; }
 
         if (Enabled && layout.Combos.Count > 0)
         {
@@ -95,6 +106,13 @@ public sealed class Behaviors(Layout layout)
     public List<Step> Release(int pointer, Key key, KeyAction resolved, long ms)
     {
         if (!held.Remove(pointer, out var h)) return resolved is NoneAction ? [] : [new(StepKind.Do, resolved)];
+        if (h.Chord)
+        {
+            if (held.Values.Any(o => o.Chord)) return []; // the chord ends when its last key is lifted
+            var hit = layout.Chords.Find(c => chord.SetEquals(c.Keys))?.Action ?? (chord.Count == 1 ? resolved : new NoneAction());
+            chord.Clear();
+            return hit is NoneAction ? [] : [new(StepKind.Do, hit)];
+        }
         if (h.Consumed) return [];
         if (h.MoHold is { } mo) return [new(StepKind.HoldOff, mo)];
         if (h.ModTap is { } mt)

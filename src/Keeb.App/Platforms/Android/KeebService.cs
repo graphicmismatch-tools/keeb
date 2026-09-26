@@ -467,6 +467,7 @@ public sealed class KeebService : InputMethodService
 
     // ---- Accessibility (TalkBack) ----
 
+    // ponytail: one pointer, so TalkBack can't type chords (braille, chord-en); custom actions per chord if it's asked for.
     const int AccessPointer = 1000; // a pointer id no finger uses
 
     /// <summary>The index in Geometry.Keys of the key at a point in view pixels.</summary>

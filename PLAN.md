@@ -8,13 +8,15 @@ https://claude.ai/artifact/Wo86u2yMFTECeMS8CKt8mn
 ## Where things stand
 
 A survey compared keeb with Gboard, SwiftKey, HeliBoard, FlorisBoard and Unexpected Keyboard and found 23 gaps.
-19 are done (commits `87ac113` … `dbbbdd4`, 22 commits after `2fe7520`). 492 tests pass.
+19 are done (commits `87ac113` … `dbbbdd4`, 22 commits after `2fe7520`). 505 tests pass.
 
 Done, one line each (details in `git log`):
 - Auto-caps and smart punctuation, TalkBack (every key is an accessibility node), keyboard height, next-word
   predictions (bundled pairs for 24 languages), physical keyboards through the layout's composer.
 - Emoji picker, clipboard history, reopening a word to fix it, email/URL field keys, forgetting single learned words,
   backup/restore, system spell checker, vibration/click tuning.
+- One-handed and split (`Settings.OneHanded`/`Split`, laid out in `Geometry`); chorded typing (`Layout.Chords`,
+  resolved in `Behaviors`), with the braille and chord-en layouts.
 - Background dictionary loading, trie-pruned corrections, incognito key, persistent macros, no landscape extract
   view, text shortcuts.
 - Bugs fixed on the way: bilingual learning never saved; reopened-word space; backup of a fresh install; macro
@@ -90,14 +92,12 @@ Gotchas that cost time:
    source; check licenses before bundling.
 5. **Emoji recents and search.** Recents: a generated first page updated in memory (or saved in settings). Search:
    type into the suggestion strip while on the emoji layer, matching `Emoji.Entry.Name`.
-6. **One-handed and split layouts.** `Settings.OneHanded` (left/right/off) shrinking and offsetting `Geometry`; split
-   as layout data (`"split": true` or split layers).
-7. **Spell checker picks up new learned words.** It loads them once per process (`KeebSpellChecker.For`); reload when
+6. **Spell checker picks up new learned words.** It loads them once per process (`KeebSpellChecker.For`); reload when
    `Store.Stamp` changes.
-8. **Hardware keyboard with a composer** shows the full soft keyboard (`OnEvaluateInputViewShown`); a candidate-only
+7. **Hardware keyboard with a composer** shows the full soft keyboard (`OnEvaluateInputViewShown`); a candidate-only
    strip would be better. Auto-caps is off for all composer layouts, including Vietnamese Telex, which could allow it.
-9. **Swipe on huge imports.** A 200k-word list swipes in ~30 ms on desktop. A trie beam search in `Swipe.Decode`.
-10. **Memory.** Every enabled language loads at start and again after any settings change; PSS measured 131–205 MB
+8. **Swipe on huge imports.** A 200k-word list swipes in ~30 ms on desktop. A trie beam search in `Swipe.Decode`.
+9. **Memory.** Every enabled language loads at start and again after any settings change; PSS measured 131–205 MB
     across runs and couldn't be isolated. Measure properly before optimizing (`dumpsys meminfo dev.keeb.app:ime`).
 
 ## Waiting on the owner
@@ -111,5 +111,5 @@ Gotchas that cost time:
 
 ## Still on the README roadmap
 
-Chorded input (GKOS, ASETNIOP), braille, 8VIM, Plover steno; kanji conversion segment editing and SKK okuri-ari.
+Chorded input beyond braille and chord-en (GKOS, grade 2 braille), 8VIM, Plover steno; chords under TalkBack; kanji conversion segment editing and SKK okuri-ari.
 Out of scope by the owner's choice: Dasher, handwriting, voice.

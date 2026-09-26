@@ -55,6 +55,7 @@ public static class Json
         foreach (var (k, v) in layout.Accents) merged.Accents[k] = v;
         merged.Combos.AddRange(layout.Combos);
         merged.Leaders.AddRange(layout.Leaders);
+        merged.Chords.AddRange(layout.Chords);
         merged.Base = null;
         return merged;
 

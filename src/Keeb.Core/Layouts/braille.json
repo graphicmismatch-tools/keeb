@@ -1,0 +1,531 @@
+{
+  "name": "braille",
+  "language": "en",
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        {
+          "height": 3,
+          "keys": [
+            {
+              "id": "d3",
+              "label": "3",
+              "tap": {
+                "type": "none"
+              }
+            },
+            {
+              "id": "d2",
+              "label": "2",
+              "tap": {
+                "type": "none"
+              }
+            },
+            {
+              "id": "d1",
+              "label": "1",
+              "tap": {
+                "type": "none"
+              }
+            },
+            {
+              "width": 0.5,
+              "tap": {
+                "type": "none"
+              }
+            },
+            {
+              "id": "d4",
+              "label": "4",
+              "tap": {
+                "type": "none"
+              }
+            },
+            {
+              "id": "d5",
+              "label": "5",
+              "tap": {
+                "type": "none"
+              }
+            },
+            {
+              "id": "d6",
+              "label": "6",
+              "tap": {
+                "type": "none"
+              }
+            }
+          ]
+        },
+        {
+          "keys": [
+            {
+              "width": 1.5,
+              "tap": {
+                "type": "shift"
+              }
+            },
+            {
+              "label": "?123",
+              "width": 1.5,
+              "tap": {
+                "type": "layer",
+                "mode": "TO",
+                "target": "nums"
+              }
+            },
+            {
+              "tap": {
+                "type": "nextLayout"
+              }
+            },
+            {
+              "width": 4,
+              "tap": {
+                "type": "space"
+              }
+            },
+            {
+              "width": 1.5,
+              "tap": {
+                "type": "backspace"
+              }
+            },
+            {
+              "width": 1.5,
+              "tap": {
+                "type": "enter"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nums",
+      "rows": [
+        "1234567890",
+        "@#$%&*()/",
+        "+-=_\"'!?:;",
+        {
+          "keys": [
+            {
+              "width": 1.5,
+              "tap": {
+                "type": "shift"
+              }
+            },
+            {
+              "label": "⠿",
+              "width": 1.5,
+              "tap": {
+                "type": "layer",
+                "mode": "TO",
+                "target": "base"
+              }
+            },
+            {
+              "tap": {
+                "type": "nextLayout"
+              }
+            },
+            {
+              "width": 4,
+              "tap": {
+                "type": "space"
+              }
+            },
+            {
+              "width": 1.5,
+              "tap": {
+                "type": "backspace"
+              }
+            },
+            {
+              "width": 1.5,
+              "tap": {
+                "type": "enter"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "chords": [
+    {
+      "keys": [
+        "d1"
+      ],
+      "action": {
+        "type": "text",
+        "text": "a"
+      }
+    },
+    {
+      "keys": [
+        "d1",
+        "d2"
+      ],
+      "action": {
+        "type": "text",
+        "text": "b"
+      }
+    },
+    {
+      "keys": [
+        "d1",
+        "d4"
+      ],
+      "action": {
+        "type": "text",
+        "text": "c"
+      }
+    },
+    {
+      "keys": [
+        "d1",
+        "d4",
+        "d5"
+      ],
+      "action": {
+        "type": "text",
+        "text": "d"
+      }
+    },
+    {
+      "keys": [
+        "d1",
+        "d5"
+      ],
+      "action": {
+        "type": "text",
+        "text": "e"
+      }
+    },
+    {
+      "keys": [
+        "d1",
+        "d2",
+        "d4"
+      ],
+      "action": {
+        "type": "text",
+        "text": "f"
+      }
+    },
+    {
+      "keys": [
+        "d1",
+        "d2",
+        "d4",
+        "d5"
+      ],
+      "action": {
+        "type": "text",
+        "text": "g"
+      }
+    },
+    {
+      "keys": [
+        "d1",
+        "d2",
+        "d5"
+      ],
+      "action": {
+        "type": "text",
+        "text": "h"
+      }
+    },
+    {
+      "keys": [
+        "d2",
+        "d4"
+      ],
+      "action": {
+        "type": "text",
+        "text": "i"
+      }
+    },
+    {
+      "keys": [
+        "d2",
+        "d4",
+        "d5"
+      ],
+      "action": {
+        "type": "text",
+        "text": "j"
+      }
+    },
+    {
+      "keys": [
+        "d1",
+        "d3"
+      ],
+      "action": {
+        "type": "text",
+        "text": "k"
+      }
+    },
+    {
+      "keys": [
+        "d1",
+        "d2",
+        "d3"
+      ],
+      "action": {
+        "type": "text",
+        "text": "l"
+      }
+    },
+    {
+      "keys": [
+        "d1",
+        "d3",
+        "d4"
+      ],
+      "action": {
+        "type": "text",
+        "text": "m"
+      }
+    },
+    {
+      "keys": [
+        "d1",
+        "d3",
+        "d4",
+        "d5"
+      ],
+      "action": {
+        "type": "text",
+        "text": "n"
+      }
+    },
+    {
+      "keys": [
+        "d1",
+        "d3",
+        "d5"
+      ],
+      "action": {
+        "type": "text",
+        "text": "o"
+      }
+    },
+    {
+      "keys": [
+        "d1",
+        "d2",
+        "d3",
+        "d4"
+      ],
+      "action": {
+        "type": "text",
+        "text": "p"
+      }
+    },
+    {
+      "keys": [
+        "d1",
+        "d2",
+        "d3",
+        "d4",
+        "d5"
+      ],
+      "action": {
+        "type": "text",
+        "text": "q"
+      }
+    },
+    {
+      "keys": [
+        "d1",
+        "d2",
+        "d3",
+        "d5"
+      ],
+      "action": {
+        "type": "text",
+        "text": "r"
+      }
+    },
+    {
+      "keys": [
+        "d2",
+        "d3",
+        "d4"
+      ],
+      "action": {
+        "type": "text",
+        "text": "s"
+      }
+    },
+    {
+      "keys": [
+        "d2",
+        "d3",
+        "d4",
+        "d5"
+      ],
+      "action": {
+        "type": "text",
+        "text": "t"
+      }
+    },
+    {
+      "keys": [
+        "d1",
+        "d3",
+        "d6"
+      ],
+      "action": {
+        "type": "text",
+        "text": "u"
+      }
+    },
+    {
+      "keys": [
+        "d1",
+        "d2",
+        "d3",
+        "d6"
+      ],
+      "action": {
+        "type": "text",
+        "text": "v"
+      }
+    },
+    {
+      "keys": [
+        "d2",
+        "d4",
+        "d5",
+        "d6"
+      ],
+      "action": {
+        "type": "text",
+        "text": "w"
+      }
+    },
+    {
+      "keys": [
+        "d1",
+        "d3",
+        "d4",
+        "d6"
+      ],
+      "action": {
+        "type": "text",
+        "text": "x"
+      }
+    },
+    {
+      "keys": [
+        "d1",
+        "d3",
+        "d4",
+        "d5",
+        "d6"
+      ],
+      "action": {
+        "type": "text",
+        "text": "y"
+      }
+    },
+    {
+      "keys": [
+        "d1",
+        "d3",
+        "d5",
+        "d6"
+      ],
+      "action": {
+        "type": "text",
+        "text": "z"
+      }
+    },
+    {
+      "keys": [
+        "d2"
+      ],
+      "action": {
+        "type": "text",
+        "text": ","
+      }
+    },
+    {
+      "keys": [
+        "d2",
+        "d5",
+        "d6"
+      ],
+      "action": {
+        "type": "text",
+        "text": "."
+      }
+    },
+    {
+      "keys": [
+        "d2",
+        "d3",
+        "d6"
+      ],
+      "action": {
+        "type": "text",
+        "text": "?"
+      }
+    },
+    {
+      "keys": [
+        "d2",
+        "d3",
+        "d5"
+      ],
+      "action": {
+        "type": "text",
+        "text": "!"
+      }
+    },
+    {
+      "keys": [
+        "d3"
+      ],
+      "action": {
+        "type": "text",
+        "text": "'"
+      }
+    },
+    {
+      "keys": [
+        "d3",
+        "d6"
+      ],
+      "action": {
+        "type": "text",
+        "text": "-"
+      }
+    },
+    {
+      "keys": [
+        "d2",
+        "d3"
+      ],
+      "action": {
+        "type": "text",
+        "text": ";"
+      }
+    },
+    {
+      "keys": [
+        "d2",
+        "d5"
+      ],
+      "action": {
+        "type": "text",
+        "text": ":"
+      }
+    }
+  ]
+}

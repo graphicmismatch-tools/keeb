@@ -131,3 +131,71 @@ public class BehaviorTests
         Assert.Empty(b.Press(2, K("k"), 10));
     }
 }
+
+public class ChordTests
+{
+    static readonly Layout Braille = Json.BuiltinLayout("braille");
+    static Key D(int n) => Braille.Layers[0].Rows[0].Keys.First(k => k.Id == $"d{n}");
+    static Step Do(string s) => new(StepKind.Do, new TextAction(s));
+
+    [Fact]
+    public void ChordFiresWhenTheLastKeyIsLifted()
+    {
+        var b = new Behaviors(Braille);
+        Assert.Empty(b.Press(1, D(1), 0));
+        Assert.Empty(b.Press(2, D(2), 30));
+        Assert.Empty(b.Release(2, D(2), D(2).Tap, 90));
+        Assert.Equal([Do("b")], b.Release(1, D(1), D(1).Tap, 100));
+        b.Press(1, D(1), 200); // one key alone: its own chord
+        Assert.Equal([Do("a")], b.Release(1, D(1), D(1).Tap, 250));
+    }
+
+    [Fact]
+    public void RolledChordIsEveryKeyHeldAtSomePoint()
+    {
+        var b = new Behaviors(Braille);
+        b.Press(1, D(1), 0); b.Press(2, D(5), 10);
+        Assert.Empty(b.Release(1, D(1), D(1).Tap, 20));
+        b.Press(3, D(4), 30);
+        Assert.Empty(b.Release(2, D(5), D(5).Tap, 40));
+        Assert.Equal([Do("d")], b.Release(3, D(4), D(4).Tap, 50)); // 145
+    }
+
+    [Fact]
+    public void UnknownChordTypesNothingAndBrailleCoversTheAlphabet()
+    {
+        var b = new Behaviors(Braille);
+        b.Press(1, D(4), 0); // dot 4 alone isn't a letter
+        Assert.Empty(b.Release(1, D(4), D(4).Tap, 50));
+        Assert.Empty(Braille.Validate());
+        var typed = Braille.Chords.Select(c => ((TextAction)c.Action).Text).ToHashSet();
+        Assert.All("abcdefghijklmnopqrstuvwxyz", c => Assert.Contains(c.ToString(), typed));
+        Assert.Equal(Braille.Chords.Count, Braille.Chords.Select(c => string.Join("", c.Keys.Order())).Distinct().Count());
+    }
+
+    [Fact]
+    public void ChordTypesThroughTheKeyboardWithShift()
+    {
+        var kb = new KeyboardState([Braille], new Settings { Suggestions = false });
+        kb.StartInput(false);
+        kb.Do(new ShiftAction());
+        kb.Handle(new Gesture(GestureKind.Press, 1, D(1), 0));
+        kb.Handle(new Gesture(GestureKind.Press, 2, D(2), 10));
+        kb.Handle(new Gesture(GestureKind.Tap, 1, D(1), 50) { Final = true });
+        var fx = kb.Handle(new Gesture(GestureKind.Tap, 2, D(2), 60) { Final = true });
+        Assert.Contains(fx, e => e is Commit { Text: "B" } || e is SetComposing { Text: "B" });
+    }
+}
+
+public class ChordEnTests
+{
+    [Fact]
+    public void EightKeysAndTheirPairsTypeTheAlphabet()
+    {
+        var l = Json.BuiltinLayout("chord-en");
+        var singles = l.Layers[0].Rows[0].Keys.Select(k => k.Tap).OfType<TextAction>().Select(t => t.Text);
+        var typed = singles.Concat(l.Chords.Select(c => ((TextAction)c.Action).Text)).ToHashSet();
+        Assert.All("abcdefghijklmnopqrstuvwxyz", c => Assert.Contains(c.ToString(), typed));
+        Assert.All(l.Chords, c => Assert.Equal(2, c.Keys.Count));
+    }
+}

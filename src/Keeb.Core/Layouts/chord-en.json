@@ -1,0 +1,444 @@
+{
+  "name": "chord-en",
+  "language": "en",
+  "layers": [
+    {
+      "id": "base",
+      "rows": [
+        {
+          "height": 3,
+          "keys": [
+            {
+              "tap": {
+                "type": "text",
+                "text": "a"
+              }
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "s"
+              }
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "e"
+              }
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "t"
+              }
+            },
+            {
+              "width": 0.5,
+              "tap": {
+                "type": "none"
+              }
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "n"
+              }
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "i"
+              }
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "o"
+              }
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "r"
+              }
+            }
+          ]
+        },
+        {
+          "keys": [
+            {
+              "width": 1.5,
+              "tap": {
+                "type": "shift"
+              }
+            },
+            {
+              "label": "?123",
+              "width": 1.5,
+              "tap": {
+                "type": "layer",
+                "mode": "TO",
+                "target": "nums"
+              }
+            },
+            {
+              "tap": {
+                "type": "nextLayout"
+              }
+            },
+            {
+              "width": 4,
+              "tap": {
+                "type": "space"
+              }
+            },
+            {
+              "width": 1.5,
+              "tap": {
+                "type": "backspace"
+              }
+            },
+            {
+              "width": 1.5,
+              "tap": {
+                "type": "enter"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nums",
+      "rows": [
+        "1234567890",
+        "@#$%&*()/",
+        "+-=_\"'!?:;",
+        {
+          "keys": [
+            {
+              "width": 1.5,
+              "tap": {
+                "type": "shift"
+              }
+            },
+            {
+              "label": "abc",
+              "width": 1.5,
+              "tap": {
+                "type": "layer",
+                "mode": "TO",
+                "target": "base"
+              }
+            },
+            {
+              "tap": {
+                "type": "nextLayout"
+              }
+            },
+            {
+              "width": 4,
+              "tap": {
+                "type": "space"
+              }
+            },
+            {
+              "width": 1.5,
+              "tap": {
+                "type": "backspace"
+              }
+            },
+            {
+              "width": 1.5,
+              "tap": {
+                "type": "enter"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "chords": [
+    {
+      "keys": [
+        "a",
+        "s"
+      ],
+      "action": {
+        "type": "text",
+        "text": "w"
+      }
+    },
+    {
+      "keys": [
+        "a",
+        "e"
+      ],
+      "action": {
+        "type": "text",
+        "text": "x"
+      }
+    },
+    {
+      "keys": [
+        "a",
+        "t"
+      ],
+      "action": {
+        "type": "text",
+        "text": "q"
+      }
+    },
+    {
+      "keys": [
+        "s",
+        "e"
+      ],
+      "action": {
+        "type": "text",
+        "text": "d"
+      }
+    },
+    {
+      "keys": [
+        "s",
+        "t"
+      ],
+      "action": {
+        "type": "text",
+        "text": "c"
+      }
+    },
+    {
+      "keys": [
+        "e",
+        "t"
+      ],
+      "action": {
+        "type": "text",
+        "text": "f"
+      }
+    },
+    {
+      "keys": [
+        "n",
+        "i"
+      ],
+      "action": {
+        "type": "text",
+        "text": "h"
+      }
+    },
+    {
+      "keys": [
+        "n",
+        "o"
+      ],
+      "action": {
+        "type": "text",
+        "text": "u"
+      }
+    },
+    {
+      "keys": [
+        "n",
+        "r"
+      ],
+      "action": {
+        "type": "text",
+        "text": "m"
+      }
+    },
+    {
+      "keys": [
+        "i",
+        "o"
+      ],
+      "action": {
+        "type": "text",
+        "text": "l"
+      }
+    },
+    {
+      "keys": [
+        "i",
+        "r"
+      ],
+      "action": {
+        "type": "text",
+        "text": "k"
+      }
+    },
+    {
+      "keys": [
+        "o",
+        "r"
+      ],
+      "action": {
+        "type": "text",
+        "text": "p"
+      }
+    },
+    {
+      "keys": [
+        "t",
+        "n"
+      ],
+      "action": {
+        "type": "text",
+        "text": "b"
+      }
+    },
+    {
+      "keys": [
+        "t",
+        "i"
+      ],
+      "action": {
+        "type": "text",
+        "text": "v"
+      }
+    },
+    {
+      "keys": [
+        "t",
+        "o"
+      ],
+      "action": {
+        "type": "text",
+        "text": "g"
+      }
+    },
+    {
+      "keys": [
+        "t",
+        "r"
+      ],
+      "action": {
+        "type": "text",
+        "text": "y"
+      }
+    },
+    {
+      "keys": [
+        "e",
+        "n"
+      ],
+      "action": {
+        "type": "text",
+        "text": "j"
+      }
+    },
+    {
+      "keys": [
+        "e",
+        "i"
+      ],
+      "action": {
+        "type": "text",
+        "text": ","
+      }
+    },
+    {
+      "keys": [
+        "e",
+        "o"
+      ],
+      "action": {
+        "type": "text",
+        "text": "-"
+      }
+    },
+    {
+      "keys": [
+        "e",
+        "r"
+      ],
+      "action": {
+        "type": "text",
+        "text": "'"
+      }
+    },
+    {
+      "keys": [
+        "s",
+        "n"
+      ],
+      "action": {
+        "type": "text",
+        "text": "z"
+      }
+    },
+    {
+      "keys": [
+        "s",
+        "i"
+      ],
+      "action": {
+        "type": "text",
+        "text": "."
+      }
+    },
+    {
+      "keys": [
+        "s",
+        "o"
+      ],
+      "action": {
+        "type": "text",
+        "text": ";"
+      }
+    },
+    {
+      "keys": [
+        "s",
+        "r"
+      ],
+      "action": {
+        "type": "text",
+        "text": "?"
+      }
+    },
+    {
+      "keys": [
+        "a",
+        "n"
+      ],
+      "action": {
+        "type": "text",
+        "text": "!"
+      }
+    },
+    {
+      "keys": [
+        "a",
+        "i"
+      ],
+      "action": {
+        "type": "text",
+        "text": "("
+      }
+    },
+    {
+      "keys": [
+        "a",
+        "o"
+      ],
+      "action": {
+        "type": "text",
+        "text": ")"
+      }
+    },
+    {
+      "keys": [
+        "a",
+        "r"
+      ],
+      "action": {
+        "type": "text",
+        "text": ":"
+      }
+    }
+  ]
+}

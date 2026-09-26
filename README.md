@@ -9,8 +9,9 @@ An on-screen keyboard where the keyboard itself is data, in the spirit of QMK/VI
 - **Emoji.** Every emoji your phone can draw, a category at a time, with skin tones on long-press. Open it by long-pressing 🌐. In English, a word that names an emoji offers it in the suggestion row ("pizza" gives 🍕).
 - **Email and web fields.** The comma key types `@` in email fields and `/` in web address fields, and autocorrect, smart punctuation and predictions stay off there.
 - **One-handed and split.** Shrink the keys to one side for a thumb, or split them into two halves (always, or only sideways). **Settings → Look**.
+- **Chorded typing.** Braille 6-dot typing, and an easy 8-key chord layout: hold keys together, and the chord types when the last finger lifts.
 - **Gestures.** Drag on the space bar to move the cursor, and swipe left from backspace to delete whole words.
-- **Languages.** 66 built-in layouts across Latin, Cyrillic, Greek, Hebrew, Arabic, Persian, Urdu, 9 Indic scripts, Thai, Burmese, Khmer, Amharic, Georgian, Armenian, Korean, Japanese and Chinese.
+- **Languages.** 68 built-in layouts across Latin, Cyrillic, Greek, Hebrew, Arabic, Persian, Urdu, 9 Indic scripts, Thai, Burmese, Khmer, Amharic, Georgian, Armenian, Korean, Japanese and Chinese.
 - **On/off switches.** Every feature can be turned off: suggestions, autocorrect, auto-capitalize, smart punctuation, next-word predictions, clipboard history, swipe, flick, long-press, learning, haptics, sound, key preview, space trackpad and behaviors.
 - **Spell checker.** keeb can be the system spell checker, so its word lists and your learned words underline typos in every app, whatever keyboard you use. Pick it under **Android Settings → System → Languages → Spell checker** (the path varies by phone).
 - **Screen readers.** With TalkBack on, every key is read aloud by name ("Shift on", "Delete", "Search"), and typing works by lifting your finger or double-tapping, whichever you set in TalkBack.
@@ -122,7 +123,7 @@ A key can have these fields:
 - `flickZones`: angle ranges for this key only.
 - `swipeable`: whether swipe typing can start on the key.
 - `behavior`: a mod-tap or tap-dance behavior.
-- `id`: the key's name, used by combos and leader sequences.
+- `id`: the key's name, used by combos, chords and leader sequences.
 
 Action types are `text`, `keycode`, `shift`, `capslock`, `backspace`, `enter`, `space`, `layer` (with `mode` set to MO/TG/TO/OSL and a `target`), `nextLayout`, `toggleFeature`, `modifier`, `macro`, `unicodeHex`, `leader`, `convert`, `kanaCycle` and `none`.
 
@@ -174,6 +175,26 @@ The editor uses the same short form: `N=45-135 E=315-45 S=225-315 W=135-225`.
 **Settings → Look → One-handed** (Off, Left, Right) shrinks the keys to **One-handed width** of the screen (0.5 to 1, default 0.8) against that side. Touches in the empty strip beside them type nothing.
 
 **Settings → Look → Split keyboard** (Off, Landscape, Always) opens a gap of **Split gap** key widths (default 2) in the middle of every row. A key goes to the half its center is in, and a wide key across the middle, like the space bar, stretches over the gap. Both work with every layout, including your own.
+
+## Chorded typing
+
+A layout can list `chords`: keys held together, in any order and rolled or not, that type something when the last one is lifted.
+
+```jsonc
+"chords": [ { "keys": ["d1", "d2"], "action": { "type": "text", "text": "b" } } ]
+```
+
+Keys are named as in combos (`id`, else label, else text). A key in any chord types only through chords: alone, it types its own one-key chord if there is one, else its tap. A set of keys with no chord types nothing. Chords work even with **Advanced key behaviors** off, since a chord layout can't type without them. With TalkBack on they can't be typed, since TalkBack types one key at a time.
+
+Two built-in layouts use them:
+- **braille**: six dot keys in Perkins order (3 2 1, then 4 5 6). Letters are grade 1 braille (a = 1, b = 12, c = 14…), plus `, . ? ! ' - ; :` as in Unified English Braille. Digits and symbols are on **?123**.
+- **chord-en**: keeb's own 8-key scheme, in the spirit of ASETNIOP but not its chart. `a s e t` and `n i o r` sit under the fingers and type on their own; every other letter and some punctuation is a pair:
+
+| | pairs |
+|---|---|
+| left hand | as w · ae x · at q · se d · st c · et f |
+| right hand | ni h · no u · nr m · io l · ir k · or p |
+| across | tn b · ti v · to g · tr y · en j · sn z · ei , · si . · eo - · so ; · er ' · sr ? · an ! · ai ( · ao ) · ar : |
 
 ## Themes
 
@@ -245,7 +266,7 @@ Core and Render are plain .NET, so an iOS keyboard extension is a thin shell. It
 
 ## Roadmap
 
-- **Chorded input** (GKOS, ASETNIOP), **braille** 6-dot typing, **8VIM**-style circle gestures, and **Plover steno** dictionaries. These fit the existing structure: multi-finger tracking and composers are already in place.
+- **More chording**: GKOS, contracted (grade 2) braille, **8VIM**-style circle gestures, and **Plover steno** dictionaries. Chords are in place; these need their tables.
 - **Better conversion**: editing segment boundaries for kana→kanji, and SKK okuri-ari entries.
 - **Faster swipe on huge lists**: corrections walk the word trie and skip what can't be close, and swipe only scores words that start near the path. A 200k-word import is still slow to swipe (a trie beam search would fix it).
 - **Out of scope**, each for one reason:

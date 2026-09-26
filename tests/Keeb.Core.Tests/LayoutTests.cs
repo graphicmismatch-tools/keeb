@@ -39,7 +39,7 @@ public class LayoutTests
         Assert.Contains(taps, a => a is EnterAction);
         Assert.Contains(taps, a => a is SpaceAction);
         Assert.Contains(taps, a => a is NextLayoutAction);
-        Assert.True(taps.OfType<TextAction>().Count() >= 2, "too few text keys");
+        Assert.True(taps.OfType<TextAction>().Count() + layout.Chords.Count >= 2, "too few text keys"); // chord layouts type through chords
     }
 
     [Theory, MemberData(nameof(Names))]

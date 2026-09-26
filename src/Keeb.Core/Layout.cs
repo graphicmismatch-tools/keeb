@@ -31,6 +31,8 @@ public sealed class Layout
     public List<Layer>? Landscape { get; set; }
     public List<Combo> Combos { get; set; } = [];
     public List<LeaderSequence> Leaders { get; set; } = [];
+    /// <summary>Chorded typing (braille, ASETNIOP-style): see <see cref="Chord"/>.</summary>
+    public List<Chord> Chords { get; set; } = [];
     /// <summary>Angle range of each flick direction for every key (a key's own FlickZones win). Null = eight 45° sectors.</summary>
     public Dictionary<FlickDir, FlickZone>? FlickZones { get; set; }
     /// <summary>Space around each key's face, in dp, for every key (a key's own Margin wins). Null = Settings.KeyMargin.</summary>
@@ -76,7 +78,7 @@ public sealed class Layout
                 TapDance t => t.Actions,
                 _ => [],
             }))
-            .Concat(Combos.Select(c => c.Action)).Concat(Leaders.Select(l => l.Action))
+            .Concat(Combos.Select(c => c.Action)).Concat(Leaders.Select(l => l.Action)).Concat(Chords.Select(c => c.Action))
             .Concat(AllLayers.SelectMany(l => l.Rows).SelectMany(r => r.Keys).SelectMany(LongPressFor));
         return roots.SelectMany(Flatten);
         static IEnumerable<KeyAction> Flatten(KeyAction a) =>
