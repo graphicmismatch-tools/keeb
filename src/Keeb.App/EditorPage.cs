@@ -76,7 +76,7 @@ public sealed class EditorPage : ContentPage
             RowDefinitions = [new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Star)],
             Children =
             {
-                Wrap(layers, orientation, Btn("+ layer", AddLayer), Btn("− layer", DeleteLayer), Btn("Layout…", EditLayoutProps), Btn("Theme…", EditTheme)),
+                Wrap(layers, orientation, Btn("+ layer", AddLayer), Btn("− layer", DeleteLayer), Btn("Layout…", EditLayoutProps), Btn("Chords…", EditChords), Btn("Theme…", EditTheme)),
                 Place(preview, 1),
                 Place(new ScrollView { Content = new VerticalStackLayout { Padding = 12, Children = { inspector } } }, 2),
             },
@@ -179,7 +179,7 @@ public sealed class EditorPage : ContentPage
         inspector.Add(Field("Long-press (space separated)", string.Join(' ', key.LongPress.Select(ActionSyntax.Format)),
             s => key.LongPress = [.. s.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(ActionSyntax.Parse)]));
         inspector.Add(Field("Behavior (@modtap:@mo:nav:200, @dance:a|b)", ActionSyntax.FormatBehavior(key.Behavior), s => key.Behavior = ActionSyntax.ParseBehavior(s)));
-        inspector.Add(Field("Id (for combos/leader)", key.Id ?? "", s => key.Id = s.Length == 0 ? null : s));
+        inspector.Add(Field("Id (for combos, chords, leader)", key.Id ?? "", s => key.Id = s.Length == 0 ? null : s));
 
         var swipe = new Switch { IsToggled = key.Swipeable };
         swipe.Toggled += (_, e) => Change(() => key.Swipeable = e.Value);
@@ -294,6 +294,42 @@ public sealed class EditorPage : ContentPage
         stack.Add(Field("Accents (space separated: e=éèê a=àáâ)", string.Join(" ", layout.Accents.Select(kv => $"{kv.Key}={kv.Value}")),
             s => layout.Accents = s.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Split('=', 2)).Where(p => p.Length == 2).ToDictionary(p => p[0], p => p[1])));
         page.Content = new ScrollView { Content = stack };
+        await Navigation.PushAsync(page);
+    }
+
+    /// <summary>Chords as text, one per line ("d1 d2 = b"), with the key names they can use.</summary>
+    async Task EditChords()
+    {
+        var page = new ContentPage { Title = "Chords" };
+        var editor = new Editor { Text = ActionSyntax.FormatChords(layout.Chords), AutoSize = EditorAutoSizeOption.TextChanges, FontFamily = "monospace", Placeholder = "d1 d2 = b" };
+        page.ToolbarItems.Add(new ToolbarItem("Apply", null, async () =>
+        {
+            try
+            {
+                var chords = ActionSyntax.ParseChords(editor.Text ?? "");
+                var old = layout.Chords;
+                layout.Chords = chords;
+                var errors = layout.Validate();
+                layout.Chords = old;
+                if (errors.Count > 0) throw new FormatException(string.Join("\n", errors));
+                Change(() => layout.Chords = chords);
+                await Navigation.PopAsync();
+            }
+            catch (Exception e) { await page.DisplayAlertAsync("Invalid chords", e.Message, "OK"); }
+        }));
+        page.Content = new ScrollView
+        {
+            Content = new VerticalStackLayout
+            {
+                Padding = 16, Spacing = 8,
+                Children =
+                {
+                    UI.Muted("One chord per line: the keys held together, then = and what it types, e.g. \"a s = w\" or \"d1 d2 d4 = @enter\". It types when the last key lifts. A key in any chord only types through chords."),
+                    UI.Muted("Keys are named by their Id, else their label or text. Give a key an Id in its inspector to use it here. Keys in this layout: " + string.Join(" ", layout.KeyNames)),
+                    editor,
+                },
+            },
+        };
         await Navigation.PushAsync(page);
     }
 

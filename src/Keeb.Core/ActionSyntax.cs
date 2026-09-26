@@ -80,6 +80,19 @@ public static class ActionSyntax
         _ => "",
     };
 
+    /// <summary>Chords one per line, "d1 d2 = b": the keys' names (Key.Name), then the action. Blank lines are skipped.</summary>
+    public static List<Chord> ParseChords(string s) => [.. s.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(line =>
+    {
+        // ponytail: the first '=' splits, so a key named "=" can't be in a chord here; use JSON for that.
+        var parts = line.Split('=', 2);
+        var keys = parts[0].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length != 2 || keys.Length == 0) throw new FormatException($"chord '{line}' must look like 'd1 d2 = b'");
+        return new Chord([.. keys], Parse(parts[1].Trim()));
+    })];
+
+    public static string FormatChords(IEnumerable<Chord> chords) =>
+        string.Join('\n', chords.Select(c => $"{string.Join(' ', c.Keys)} = {Format(c.Action)}"));
+
     /// <summary>Flick zones as "N=45-135 E=315-45 S=225-315"; blank = null (use the layout's, or the default sectors).</summary>
     public static Dictionary<FlickDir, FlickZone>? ParseZones(string s)
     {

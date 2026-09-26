@@ -60,6 +60,10 @@ public sealed class Layout
     /// <summary>Layers plus their landscape versions: everything that holds keys.</summary>
     [JsonIgnore] public IEnumerable<Layer> AllLayers => Landscape is null ? Layers : Layers.Concat(Landscape);
 
+    /// <summary>Names a chord or combo can use (Key.Name): keys with an Id, and text keys, across all layers.</summary>
+    [JsonIgnore] public IEnumerable<string> KeyNames =>
+        AllLayers.SelectMany(l => l.Rows).SelectMany(r => r.Keys).Where(k => k.Id is not null || k.Tap is TextAction).Select(k => k.Name).Distinct();
+
     /// <summary>The key's long-press list, else its accents from <see cref="Accents"/>.</summary>
     public List<KeyAction> LongPressFor(Key key)
     {
@@ -95,6 +99,11 @@ public sealed class Layout
         foreach (var l in Landscape ?? []) if (Find(l.Id) is null) errors.Add($"landscape layer '{l.Id}' has no portrait layer");
         foreach (var a in AllActions().OfType<LayerAction>())
             if (Find(a.Target) is null) errors.Add($"layer target '{a.Target}' does not exist");
+        var names = AllLayers.SelectMany(l => l.Rows).SelectMany(r => r.Keys).Select(k => k.Name).ToHashSet();
+        foreach (var k in Chords.SelectMany(c => c.Keys).Distinct().Where(k => !names.Contains(k)))
+            errors.Add($"chord key '{k}' is not on any layer (give a key that id)");
+        foreach (var dup in Chords.GroupBy(c => string.Join(' ', c.Keys.Order())).Where(g => g.Count() > 1))
+            errors.Add($"chord '{dup.Key}' is listed twice");
         return errors;
     }
 }

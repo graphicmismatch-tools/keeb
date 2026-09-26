@@ -199,3 +199,37 @@ public class ChordEnTests
         Assert.All(l.Chords, c => Assert.Equal(2, c.Keys.Count));
     }
 }
+
+public class ChordSyntaxTests
+{
+    [Theory, InlineData("braille"), InlineData("chord-en")]
+    public void BuiltInChordsRoundTripThroughText(string name)
+    {
+        var chords = Json.BuiltinLayout(name).Chords;
+        var back = ActionSyntax.ParseChords(ActionSyntax.FormatChords(chords));
+        Assert.Equal(chords.Select(c => (string.Join(' ', c.Keys), c.Action)), back.Select(c => (string.Join(' ', c.Keys), c.Action)));
+    }
+
+    [Fact]
+    public void ParsesLinesAndRejectsBadOnes()
+    {
+        var c = ActionSyntax.ParseChords("a s = w\n\n  d1 d2 d4 = @enter  ");
+        Assert.Equal(["d1", "d2", "d4"], c[1].Keys);
+        Assert.IsType<EnterAction>(c[1].Action);
+        Assert.Throws<FormatException>(() => ActionSyntax.ParseChords("a s w"));
+        Assert.Throws<FormatException>(() => ActionSyntax.ParseChords(" = w"));
+    }
+
+    [Fact]
+    public void ValidateFindsMissingKeysAndDuplicates()
+    {
+        var l = Json.BuiltinLayout("chord-en");
+        l.Chords.Add(new Chord(["a", "zz"], new TextAction("?")));
+        l.Chords.Add(new Chord(["s", "a"], new TextAction("!")));
+        var errors = l.Validate();
+        Assert.Contains(errors, e => e.Contains("'zz'"));
+        Assert.Contains(errors, e => e.Contains("'a s' is listed twice"));
+        Assert.Equal(["d3", "d2", "d1", "d4", "d5", "d6"], Json.BuiltinLayout("braille").KeyNames.Take(6));
+        Assert.DoesNotContain("ShiftAction", Json.BuiltinLayout("braille").KeyNames);
+    }
+}

@@ -199,7 +199,7 @@ A layout can list `chords`: keys held together, in any order and rolled or not, 
 "chords": [ { "keys": ["d1", "d2"], "action": { "type": "text", "text": "b" } } ]
 ```
 
-Keys are named as in combos (`id`, else label, else text). A key in any chord types only through chords: alone, it types its own one-key chord if there is one, else its tap. A set of keys with no chord types nothing. Chords work even with **Advanced key behaviors** off, since a chord layout can't type without them. With TalkBack on they can't be typed, since TalkBack types one key at a time.
+Keys are named as in combos (`id`, else label, else text). In the phone editor, **Chords…** edits them as text, one per line (`d1 d2 = b`, `a s = @enter`), and lists the key names you can use; give a key an **Id** in its inspector to name it. The web editor has the same field under Layout. A key in any chord types only through chords: alone, it types its own one-key chord if there is one, else its tap. A set of keys with no chord types nothing. Chords work even with **Advanced key behaviors** off, since a chord layout can't type without them. With TalkBack on they can't be typed, since TalkBack types one key at a time.
 
 Two built-in layouts use them:
 - **braille**: six dot keys in Perkins order (3 2 1, then 4 5 6). Letters are grade 1 braille (a = 1, b = 12, c = 14…), plus `, . ? ! ' - ; :` as in Unified English Braille. Digits and symbols are on **?123**.
