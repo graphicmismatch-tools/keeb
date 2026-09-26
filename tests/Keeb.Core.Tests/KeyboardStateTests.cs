@@ -501,4 +501,30 @@ public class KeyboardStateTests
         Assert.Equal(2, loads); // en and de, however many threads asked
         Assert.Equal("qwertz", kb.Layout.Name);
     }
+
+    [Fact]
+    public void RecordedMacroSurvivesARestart()
+    {
+        var settings = new Settings();
+        var kb = new KeyboardState([Layered], settings, _ => null, _ => null);
+        kb.Do(new UtilAction(Util.MacroRecord));
+        kb.Do(new TextAction("a"));
+        kb.Do(new TextAction("@"));
+        kb.Do(new EnterAction());
+        Assert.Contains(kb.Do(new UtilAction(Util.MacroRecord)), e => e is SettingsChanged);
+        Assert.Equal(["a", "@@", "@enter"], settings.Macro);
+
+        var restarted = new KeyboardState([Layered], Json.LoadSettings(Json.Save(settings)), _ => null, _ => null);
+        var fx = restarted.Do(new UtilAction(Util.MacroPlay));
+        Assert.Equal("a@", Committed(fx));
+        Assert.Contains(fx, e => e is Enter);
+
+        var pw = new KeyboardState([Layered], new Settings(), _ => null, _ => null);
+        pw.StartInput(inputIsSensitive: true);
+        pw.Do(new UtilAction(Util.MacroRecord));
+        pw.Do(new TextAction("s"));
+        pw.Do(new UtilAction(Util.MacroRecord));
+        Assert.Empty(pw.Settings.Macro); // typed in a password field: never saved
+        Assert.Equal("s", Committed(pw.Do(new UtilAction(Util.MacroPlay)))); // but still plays
+    }
 }

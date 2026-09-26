@@ -107,6 +107,7 @@ public sealed class KeyboardState
         loadDictionary = dictionaries ?? Json.BuiltinDictionary;
         loadConversion = conversions ?? Json.BuiltinConversion;
         behaviors = new Behaviors(Layout);
+        macro = [.. settings.Macro.Select(s => { try { return ActionSyntax.Parse(s); } catch (Exception) { return null; } }).OfType<KeyAction>()];
         Load();
     }
 
@@ -582,9 +583,15 @@ public sealed class KeyboardState
             case Util.CapsWord: CapsWord = !CapsWord; fx.Add(new Redraw()); break;
             case Util.Repeat: if (lastAction is { } again) Act(again); break;
             case Util.MacroRecord:
-                // ponytail: one macro slot, kept in memory like QMK's; persist it if people want macros across restarts.
+                // One slot, like QMK's. Saved with the settings so it survives restarts, except when recorded in a
+                // password field: that one lives in memory only (settings go to cloud backup).
                 if (recording is null) recording = [];
-                else (macro, recording) = (recording, null);
+                else
+                {
+                    (macro, recording) = (recording, null);
+                    settings.Macro = sensitive ? [] : [.. macro.Select(ActionSyntax.Format)];
+                    fx.Add(new SettingsChanged(settings));
+                }
                 fx.Add(new Redraw());
                 break;
             case Util.MacroPlay: if (recording is null) foreach (var a in macro.ToList()) Act(a); break;

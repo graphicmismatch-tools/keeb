@@ -143,7 +143,7 @@ Action types are `text`, `keycode`, `shift`, `capslock`, `backspace`, `enter`, `
 | `@capsword` | QMK Caps Word: capitals until the word ends |
 | `@togglecase` | cycle the selection, or the word before the cursor: lower → UPPER → Title |
 | `@repeat` | QMK Repeat Key: do the last key again |
-| `@macrorecord` `@macroplay` | QMK dynamic macro: record keys, then replay them |
+| `@macrorecord` `@macroplay` | QMK dynamic macro: record keys, then replay them. The macro is kept across restarts, unless it was recorded in a password field |
 | `@mediaplaypause` `@medianext` `@mediaprevious` `@volumeup` `@volumedown` `@volumemute` | media keys |
 | `@hidekeyboard` `@switchkeyboard` `@opensettings` | hide keeb, go back to the previous keyboard, open settings |
 | `@modtap:@mo:nav:200` | a behavior: tap types the key, holding for 200 ms or more gives the hold action |
