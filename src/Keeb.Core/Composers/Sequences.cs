@@ -48,6 +48,7 @@ public sealed class Morse(Dictionary<string, string> table) : IComposer
     long last;
 
     public string Composing => code;
+    public bool ShiftsOutput => true;
 
     public string Input(string text, long ms)
     {

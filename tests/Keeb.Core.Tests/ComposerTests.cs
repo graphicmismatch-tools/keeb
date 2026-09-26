@@ -291,3 +291,37 @@ public class ComposerTests
     [Fact]
     public void Amharic() => Assert.Equal("ሰላም", Type(Make("translit:sera-am", "am"), "selam"));
 }
+
+public class MorseShiftTests
+{
+    static string Typed(IEnumerable<Effect> fx) => string.Concat(fx.OfType<Commit>().Select(c => c.Text));
+
+    [Fact]
+    public void ShiftCapitalizesTheNextLetterAndCapsLockEveryLetter()
+    {
+        var kb = new KeyboardState([Json.BuiltinLayout("morse")], new Settings(), _ => null, _ => null);
+        kb.StartInput(false);
+        var fx = new List<Effect>();
+        void Code(string code, long at) { foreach (var c in code) fx.AddRange(kb.Do(new TextAction(c.ToString()))); fx.AddRange(kb.Tick(at)); }
+
+        fx.AddRange(kb.Do(new ShiftAction()));
+        Code(".-", 10_000);                          // A
+        Assert.False(kb.Shift);                      // one-shot, used by the letter, not the dots
+        Code(".-", 20_000);                          // a
+        fx.AddRange(kb.Do(new CapsLockAction()));
+        Code("-...", 30_000); Code("-...", 40_000);  // B B
+        fx.AddRange(kb.Do(new SpaceAction()));
+        Assert.Equal("AaBB ", Typed(fx));
+        Assert.True(kb.Caps);
+    }
+
+    [Fact]
+    public void SpaceDoesNotUseUpShift()
+    {
+        var kb = new KeyboardState([Json.BuiltinLayout("morse")], new Settings(), _ => null, _ => null);
+        kb.StartInput(false);
+        kb.Do(new ShiftAction());
+        kb.Do(new SpaceAction());
+        Assert.True(kb.Shift);
+    }
+}

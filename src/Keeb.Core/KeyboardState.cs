@@ -543,7 +543,7 @@ public sealed class KeyboardState
         {
             case UtilAction u: Utility(u.Util); break;
             case TextAction t when Mods != Mods.None: FinishAll(); SendKeyWithMods(t.Text); break;
-            case TextAction t: Type(ApplyShift(t.Text)); break;
+            case TextAction t: Type(Composer is { ShiftsOutput: true } ? t.Text : ApplyShift(t.Text)); break;
             case KeyCodeAction k: FinishAll(); SendKeyWithMods(k.Code.ToString()); break;
             case SpaceAction: Space(); break;
             case BackspaceAction: Backspace(); break;
@@ -636,6 +636,9 @@ public sealed class KeyboardState
             default: FinishAll(); fx.Add(new Utility(u)); break; // the platform does the rest
         }
     }
+
+    /// <summary>What a code-typing composer (Morse) commits, with Shift or caps applied; a bare space leaves Shift on.</summary>
+    string Shifted(string commit) => Composer is { ShiftsOutput: true } && commit.Any(char.IsLetter) ? ApplyShift(commit) : commit;
 
     string ApplyShift(string text)
     {
@@ -844,7 +847,7 @@ public sealed class KeyboardState
 
     void EmitComposer(string commit)
     {
-        CommitText(commit);
+        CommitText(Shifted(commit));
         var composing = Composer!.Composing;
         if (composing.Length > 0 || commit.Length == 0) fx.Add(new SetComposing(composing));
         SetSuggestions([.. Composer.Candidates]);
@@ -854,7 +857,7 @@ public sealed class KeyboardState
     void FinishAll()
     {
         if (hex is not null) { CommitText(hex.Flush()); hex = null; }
-        if (Composer is not null && Composer.Composing.Length > 0) { CommitText(Composer.Flush()); SetSuggestions([]); }
+        if (Composer is not null && Composer.Composing.Length > 0) { CommitText(Shifted(Composer.Flush())); SetSuggestions([]); }
         spaceFollows = false;
         if (word.Length > 0)
         {

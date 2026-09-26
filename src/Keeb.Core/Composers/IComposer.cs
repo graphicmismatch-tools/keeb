@@ -21,6 +21,9 @@ public interface IComposer
     /// <summary>Ends composition and returns everything pending, to commit.</summary>
     string Flush();
 
+    /// <summary>The keys type codes, not letters (Morse): Shift and caps lock apply to the letters committed, not to the keys.</summary>
+    bool ShiftsOutput => false;
+
     /// <summary>Timeout commits (Morse, multi-tap). Returns the text to commit, or empty.</summary>
     string Tick(long ms) => "";
 
