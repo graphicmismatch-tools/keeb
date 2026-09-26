@@ -16,6 +16,8 @@ GPL/LGPL data (for example SKK-JISYO, rime tables and the GPL AOSP word lists) i
 | Unicode emoji-test.txt 15.1 | `Dict/emoji.txt.gz` (derived) | https://www.unicode.org/Public/emoji/15.1/emoji-test.txt | Unicode License v3 (notice below) |
 | Unicode Unihan database (kCangjie, kHanyuPinlu, kMandarin) | `Dict/zh-cangjie.conv.gz`, `Composers/zhuyin-pinyin.json` (derived), ranking of `zh-pinyin` | https://www.unicode.org/Public/UCD/latest/ucd/Unihan.zip | Unicode License v3 (notice below) |
 
+| IBM Model M photo (cutout), by Raymangold22; maker's badge painted out | app icon, `src/Keeb.App/Platforms/Android/Resources/mipmap-*`, `store/` (via `tools/make-icons.py`) | https://commons.wikimedia.org/wiki/File:IBM_Model_M.png | CC0 1.0 |
+| "Red Pencil" photo, by Michał Grosicki | same | https://stocksnap.io/photo/red-pencil-8JXSGMMM5U | CC0 1.0 |
 | Material Symbols Rounded icons, © Google | path data in `src/Keeb.Render/Icons.cs` (keyboard keys and app UI) | https://github.com/google/material-design-icons | Apache License 2.0 |
 
 The composer tables `compose`, `morse`, `itrans-hi`, `latin-ru`, `romaji-*`, `vi-*` and `sera-am` were written for keeb and are MIT.

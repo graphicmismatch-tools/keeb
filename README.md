@@ -74,7 +74,7 @@ In Play Console:
 
 ## App icon
 
-The icons in the repo are placeholders (the keyboard glyph on blue). To use your own logo, replace these PNGs and keep their names and sizes:
+The icon is an old IBM Model M with a red pencil across it, photobashed from two CC0 photos (credits in `THIRD_PARTY_NOTICES.md`) by `python3 tools/make-icons.py`, which needs Pillow and numpy and writes every file below. To use your own logo instead, replace these PNGs and keep their names and sizes:
 
 | File | Sizes (mdpi / hdpi / xhdpi / xxhdpi / xxxhdpi) | What it is |
 |---|---|---|
