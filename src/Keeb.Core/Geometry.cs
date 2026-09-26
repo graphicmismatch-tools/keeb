@@ -39,8 +39,13 @@ public sealed class Geometry
     /// <summary>Letters whose keys touch, including diagonals.</summary>
     public IReadOnlyDictionary<char, HashSet<char>> Neighbors { get; }
 
+    /// <summary>Left and right edges of the keys: narrower than Width in one-handed mode.</summary>
+    public float KeysLeft { get; }
+    public float KeysRight { get; }
+
     /// <param name="landscape">Use the layer's landscape version (Layout.Landscape) when it has one.</param>
-    public Geometry(Layout layout, string layerId, float width, float height, bool landscape = false)
+    /// <param name="fit">One-handed and split settings; null lays the keys out across the whole width.</param>
+    public Geometry(Layout layout, string layerId, float width, float height, bool landscape = false, Settings? fit = null)
     {
         Layout = layout;
         Layer = layout.Find(layerId, landscape) ?? throw new ArgumentException($"no layer '{layerId}'", nameof(layerId));
@@ -49,18 +54,29 @@ public sealed class Geometry
         var rows = Layer.Rows;
         float maxUnits = rows.Count == 0 ? 1 : MathF.Max(1, rows.Max(r => r.Keys.Sum(k => k.Width)));
         float totalH = MathF.Max(rows.Sum(r => r.Height), 1e-6f);
-        Unit = width / maxUnits;
+        float gap = fit is { } f && (f.Split == SplitMode.Always || f.Split == SplitMode.Landscape && landscape) ? Math.Clamp(f.SplitGap, 0, 10) : 0;
+        float keysW = fit?.OneHanded is Hand.Left or Hand.Right ? width * Math.Clamp(fit.OneHandedWidth, 0.5f, 1) : width;
+        KeysLeft = fit?.OneHanded == Hand.Right ? width - keysW : 0;
+        KeysRight = KeysLeft + keysW;
+        Unit = keysW / (maxUnits + gap);
 
         var keys = new List<KeyBox>();
         float y = 0;
         for (int r = 0; r < rows.Count; r++)
         {
             float h = height * rows[r].Height / totalH;
-            float x = (width - rows[r].Keys.Sum(k => k.Width) * Unit) / 2;
+            float units = rows[r].Keys.Sum(k => k.Width), mid = units / 2, u = 0;
+            bool split = gap == 0; // the gap is placed
+            float x = KeysLeft + (keysW - (units + gap) * Unit) / 2;
             foreach (var k in rows[r].Keys)
             {
-                if (!k.IsSpacer) keys.Add(new KeyBox(k, new Rect(x, y, k.Width * Unit, h), r));
-                x += k.Width * Unit;
+                // Split: a wide key across the middle (space) spans the gap; any other key goes to the half its center is in.
+                float w = k.Width;
+                if (!split && k.Width >= 2 && u < mid && u + k.Width > mid) (w, split) = (w + gap, true);
+                else if (!split && u + k.Width / 2 > mid) (x, split) = (x + gap * Unit, true);
+                if (!k.IsSpacer) keys.Add(new KeyBox(k, new Rect(x, y, w * Unit, h), r));
+                x += w * Unit;
+                u += k.Width;
             }
             y += h;
         }
@@ -88,9 +104,10 @@ public sealed class Geometry
         Neighbors = neighbors;
     }
 
-    /// <summary>The key under the point, else the nearest one. Null only for an empty layer.</summary>
+    /// <summary>The key under the point, else the nearest one. Null for an empty layer, or beside the keys in one-handed mode.</summary>
     public KeyBox? HitTest(Point p)
     {
+        if (KeysRight - KeysLeft < Width && (p.X < KeysLeft || p.X >= KeysRight)) return null;
         KeyBox? best = null;
         float bestD = float.MaxValue;
         foreach (var kb in Keys)

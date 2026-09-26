@@ -64,6 +64,10 @@ public sealed class MainPage : ContentPage
                     theme,
                     UI.Card(
                         UI.Row("Keyboard height", "1 is normal. Smaller leaves more room for the app, larger gives bigger keys", Number(settings.Height, 0.6f, 1.6f, v => settings.Height = v), "keyboard"),
+                        UI.Row("One-handed", "Narrower keys on one side, for your thumb", Choice(settings.OneHanded, v => settings.OneHanded = v), "keyboard"),
+                        UI.Row("One-handed width", "Share of the screen the keys take, 0.5 to 1", Number(settings.OneHandedWidth, 0.5f, 1, v => settings.OneHandedWidth = v), "keyboard"),
+                        UI.Row("Split keyboard", "Two halves with a gap, for two thumbs", Choice(settings.Split, v => settings.Split = v), "keyboard"),
+                        UI.Row("Split gap", "Between the halves, in key widths", Number(settings.SplitGap, 0, 10, v => settings.SplitGap = v), "keyboard"),
                         UI.Row("Key margin", "Space around each key, in dp. Layouts and keys can override it", Number(settings.KeyMargin, 0, 40, v => settings.KeyMargin = v), "open_with"),
                         UI.Row("Key padding", "Space inside each key around its label, in dp", Number(settings.KeyPadding, 0, 40, v => settings.KeyPadding = v), "open_with"),
                         UI.Nav("match_case", "Label sizes", "Legends, flick characters, hints, popups and preview", LabelSizes)),
@@ -370,6 +374,15 @@ public sealed class MainPage : ContentPage
             e.Text = value.ToString("0.##", inv); // shows the clamped value, or puts back the last good one
         };
         return e;
+    }
+
+    /// <summary>A picker over an enum's values that saves on change.</summary>
+    Picker Choice<T>(T value, Action<T> set) where T : struct, Enum
+    {
+        var values = Enum.GetValues<T>();
+        var p = new Picker { ItemsSource = values.Select(v => v.ToString()).ToList(), SelectedIndex = Array.IndexOf(values, value), WidthRequest = 120 };
+        p.SelectedIndexChanged += (_, _) => { if (p.SelectedIndex >= 0) { set(values[p.SelectedIndex]); Save(); } };
+        return p;
     }
 
     Task EnableKeyboard()

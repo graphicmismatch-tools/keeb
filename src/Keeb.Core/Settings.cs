@@ -2,6 +2,11 @@ namespace Keeb.Core;
 
 public enum Feature { Suggestions, Autocorrect, Swipe, Flick, LongPress, Learning, Haptics, Sound, KeyPreview, SpaceTrackpad, Behaviors, AutoCaps, SmartPunctuation, Predictions, Clipboard }
 
+/// <summary>One-handed mode: which side the narrowed keys hug.</summary>
+public enum Hand { Off, Left, Right }
+/// <summary>When the keys split into two halves with a gap in the middle.</summary>
+public enum SplitMode { Off, Landscape, Always }
+
 public sealed class Settings
 {
     public bool Suggestions { get; set; } = true;
@@ -33,6 +38,14 @@ public sealed class Settings
     public float KeyMargin { get; set; } = 3;
     /// <summary>Keyboard height as a multiple of the normal one (about a third of the screen upright).</summary>
     public float Height { get; set; } = 1;
+    /// <summary>One-handed mode: the keys shrink to OneHandedWidth of the screen and hug this side.</summary>
+    public Hand OneHanded { get; set; }
+    /// <summary>Share of the width the keys take in one-handed mode, 0.5 to 1.</summary>
+    public float OneHandedWidth { get; set; } = 0.8f;
+    /// <summary>Split the keys into two halves, for thumbs on a wide screen.</summary>
+    public SplitMode Split { get; set; }
+    /// <summary>The gap between the halves, in key widths.</summary>
+    public float SplitGap { get; set; } = 2;
     /// <summary>Space inside every key's face around its label in dp; layouts and keys can override it.</summary>
     public float KeyPadding { get; set; }
     /// <summary>Label sizes for every key; layouts and keys can override each part.</summary>

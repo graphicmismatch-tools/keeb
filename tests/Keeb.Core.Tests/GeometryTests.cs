@@ -40,6 +40,32 @@ public class GeometryTests
     }
 
     [Fact]
+    public void OneHandedNarrowsTheKeysToOneSide()
+    {
+        var geo = new Geometry(Json.BuiltinLayout("qwerty"), "base", 1000, 400, fit: new Settings { OneHanded = Hand.Right, OneHandedWidth = 0.7f });
+        Assert.Equal(70, geo.Unit, 3);
+        Assert.Equal(300, geo.Keys.Min(k => k.Rect.X), 3);
+        Assert.Null(geo.HitTest(100, 50)); // the empty strip types nothing
+        Assert.Equal("q", Text(geo.HitTest(310, 50)));
+    }
+
+    [Fact]
+    public void SplitPutsAGapInEveryRow()
+    {
+        var geo = new Geometry(Json.BuiltinLayout("qwerty"), "base", 1200, 400, fit: new Settings { Split = SplitMode.Always, SplitGap = 2 });
+        Assert.Equal(100, geo.Unit, 3);
+        float X(string c) => geo.Keys.First(k => k.Key.Tap is TextAction t && t.Text == c).Rect.X;
+        Assert.Equal(400, X("t"), 3); Assert.Equal(700, X("y"), 3);
+        Assert.True(X("h") - X("g") >= 300); // g stays left, h goes right
+        Assert.True(X("b") - X("v") >= 300);
+        var space = geo.Keys.First(k => k.Key.Tap is SpaceAction);
+        Assert.True(space.Rect.X < 600 && space.Rect.X + space.Rect.W > 600); // spans the gap
+        foreach (var row in geo.Keys.GroupBy(k => k.Row))
+            foreach (var (a, b) in row.Zip(row.Skip(1))) Assert.True(a.Rect.X + a.Rect.W <= b.Rect.X + 0.01f);
+        Assert.Equal(1200, new Geometry(Json.BuiltinLayout("qwerty"), "base", 1200, 400, fit: new Settings { Split = SplitMode.Landscape }).Unit * 10, 3);
+    }
+
+    [Fact]
     public void WorksForNonLatinLayers()
     {
         var ru = new Geometry(Json.BuiltinLayout("ru"), "base", 1100, 400);

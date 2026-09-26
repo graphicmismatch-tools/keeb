@@ -8,6 +8,7 @@ An on-screen keyboard where the keyboard itself is data, in the spirit of QMK/VI
 - **QMK behaviors.** Layers (MO/TG/TO/OSL), mod-tap, tap-dance, combos, leader sequences, macros, Ctrl/Alt/Meta, arrow keys and F-keys.
 - **Emoji.** Every emoji your phone can draw, a category at a time, with skin tones on long-press. Open it by long-pressing 🌐. In English, a word that names an emoji offers it in the suggestion row ("pizza" gives 🍕).
 - **Email and web fields.** The comma key types `@` in email fields and `/` in web address fields, and autocorrect, smart punctuation and predictions stay off there.
+- **One-handed and split.** Shrink the keys to one side for a thumb, or split them into two halves (always, or only sideways). **Settings → Look**.
 - **Gestures.** Drag on the space bar to move the cursor, and swipe left from backspace to delete whole words.
 - **Languages.** 66 built-in layouts across Latin, Cyrillic, Greek, Hebrew, Arabic, Persian, Urdu, 9 Indic scripts, Thai, Burmese, Khmer, Amharic, Georgian, Armenian, Korean, Japanese and Chinese.
 - **On/off switches.** Every feature can be turned off: suggestions, autocorrect, auto-capitalize, smart punctuation, next-word predictions, clipboard history, swipe, flick, long-press, learning, haptics, sound, key preview, space trackpad and behaviors.
@@ -167,6 +168,12 @@ The editor uses the same short form: `N=45-135 E=315-45 S=225-315 W=135-225`.
 ## Keyboard height
 
 **Settings → Look → Keyboard height** scales the keys: 1 is normal (about a third of the screen upright), from 0.6 to 1.6. The keyboard never takes more than 70% of the screen.
+
+## One-handed and split
+
+**Settings → Look → One-handed** (Off, Left, Right) shrinks the keys to **One-handed width** of the screen (0.5 to 1, default 0.8) against that side. Touches in the empty strip beside them type nothing.
+
+**Settings → Look → Split keyboard** (Off, Landscape, Always) opens a gap of **Split gap** key widths (default 2) in the middle of every row. A key goes to the half its center is in, and a wide key across the middle, like the space bar, stretches over the gap. Both work with every layout, including your own.
 
 ## Themes
 

@@ -269,7 +269,7 @@ public sealed class KeebService : InputMethodService
     void Relayout(int w, int h)
     {
         bool landscape = Resources!.Configuration!.Orientation == Android.Content.Res.Orientation.Landscape;
-        var geo = new Geometry(kb!.Layout, kb.Layer.Id, w / density, h / density, landscape);
+        var geo = new Geometry(kb!.Layout, kb.Layer.Id, w / density, h / density, landscape, kb.Settings);
         kb.Geometry = geo;
         if (gestures is null) gestures = new Gestures(geo, kb.Effective);
         else { gestures.Geometry = geo; gestures.Settings = kb.Effective; }
