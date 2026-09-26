@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <input-method xmlns:android="http://schemas.android.com/apk/res/android"
-    android:settingsActivity="dev.keeb.app.MainActivity"
+    android:settingsActivity="com.graphicmismatch.keeb.MainActivity"
     android:supportsSwitchingToNextInputMethod="true">
     <subtype android:label="keeb" android:imeSubtypeMode="keyboard" android:imeSubtypeLocale="" />
 </input-method>

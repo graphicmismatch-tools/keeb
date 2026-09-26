@@ -25,7 +25,7 @@ namespace Keeb.App;
 /// The IME. A thin shell: touches go to Keeb.Core Gestures → KeyboardState, Effects come back and are applied to
 /// the InputConnection; drawing is Keeb.Render's KeyboardDrawable. No MAUI UI is used here.
 /// </summary>
-[Service(Name = "dev.keeb.app.KeebService", Label = "keeb", Process = ":ime", Permission = "android.permission.BIND_INPUT_METHOD", Exported = true)]
+[Service(Name = "com.graphicmismatch.keeb.KeebService", Label = "keeb", Process = ":ime", Permission = "android.permission.BIND_INPUT_METHOD", Exported = true)]
 [IntentFilter(["android.view.InputMethod"])]
 [MetaData("android.view.im", Resource = "@xml/method")]
 public sealed class KeebService : InputMethodService

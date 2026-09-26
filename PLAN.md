@@ -47,14 +47,14 @@ export ANDROID_SERIAL=emulator-5554 ANDROID_AVD_HOME=$PWD/.android-sdk/avd ANDRO
 (nohup .android-sdk/emulator/emulator -avd keeb -no-window -no-audio -no-snapshot-save -gpu swiftshader_indirect >/dev/null 2>&1 &)
 A=.android-sdk/platform-tools/adb; $A wait-for-device
 for i in $(seq 60); do [ "$($A shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done
-$A install -r src/Keeb.App/bin/Release/net10.0-android/publish/dev.keeb.app-Signed.apk
-$A shell ime enable dev.keeb.app/.KeebService; $A shell ime set dev.keeb.app/.KeebService
-$A shell monkey -p dev.keeb.app -c android.intent.category.LAUNCHER 1; sleep 6; $A shell input tap 540 900   # "Try it here"
+$A install -r src/Keeb.App/bin/Release/net10.0-android/publish/com.graphicmismatch.keeb-Signed.apk
+$A shell ime enable com.graphicmismatch.keeb/.KeebService; $A shell ime set com.graphicmismatch.keeb/.KeebService
+$A shell monkey -p com.graphicmismatch.keeb -c android.intent.category.LAUNCHER 1; sleep 6; $A shell input tap 540 900   # "Try it here"
 ```
 
 Gotchas that cost time:
 - `-no-snapshot-save` means every boot starts without keeb installed: install every time.
-- `am force-stop dev.keeb.app` and `pm clear dev.keeb.app` kill the IME process; Android falls back to Gboard.
+- `am force-stop com.graphicmismatch.keeb` and `pm clear com.graphicmismatch.keeb` kill the IME process; Android falls back to Gboard.
   Run `ime set` again and check `settings get secure default_input_method`.
 - TalkBack off: `settings delete secure enabled_accessibility_services` (putting `""` doesn't stick). While it's on,
   `input tap` becomes explore-by-touch.
@@ -98,7 +98,7 @@ Gotchas that cost time:
    strip would be better. Auto-caps is off for all composer layouts, including Vietnamese Telex, which could allow it.
 8. **Swipe on huge imports.** A 200k-word list swipes in ~30 ms on desktop. A trie beam search in `Swipe.Decode`.
 9. **Memory.** Every enabled language loads at start and again after any settings change; PSS measured 131–205 MB
-    across runs and couldn't be isolated. Measure properly before optimizing (`dumpsys meminfo dev.keeb.app:ime`).
+    across runs and couldn't be isolated. Measure properly before optimizing (`dumpsys meminfo com.graphicmismatch.keeb:ime`).
 
 ## Waiting on the owner
 

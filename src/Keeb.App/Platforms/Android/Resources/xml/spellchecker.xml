@@ -2,7 +2,7 @@
 <!-- One subtype per bundled word list (not th: it has no spaces between words to check). -->
 <spell-checker xmlns:android="http://schemas.android.com/apk/res/android"
     android:label="keeb"
-    android:settingsActivity="dev.keeb.app.MainActivity">
+    android:settingsActivity="com.graphicmismatch.keeb.MainActivity">
     <subtype android:label="ar" android:subtypeLocale="ar" />
     <subtype android:label="bg" android:subtypeLocale="bg" />
     <subtype android:label="bn" android:subtypeLocale="bn" />

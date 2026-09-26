@@ -9,7 +9,7 @@ namespace Keeb.App;
 /// keeb's word lists as the system spell checker, for every app, whichever keyboard is in use: a word that isn't
 /// listed or learned is underlined, with keeb's corrections. The framework splits sentences into words.
 /// </summary>
-[Service(Name = "dev.keeb.app.KeebSpellChecker", Label = "keeb", Process = ":spell", Permission = "android.permission.BIND_TEXT_SERVICE", Exported = true)]
+[Service(Name = "com.graphicmismatch.keeb.KeebSpellChecker", Label = "keeb", Process = ":spell", Permission = "android.permission.BIND_TEXT_SERVICE", Exported = true)]
 [IntentFilter(["android.service.textservice.SpellCheckerService"])]
 [MetaData("android.view.textservice.scs", Resource = "@xml/spellchecker")]
 public sealed class KeebSpellChecker : SpellCheckerService
