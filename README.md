@@ -72,6 +72,20 @@ In Play Console:
 - **Ads**: none.
 - **Category**: Tools. Screenshots should show the keyboard in use and the settings app.
 
+## App icon
+
+The icons in the repo are placeholders (the keyboard glyph on blue). To use your own logo, replace these PNGs and keep their names and sizes:
+
+| File | Sizes (mdpi / hdpi / xhdpi / xxhdpi / xxxhdpi) | What it is |
+|---|---|---|
+| `mipmap-*/appicon_foreground.png` | 108 / 162 / 216 / 324 / 432 | Adaptive icon (Android 8+), top layer, transparent. Keep the logo inside the middle 61% (66 of 108 dp); launchers crop the rest to their shape |
+| `mipmap-*/appicon_background.png` | same | Adaptive icon, bottom layer, opaque |
+| `mipmap-*/appicon_monochrome.png` | same | Themed icons (Android 13+): one color on transparent, only the alpha is used |
+| `mipmap-*/appicon.png` | 48 / 72 / 96 / 144 / 192 | Square icon for Android 5–7 |
+| `mipmap-*/appicon_round.png` | same | Round icon for Android 7.1 launchers |
+
+They're all in `src/Keeb.App/Platforms/Android/Resources/`. For Play, `store/icon-512.png` (512×512, 32-bit PNG) is the store icon and `store/feature-graphic-1024x500.png` is the feature graphic. iOS, Mac and Windows still generate their icons from `Resources/AppIcon/*.svg`.
+
 ## Layout files
 
 A layout is JSON. You can edit it in three places:
