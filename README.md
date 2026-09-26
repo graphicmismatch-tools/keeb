@@ -1,5 +1,7 @@
 # keeb
 
+<img src="src/Keeb.App/Platforms/Android/Resources/mipmap-xxxhdpi/appicon.png" width="128" alt="The keeb icon: an old IBM Model M keyboard with a red pencil across it">
+
 An on-screen keyboard where the keyboard itself is data, in the spirit of QMK/VIA. Every key, layer, gesture, flick angle, theme and input method is set in a layout file, and you can edit it all visually on the phone. Typing, suggestions and learning happen entirely on the device, and the app does not have the internet permission.
 
 - **Typing styles.** Gboard-style keys with long-press popups, flick keys in the Thumbkey/MessagEase/Japanese 12-key style, and swipe typing.
