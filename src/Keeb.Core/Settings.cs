@@ -52,6 +52,8 @@ public sealed class Settings
     /// <summary>Drag per cursor step on the space bar, and per word on the backspace drag.</summary>
     public float TrackpadStep { get; set; } = 0.3f;
 
+    /// <summary>Text shortcuts: typing the key ("brb", any case) offers its phrase first in the suggestion strip.</summary>
+    public Dictionary<string, string> Shortcuts { get; set; } = [];
     /// <summary>The recorded dynamic macro (@macrorecord), one action per entry in ActionSyntax ("h", "@enter").</summary>
     public List<string> Macro { get; set; } = [];
     /// <summary>Layout names that the globe key cycles through, in order. Empty means all loaded layouts.</summary>
@@ -107,6 +109,7 @@ public sealed class Settings
         var s = (Settings)MemberwiseClone();
         s.EnabledLayouts = [.. EnabledLayouts];
         s.Macro = [.. Macro];
+        s.Shortcuts = new(Shortcuts);
         s.CustomTheme = CustomTheme?.Clone();
         if (inputIsSensitive) s.Suggestions = s.Autocorrect = s.Swipe = s.Learning = s.Clipboard = false;
         return s;

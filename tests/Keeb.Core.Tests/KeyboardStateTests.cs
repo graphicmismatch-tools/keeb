@@ -527,4 +527,17 @@ public class KeyboardStateTests
         Assert.Empty(pw.Settings.Macro); // typed in a password field: never saved
         Assert.Equal("s", Committed(pw.Do(new UtilAction(Util.MacroPlay)))); // but still plays
     }
+
+    [Fact]
+    public void TextShortcutsOfferTheirPhrase()
+    {
+        var settings = new Settings { Shortcuts = { ["brb"] = "be right back" } };
+        var kb = new KeyboardState([Layered], settings, l => Dictionary.Parse("bread\t100\n", l), _ => null);
+        foreach (var c in "brb") kb.Do(new TextAction(c.ToString()));
+        Assert.Equal("be right back", kb.CurrentSuggestions[0]);
+        Assert.Equal("be right back ", Committed(kb.PickSuggestion(0)));
+        foreach (var c in "Brb") kb.Do(new TextAction(c.ToString()));
+        Assert.Equal("Be right back", kb.CurrentSuggestions[0]); // follows a capital, e.g. from auto-caps
+        Assert.False(kb.Suggest!.Dictionary.Contains("be right back")); // a phrase isn't learned as a word
+    }
 }

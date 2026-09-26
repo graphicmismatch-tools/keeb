@@ -80,6 +80,7 @@ public sealed class MainPage : ContentPage
                         UI.Nav("upload_file", "Import word list", "word<TAB>frequency, or AOSP .combined", ImportWordList),
                         UI.Nav("upload_file", "Import SKK dictionary", "Japanese kana → kanji", () => ImportConversion("ja", "skk")),
                         UI.Nav("upload_file", "Import CC-CEDICT", "Chinese pinyin", () => ImportConversion("zh-pinyin", "cedict")),
+                        UI.Nav("edit", "Text shortcuts", "Type “brb” and get “be right back” in the suggestions", Shortcuts),
                         UI.Nav("save", "Learned words", "See or remove the words keeb learned. Long-press a suggestion to remove it too", LearnedWords),
                         UI.Nav("delete", "Forget learned words", "Can't be undone", async () =>
                         {
@@ -254,6 +255,45 @@ public sealed class MainPage : ContentPage
             await DisplayAlertAsync("Restored", "keeb uses the backup the next time the keyboard opens.", "OK");
         }
         catch (Exception e) { await DisplayAlertAsync("Can't restore", e.Message, "OK"); }
+    }
+
+    Task Shortcuts()
+    {
+        var list = new VerticalStackLayout();
+        var key = new Entry { Placeholder = "brb", WidthRequest = 90 };
+        var phrase = new Entry { Placeholder = "be right back", HorizontalOptions = LayoutOptions.Fill };
+        void Fill()
+        {
+            list.Clear();
+            if (settings.Shortcuts.Count == 0) list.Add(UI.Muted("No shortcuts yet."));
+            foreach (var (k, v) in settings.Shortcuts.OrderBy(kv => kv.Key))
+                list.Add(UI.Row(k, v, UI.IconButton("delete", $"Remove {k}", () => { settings.Shortcuts.Remove(k); Save(); Fill(); return Task.CompletedTask; })));
+        }
+        var add = UI.Flat("Add", () =>
+        {
+            var (k, v) = (key.Text?.Trim() ?? "", phrase.Text?.Trim() ?? "");
+            if (k.Length == 0 || v.Length == 0) return;
+            settings.Shortcuts[k] = v;
+            Save();
+            (key.Text, phrase.Text) = ("", "");
+            Fill();
+        });
+        Fill();
+        var form = new Grid { ColumnDefinitions = [new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto)], ColumnSpacing = 8 };
+        form.Add(key, 0);
+        form.Add(phrase, 1);
+        form.Add(add, 2);
+        var body = new VerticalStackLayout
+        {
+            Padding = new(16, 8, 16, 32), Spacing = 8,
+            Children =
+            {
+                UI.Muted("Type the shortcut and its phrase comes first in the suggestions. Tap it to use it."),
+                UI.Card(form),
+                UI.Card(list),
+            },
+        };
+        return Navigation.PushAsync(new ContentPage { Title = "Text shortcuts", Content = new ScrollView { Content = body } });
     }
 
     Task LearnedWords()

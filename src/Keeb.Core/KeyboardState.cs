@@ -770,6 +770,15 @@ public sealed class KeyboardState
             highlight = list.IndexOf(fix);
             if (highlight < 0) { list.Insert(0, fix); highlight = 0; if (list.Count > 3) list.RemoveAt(3); }
         }
+        // A text shortcut offers its phrase first: "brb" → "be right back".
+        if (settings.Shortcuts.FirstOrDefault(kv => Words.Lower(kv.Key, Layout.Language) == Words.Lower(word, Layout.Language)).Value is { Length: > 0 } phrase)
+        {
+            if (char.IsUpper(word[0])) phrase = Words.Upper(phrase[..1], Layout.Language) + phrase[1..]; // "Brb" at a sentence start
+            list.Remove(phrase);
+            list.Insert(0, phrase);
+            if (highlight >= 0) highlight = list.IndexOf(Suggest.Correction(word) ?? "");
+            if (list.Count > 3) list.RemoveAt(3);
+        }
         // An English word that names an emoji offers it last: "pizza" 🍕.
         if (Words.PrimaryTag(Layout.Language) == "en" && Emoji.For(word) is { } emoji && !list.Contains(emoji))
         {
