@@ -67,7 +67,7 @@ public sealed class KeebService : InputMethodService
         stamp = store.Stamp;
         var settings = store.LoadSettings();
         // The emoji layer becomes pages of every emoji this phone's font can draw (only here, never saved).
-        var layouts = store.EnabledLayouts(settings).Select(l => Emoji.Expand(l, CanDraw)).ToList();
+        var layouts = store.EnabledLayouts(settings).Select(l => Emoji.Expand(settings.NumberRow ? NumberRow.Add(l) : l, CanDraw)).ToList();
         // Number/phone fields jump to the numpad even when it isn't in the globe cycle.
         if (layouts.All(l => l.Name != "numpad") && store.Layout("numpad") is { } numpad) layouts.Add(numpad);
         var (current, incognito) = (kb?.Layout.Name, kb?.Incognito == true);
@@ -107,7 +107,11 @@ public sealed class KeebService : InputMethodService
         {
             int screen = Resources!.DisplayMetrics!.HeightPixels;
             double share = Resources.Configuration!.Orientation == Android.Content.Res.Orientation.Landscape ? 0.45 : 0.32;
-            return (int)(screen * Math.Min(0.7, share * Math.Clamp(kb?.Settings.Height ?? 1, 0.5f, 2f)));
+            // The number row adds height instead of squeezing the letters.
+            // ponytail: measured on the layout in use when the field opens; the globe key doesn't resize.
+            float grow = kb is { Settings.NumberRow: true } && kb.Layout.Layers[0].Rows is [{ Height: NumberRow.Height } digits, ..] rows
+                && digits.Keys.All(k => k.Tap is TextAction { Text: [var c] } && char.IsDigit(c)) ? rows.Sum(r => r.Height) / (rows.Sum(r => r.Height) - NumberRow.Height) : 1;
+            return (int)(screen * Math.Min(0.7, share * grow * Math.Clamp(kb?.Settings.Height ?? 1, 0.5f, 2f)));
         }
     }
 

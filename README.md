@@ -10,6 +10,7 @@ An on-screen keyboard where the keyboard itself is data, in the spirit of QMK/VI
 - **QMK behaviors.** Layers (MO/TG/TO/OSL), mod-tap, tap-dance, combos, leader sequences, macros, Ctrl/Alt/Meta, arrow keys and F-keys.
 - **Emoji.** Every emoji your phone can draw, a category at a time, with skin tones on long-press. Open it by long-pressing 🌐. In English, a word that names an emoji offers it in the suggestion row ("pizza" gives 🍕).
 - **Email and web fields.** The comma key types `@` in email fields and `/` in web address fields, and autocorrect, smart punctuation and predictions stay off there.
+- **Number row.** Digits above the letters on any layout, on or off under **Settings → Look**.
 - **One-handed and split.** Shrink the keys to one side for a thumb, or split them into two halves (always, or only sideways). **Settings → Look**.
 - **Chorded typing.** Braille 6-dot typing, and an easy 8-key chord layout: hold keys together, and the chord types when the last finger lifts.
 - **Gestures.** Drag on the space bar to move the cursor, and swipe left from backspace to delete whole words.
@@ -186,6 +187,10 @@ The editor uses the same short form: `N=45-135 E=315-45 S=225-315 W=135-225`.
 ## Keyboard height
 
 **Settings → Look → Keyboard height** scales the keys: 1 is normal (about a third of the screen upright), from 0.6 to 1.6. The keyboard never takes more than 70% of the screen.
+
+## Number row
+
+**Settings → Look → Number row** puts `1234567890` above the letters on every layout that has a letter row and no digits on that page, your own layouts included. Flick, 12-key, numpad and symbol pages are left as they are. The keyboard grows by the row's height (0.8 of a letter row) instead of squeezing the letters. The row is added when the keyboard starts and is never saved into the layout.
 
 ## One-handed and split
 
