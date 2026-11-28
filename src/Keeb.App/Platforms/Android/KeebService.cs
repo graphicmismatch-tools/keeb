@@ -140,6 +140,7 @@ public sealed class KeebService : InputMethodService
         if (numeric && numpad >= 0 && kb.LayoutIndex != numpad) { textLayout = kb.LayoutIndex; Apply(kb.SelectLayout(numpad)); }
         else if (!numeric && kb.LayoutIndex == numpad && textLayout is { } back) { textLayout = null; Apply(kb.SelectLayout(back)); }
         UpdateCaps();
+        ShowKeys();
         handler.RemoveCallbacksAndMessages(null);
         Tick();
     }
@@ -231,6 +232,17 @@ public sealed class KeebService : InputMethodService
 
     /// <summary>Android hides the keys while a physical keyboard is attached; composers still need their candidate strip.</summary>
     public override bool OnEvaluateInputViewShown() => base.OnEvaluateInputViewShown() || kb?.Composer is not null;
+
+    bool HardwareKeyboard => Resources!.Configuration is { } c
+        && c.Keyboard != Android.Content.Res.KeyboardType.Nokeys && c.HardKeyboardHidden == Android.Content.Res.HardKeyboardHidden.No;
+
+    /// <summary>With a physical keyboard, a composer layout shows only its candidate strip, not the keys too.</summary>
+    void ShowKeys()
+    {
+        if (view is null) return;
+        var want = HardwareKeyboard && kb?.Composer is not null ? ViewStates.Gone : ViewStates.Visible;
+        if (view.Visibility != want) view.Visibility = want;
+    }
 
     // ---- Touch ----
 
@@ -614,6 +626,7 @@ public sealed class KeebService : InputMethodService
     public override void OnConfigurationChanged(Android.Content.Res.Configuration? newConfig)
     {
         base.OnConfigurationChanged(newConfig!);
+        ShowKeys(); // a keyboard plugged in or out
         if (view is { Width: > 0 } v) Relayout(v.Width, v.Height); // dark mode toggled: re-resolve "auto"
     }
     // ---- Suggestion strip ----

@@ -102,8 +102,6 @@ Gotchas that cost time:
    cursor keeb expects.
 4. **English next-word data.** en has no bundled pairs (FrequencyWords has no bigrams). Needs a permissively licensed
    source; check licenses before bundling.
-7. **Hardware keyboard with a composer** shows the full soft keyboard (`OnEvaluateInputViewShown`); a candidate-only
-   strip would be better. Auto-caps is off for all composer layouts, including Vietnamese Telex, which could allow it.
 8. **Swipe on huge imports.** Done in part: `Swipe.Decode` now walks the trie and skips words with a letter whose key the
    path never comes within 1.2 key widths of, in order (200k random words: ~70 ms → ~35 ms). A true beam search would
    go further.

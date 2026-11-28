@@ -273,7 +273,7 @@ Key icons are Material Symbols (Apache-2.0), stored as vector path data in `Keeb
 | `morse` | Dot and dash keys; a pause commits the letter |
 | `hex` | Type a Unicode code point in hex |
 
-With a physical keyboard, a layout with a composer still types through it. Each key goes through the key in the same place on the on-screen layout, so R gives ㄱ on Korean and ㄲ with Shift, and `namaste` on Hindi gives नमस्ते. Digits 1-9 pick a candidate. Ctrl, Alt and Meta shortcuts go to the app. So do all keys on layouts without a composer, and on layouts whose letter rows don't line up with QWERTY (12-key flick, T9).
+With a physical keyboard, a layout with a composer still types through it. Each key goes through the key in the same place on the on-screen layout, so R gives ㄱ on Korean and ㄲ with Shift, and `namaste` on Hindi gives नमस्ते. Digits 1-9 pick a candidate, and only the candidate row shows, not the on-screen keys. Ctrl, Alt and Meta shortcuts go to the app. So do all keys on layouts without a composer, and on layouts whose letter rows don't line up with QWERTY (12-key flick, T9).
 
 Composer tables are JSON in `src/Keeb.Core/Composers/`. To add a transliteration scheme, write a new table there.
 
