@@ -121,6 +121,10 @@ public sealed class KeyboardState
     /// <summary>The word being typed (composing) when there's no composer.</summary>
     public string Word => word;
     public IReadOnlyList<string> CurrentSuggestions => suggestions;
+    /// <summary>Typing statistics; the shell loads and saves them (Store.LoadStats).</summary>
+    public Stats Stats { get; set; } = new();
+    bool Counting => !sensitive && !Incognito;
+    long lastPressMs = long.MinValue / 2;
     /// <summary>The wall clock, for {date} and {time} in shortcuts and macros.</summary>
     public Func<DateTime> Clock { get; set; } = () => DateTime.Now;
 
@@ -213,7 +217,11 @@ public sealed class KeyboardState
         var key = g.Key;
         switch (g.Kind)
         {
-            case GestureKind.Press: Run(behaviors.Press(g.Pointer, key, now)); break;
+            case GestureKind.Press:
+                if (Counting && now - lastPressMs is > 0 and < Stats.IdleMs) Stats.TypingMs += now - lastPressMs;
+                lastPressMs = now;
+                Run(behaviors.Press(g.Pointer, key, now));
+                break;
             case GestureKind.Popup: break;
             case GestureKind.SpaceTrackpad:
                 FinishAll();
@@ -310,6 +318,7 @@ public sealed class KeyboardState
         else if (index < suggestions.Count)
         {
             var w = suggestions[index];
+            if (Counting) { Stats.Picked++; Stats.Saved += Math.Max(0, w.Length - word.Length); }
             if (shortcutShown is var (shown, template) && shown == w && Template.Has(template))
             {
                 // A shortcut with placeholders: typed fresh (the time may have moved on), the cursor left at {cursor}.
@@ -846,6 +855,7 @@ public sealed class KeyboardState
         spaceFollows = false;
         var final = reopened ? word : Suggest!.WordEnded(word, Effective.Autocorrect && !swiped && ShortcutFor(word) is null); // "brb" stays brb
         if (reopened) Suggest?.ForgetRevert();
+        if (final != word && Counting) Stats.Corrections++;
         Learn(final);
         CommitWord(final);
         (word, swiped) = ("", false);
@@ -901,6 +911,7 @@ public sealed class KeyboardState
             : Shift ? [.. words.Select(w => Words.Upper(w[..1], lang) + w[1..])] : words; // shift capitalizes, not SHOUTS
         if (Shift && !Caps) { Shift = autoShift = false; fx.Add(new Redraw()); }
         word = words[0];
+        if (Counting) Stats.Swiped++;
         (swiped, showingClips) = (true, false);
         fx.Add(new SetComposing(word));
         suggestions = words;
@@ -921,6 +932,7 @@ public sealed class KeyboardState
     void WordDone(string w)
     {
         if (!IsWord(w)) { prevWord = ""; SetSuggestions([]); return; }
+        if (Counting) Stats.Words++;
         if (prevWord.Length > 0 && Effective.Learning) Suggest?.Dictionary.LearnPair(prevWord, w);
         prevWord = w;
         var next = Effective.Suggestions && Effective.Predictions && Suggest is not null ? Suggest.Dictionary.Next(w) : [];
@@ -999,6 +1011,7 @@ public sealed class KeyboardState
     {
         if (text.Length == 0) return;
         fx.Add(new Commit(text));
+        if (Counting) Stats.Characters += text.Length;
         lastCommitted = text;
         tail = (tail + text)[Math.Max(0, tail.Length + text.Length - 4)..];
     }

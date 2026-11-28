@@ -73,7 +73,7 @@ public sealed class KeebService : InputMethodService
         // Number/phone fields jump to the numpad even when it isn't in the globe cycle.
         if (layouts.All(l => l.Name != "numpad") && store.Layout("numpad") is { } numpad) layouts.Add(numpad);
         var (current, incognito) = (kb?.Layout.Name, kb?.Incognito == true);
-        kb = new KeyboardState(layouts, settings, store.Dictionary, store.Conversion) { Incognito = incognito, Pinned = store.LoadPinned() }; // a settings change mustn't end incognito
+        kb = new KeyboardState(layouts, settings, store.Dictionary, store.Conversion) { Incognito = incognito, Pinned = store.LoadPinned(), Stats = store.LoadStats() }; // a settings change mustn't end incognito
         Task.Run(kb.Preload); // the other layouts' dictionaries, so switching to one doesn't stall the keys
         if (layouts.FindIndex(l => l.Name == current) is var keep and > 0) kb.SelectLayout(keep); // stay on the layout in use
         drawable.KeyLabel = kb.LabelFor;
@@ -150,6 +150,7 @@ public sealed class KeebService : InputMethodService
         handler.RemoveCallbacksAndMessages(null);
         // Something changed on disk (e.g. "Forget learned words"): don't write this build's words back over it.
         if (!sensitive && store.Stamp == stamp) { store.SaveLearned(); stamp = store.Stamp; }
+        if (kb is not null && store.Stamp == stamp) store.SaveStats(kb.Stats); // a reset in the settings app changes Stamp first
         // Recent emoji live in the settings; the settings app's own changes win (Build reloads them).
         if (kb is { RecentChanged: true } && store.Stamp == stamp) { store.Save(kb.Settings); stamp = store.Stamp; kb.RecentChanged = false; }
     }

@@ -4,4 +4,5 @@
     <exclude domain="file" path="learned/" />
         <exclude domain="file" path="clips/" />
         <exclude domain="file" path="apps.json" />
+        <exclude domain="file" path="stats.json" />
 </full-backup-content>

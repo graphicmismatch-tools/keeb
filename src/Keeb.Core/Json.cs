@@ -18,6 +18,7 @@ namespace Keeb.Core;
 [JsonSerializable(typeof(Settings))]
 [JsonSerializable(typeof(Dictionary<string, string>))]
 [JsonSerializable(typeof(List<string>))]
+[JsonSerializable(typeof(Stats))]
 [JsonSerializable(typeof(TranslitTable))]
 [JsonSerializable(typeof(VietTable))]
 public partial class KeebJsonContext : JsonSerializerContext;
@@ -80,6 +81,8 @@ public static class Json
 
     public static Settings LoadSettings(string json) => JsonSerializer.Deserialize(json, Ctx.Settings) ?? new();
     public static string Save(Settings settings) => JsonSerializer.Serialize(settings, Ctx.Settings);
+    public static Stats LoadStats(string json) => JsonSerializer.Deserialize(json, Ctx.Stats) ?? new();
+    public static string Save(Stats stats) => JsonSerializer.Serialize(stats, Ctx.Stats);
     public static List<string> LoadList(string json) => JsonSerializer.Deserialize(json, Ctx.ListString) ?? [];
     public static string Save(List<string> list) => JsonSerializer.Serialize(list, Ctx.ListString);
 

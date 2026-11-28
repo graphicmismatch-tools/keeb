@@ -19,6 +19,7 @@ An on-screen keyboard where the keyboard itself is data, in the spirit of QMK/VI
 - **On/off switches.** Every feature can be turned off: suggestions, autocorrect, auto-capitalize, smart punctuation, next-word predictions, clipboard history, swipe, flick, long-press, learning, haptics, sound, key preview, space trackpad and behaviors.
 - **Spell checker.** keeb can be the system spell checker, so its word lists and your learned words underline typos in every app, whatever keyboard you use. Pick it under **Android Settings → System → Languages → Spell checker** (the path varies by phone).
 - **Screen readers.** With TalkBack on, every key is read aloud by name ("Shift on", "Delete", "Search"), and typing works by lifting your finger or double-tapping, whichever you set in TalkBack.
+- **Typing statistics.** Words per minute, words, characters, suggestions picked and the characters they saved, autocorrections and swiped words, under **Settings → Statistics**. Counts only, never in password fields or incognito.
 - **Backup.** **Settings → Backup** saves settings, your layouts, imported lists and learned words as one zip, through the share sheet, so you pick where it goes. **Restore** puts it all back on a new phone.
 - **Privacy.** In password fields, and in fields that ask for no suggestions or no personalized learning, suggestions, swipe and learning are always off, whatever the switches say.
 

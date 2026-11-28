@@ -161,6 +161,13 @@ public sealed class Store(string dir)
         Write(AppsPath, Json.Save(apps.Take(15).ToList()));
     }
 
+    // ---- Typing statistics (counts only). Written by the IME; reset by the settings app, which bumps Stamp. ----
+
+    string StatsPath => P("stats.json");
+    public Stats LoadStats() { try { return File.Exists(StatsPath) ? Json.LoadStats(File.ReadAllText(StatsPath)) : new(); } catch (System.Text.Json.JsonException) { return new(); } }
+    public void SaveStats(Stats stats) => Write(StatsPath, Json.Save(stats));
+    public void ResetStats() { SaveStats(new Stats()); Save(LoadSettings()); }
+
     // ---- Pinned clips: what the user chose to keep. Not in Stamp (only the IME writes them), not in cloud backup. ----
 
     string PinnedPath => P("clips", "pinned.json");

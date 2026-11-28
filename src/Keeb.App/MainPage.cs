@@ -101,6 +101,8 @@ public sealed class MainPage : ContentPage
                         {
                             if (await DisplayAlertAsync("Forget learned words?", "This can't be undone.", "Forget", "Cancel")) Store.ForgetLearned();
                         })),
+                    UI.Header("Statistics"),
+                    UI.Card(UI.Nav("info", "Typing statistics", "Speed, words, and what suggestions saved you. Counts only, never what you typed", TypingStats)),
                     UI.Header("Backup"),
                     UI.Card(
                         UI.Nav("ios_share", "Back up", "Settings, your layouts, imported lists and learned words, as one file you choose where to keep", Backup),
@@ -366,6 +368,29 @@ public sealed class MainPage : ContentPage
         }
         Fill();
         return Navigation.PushAsync(new ContentPage { Title = "Per-app settings", Content = new ScrollView { Content = body } });
+    }
+
+    Task TypingStats()
+    {
+        var body = new VerticalStackLayout { Padding = new(16, 8, 16, 32), Spacing = 8 };
+        void Fill()
+        {
+            var s = Store.LoadStats();
+            var inv = System.Globalization.CultureInfo.CurrentCulture;
+            string N(long n) => n.ToString("N0", inv);
+            body.Clear();
+            body.Add(UI.Muted($"Since {s.Since.ToString("d", inv)}. Updated each time the keyboard closes. Nothing is counted in password fields or incognito."));
+            body.Add(UI.Card(
+                UI.Row("Speed", "Words per minute while typing (pauses over 5 s don't count)", new Label { Text = s.Wpm.ToString("0", inv), VerticalOptions = LayoutOptions.Center }, "keyboard"),
+                UI.Row("Words", null, new Label { Text = N(s.Words), VerticalOptions = LayoutOptions.Center }, "edit"),
+                UI.Row("Characters", null, new Label { Text = N(s.Characters), VerticalOptions = LayoutOptions.Center }, "edit"),
+                UI.Row("Suggestions picked", $"{N(s.Saved)} characters typed for you", new Label { Text = N(s.Picked), VerticalOptions = LayoutOptions.Center }, "menu_book"),
+                UI.Row("Autocorrections", null, new Label { Text = N(s.Corrections), VerticalOptions = LayoutOptions.Center }, "spellcheck"),
+                UI.Row("Swiped words", null, new Label { Text = N(s.Swiped), VerticalOptions = LayoutOptions.Center }, "swipe")));
+            body.Add(UI.Flat("Reset", () => { Store.ResetStats(); Fill(); }));
+        }
+        Fill();
+        return Navigation.PushAsync(new ContentPage { Title = "Typing statistics", Content = new ScrollView { Content = body } });
     }
 
     Task LearnedWords()
