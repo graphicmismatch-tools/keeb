@@ -4,5 +4,6 @@
     <cloud-backup>
         <exclude domain="file" path="learned/" />
         <exclude domain="file" path="clips/" />
+        <exclude domain="file" path="apps.json" />
     </cloud-backup>
 </data-extraction-rules>

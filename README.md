@@ -9,6 +9,7 @@ An on-screen keyboard where the keyboard itself is data, in the spirit of QMK/VI
 - **Sentences.** Capitals at the start of a sentence, wherever the text field asks for them. Double space types ". ", and punctuation after a picked suggestion goes before its space.
 - **QMK behaviors.** Layers (MO/TG/TO/OSL), mod-tap, layer-tap, tap-dance, combos, leader sequences, key overrides, auto shift, macros, Ctrl/Alt/Meta, arrow keys and F-keys.
 - **Emoji.** Every emoji your phone can draw, a category at a time, with skin tones on long-press, plus a page of kaomoji (¯\\_(ツ)_/¯). The first page (🕘) holds the ones you used last. 🔍 searches by name: type on the letters ("red heart", "pizz") and pick from the row. Open it by long-pressing 🌐. In English, a word that names an emoji offers it in the suggestion row ("pizza" gives 🍕).
+- **Per-app settings.** Give an app its own layout and switches, like Colemak and no autocorrect in Termux (**Settings → Typing → Per-app settings**). keeb switches to that layout in the app and back when you leave it.
 - **Email and web fields.** The comma key types `@` in email fields and `/` in web address fields, and autocorrect, smart punctuation and predictions stay off there.
 - **Number row.** Digits above the letters on any layout, on or off under **Settings → Look**.
 - **One-handed and split.** Shrink the keys to one side for a thumb, or split them into two halves (always, or only sideways). **Settings → Look**.

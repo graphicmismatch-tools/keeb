@@ -9,6 +9,15 @@ public enum Strength { Mild, Normal, Strong }
 /// <summary>When the keys split into two halves with a gap in the middle.</summary>
 public enum SplitMode { Off, Landscape, Always }
 
+/// <summary>Settings for one app (by package name): its own layout, and features turned on or off there.</summary>
+public sealed class AppProfile
+{
+    /// <summary>The layout to switch to in this app; null keeps the one in use.</summary>
+    public string? Layout { get; set; }
+    /// <summary>Features on or off in this app, over the main switches. Password fields still turn the private ones off.</summary>
+    public Dictionary<Feature, bool> Features { get; set; } = [];
+}
+
 public sealed class Settings
 {
     public bool Suggestions { get; set; } = true;
@@ -81,6 +90,8 @@ public sealed class Settings
     public List<string> Macro { get; set; } = [];
     /// <summary>Emoji (and kaomoji) last typed from the emoji pages, newest first; never from password fields or incognito.</summary>
     public List<string> RecentEmoji { get; set; } = [];
+    /// <summary>Per-app settings, by package name ("com.termux").</summary>
+    public Dictionary<string, AppProfile> AppProfiles { get; set; } = [];
     /// <summary>Layout names that the globe key cycles through, in order. Empty means all loaded layouts.</summary>
     public List<string> EnabledLayouts { get; set; } = [];
     /// <summary>Second language whose dictionary is merged with the active layout's language, e.g. "de". Null means off.</summary>
@@ -126,12 +137,15 @@ public sealed class Settings
     }
 
     /// <summary>
-    /// The settings to actually use for the current field. Password, no-suggestion and no-personalized-learning
-    /// fields force suggestions, autocorrect, swipe (which needs the dictionary), learning and clipboard history off.
+    /// The settings to actually use for the current field: the app's profile over the main switches, then password,
+    /// no-suggestion and no-personalized-learning fields force suggestions, autocorrect, swipe (which needs the
+    /// dictionary), learning and clipboard history off.
     /// </summary>
-    public Settings Effective(bool inputIsSensitive)
+    public Settings Effective(bool inputIsSensitive, string? app = null)
     {
         var s = (Settings)MemberwiseClone();
+        if (app is not null && AppProfiles.TryGetValue(app, out var profile))
+            foreach (var (f, on) in profile.Features) s[f] = on;
         s.EnabledLayouts = [.. EnabledLayouts];
         s.Macro = [.. Macro];
         s.Shortcuts = new(Shortcuts);

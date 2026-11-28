@@ -59,6 +59,7 @@ public sealed class MainPage : ContentPage
         var bilingual = new Entry { Placeholder = "e.g. de", Text = settings.BilingualWith, WidthRequest = 90 };
         bilingual.Unfocused += (_, _) => { settings.BilingualWith = string.IsNullOrWhiteSpace(bilingual.Text) ? null : bilingual.Text.Trim(); Save(); };
         features.Add(UI.Row("Second language", "Also suggest words from this language", bilingual, "translate"));
+        features.Add(UI.Nav("tune", "Per-app settings", "A layout and switches for one app, like no autocorrect in a terminal", AppProfiles));
 
         gestures.Content = GestureCard();
         Content = new ScrollView
@@ -308,6 +309,63 @@ public sealed class MainPage : ContentPage
             },
         };
         return Navigation.PushAsync(new ContentPage { Title = "Text shortcuts", Content = new ScrollView { Content = body } });
+    }
+
+    static readonly Feature[] ProfileFeatures =
+        [Feature.Suggestions, Feature.Autocorrect, Feature.Predictions, Feature.AutoCaps, Feature.SmartPunctuation, Feature.Swipe, Feature.Learning, Feature.Clipboard];
+
+    /// <summary>Per-app settings: each app's layout and feature switches (Default keeps the main setting).</summary>
+    Task AppProfiles()
+    {
+        var body = new VerticalStackLayout { Padding = new(16, 8, 16, 32), Spacing = 8 };
+        var package = new Entry { Placeholder = "com.example.app", HorizontalOptions = LayoutOptions.Fill };
+        void Add(string app)
+        {
+            app = app.Trim();
+            if (app.Length == 0 || settings.AppProfiles.ContainsKey(app)) return;
+            settings.AppProfiles[app] = new AppProfile();
+            Save();
+            Fill();
+        }
+        void Fill()
+        {
+            body.Clear();
+            body.Add(UI.Muted("Pick an app keeb has opened in, or type its package name. Default keeps the main setting. Password fields stay private whatever is set here."));
+            var form = new Grid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Auto)], ColumnSpacing = 8 };
+            form.Add(package, 0);
+            form.Add(UI.Flat("Add", () => { Add(package.Text ?? ""); package.Text = ""; }), 1);
+            body.Add(UI.Card(form));
+            var recent = Store.RecentApps().Where(a => !settings.AppProfiles.ContainsKey(a) && a != AppInfo.PackageName).ToList();
+            if (recent.Count > 0)
+            {
+                body.Add(UI.Header("Recent apps"));
+                body.Add(UI.Card([.. recent.Select(a => (View)UI.Row(a, null, UI.Flat("Add", () => Add(a))))]));
+            }
+            foreach (var (app, profile) in settings.AppProfiles.OrderBy(kv => kv.Key))
+            {
+                body.Add(UI.Header(app));
+                var layouts = new List<string> { "Default" };
+                layouts.AddRange(Store.LayoutNames);
+                var layout = new Picker { ItemsSource = layouts, SelectedIndex = Math.Max(0, layouts.IndexOf(profile.Layout ?? "Default")), WidthRequest = 140 };
+                layout.SelectedIndexChanged += (_, _) => { profile.Layout = layout.SelectedIndex <= 0 ? null : layouts[layout.SelectedIndex]; Save(); };
+                var rows = new List<View> { UI.Row("Layout", "Switches to it in this app, and back after", layout, "keyboard") };
+                foreach (var f in ProfileFeatures)
+                {
+                    string[] states = ["Default", "On", "Off"];
+                    var p = new Picker { ItemsSource = states, SelectedIndex = profile.Features.TryGetValue(f, out var on) ? (on ? 1 : 2) : 0, WidthRequest = 110 };
+                    p.SelectedIndexChanged += (_, _) =>
+                    {
+                        if (p.SelectedIndex <= 0) profile.Features.Remove(f); else profile.Features[f] = p.SelectedIndex == 1;
+                        Save();
+                    };
+                    rows.Add(UI.Row(FeatureText[f].Title, null, p, FeatureText[f].Icon));
+                }
+                rows.Add(UI.Flat("Remove", () => { settings.AppProfiles.Remove(app); Save(); Fill(); }));
+                body.Add(UI.Card([.. rows]));
+            }
+        }
+        Fill();
+        return Navigation.PushAsync(new ContentPage { Title = "Per-app settings", Content = new ScrollView { Content = body } });
     }
 
     Task LearnedWords()

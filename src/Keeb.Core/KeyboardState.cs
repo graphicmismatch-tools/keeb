@@ -145,7 +145,7 @@ public sealed class KeyboardState
         set
         {
             settings = value;
-            Effective = value.Effective(sensitive);
+            Effective = value.Effective(sensitive, app);
             if (Incognito) Effective.Learning = Effective.Clipboard = false;
             if (fieldKind != FieldKind.Text) Effective.Autocorrect = Effective.SmartPunctuation = Effective.Predictions = false; // "john@" isn't a typo
             behaviors.Enabled = Effective.Behaviors;
@@ -164,13 +164,24 @@ public sealed class KeyboardState
 
     // ---- Inputs ----
 
-    /// <summary>A new text field. Sensitive: password, no-suggestions or no-personalized-learning.</summary>
-    public List<Effect> StartInput(bool inputIsSensitive, FieldKind kind = FieldKind.Text)
+    string? app;
+    int? appReturn; // the layout in use before an app profile switched to its own
+
+    /// <summary>
+    /// A new text field. Sensitive: password, no-suggestions or no-personalized-learning. App: the package name, for
+    /// Settings.AppProfiles; an app with its own layout switches to it, and leaving the app switches back.
+    /// </summary>
+    public List<Effect> StartInput(bool inputIsSensitive, FieldKind kind = FieldKind.Text, string? app = null)
     {
         fx = [];
         sensitive = inputIsSensitive;
         fieldKind = kind;
+        this.app = app;
         Settings = settings;
+        int want = app is not null && settings.AppProfiles.GetValueOrDefault(app)?.Layout is { } name ? Layouts.ToList().FindIndex(l => l.Name == name) : -1;
+        if (want >= 0 && want != LayoutIndex) { if (Layout.Name != "numpad") appReturn ??= LayoutIndex; SwitchLayout(want); }
+        else if (want < 0 && appReturn is { } back) { appReturn = null; SwitchLayout(back); }
+        fx.Clear(); // the field starts fresh below either way
         Composer?.Flush();
         (word, hex, oneShot, held, Shift, Caps, swiped, lastCommitted) = ("", null, Mods.None, Mods.None, false, false, false, "");
         (autoShift, autoSpace, tail, prevWord, predicted, search) = (false, false, "", "", false, null);

@@ -148,6 +148,19 @@ public sealed class Store(string dir)
 
     static readonly string[] BackupParts = ["settings.json", "layouts", "dict", "conv", "learned", "clips"];
 
+    // ---- Apps the keyboard opened in, newest first, so the settings app can offer them for per-app settings. ----
+
+    string AppsPath => P("apps.json");
+    public List<string> RecentApps() { try { return File.Exists(AppsPath) ? Json.LoadList(File.ReadAllText(AppsPath)) : []; } catch (System.Text.Json.JsonException) { return []; } }
+    public void NoteApp(string package)
+    {
+        var apps = RecentApps();
+        if (apps is [var first, ..] && first == package) return;
+        apps.Remove(package);
+        apps.Insert(0, package);
+        Write(AppsPath, Json.Save(apps.Take(15).ToList()));
+    }
+
     // ---- Pinned clips: what the user chose to keep. Not in Stamp (only the IME writes them), not in cloud backup. ----
 
     string PinnedPath => P("clips", "pinned.json");

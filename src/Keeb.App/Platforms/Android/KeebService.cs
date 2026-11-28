@@ -42,6 +42,7 @@ public sealed class KeebService : InputMethodService
     EditorInfo? editor;
     float density = 1;
     int? textLayout; // the layout to return to after a number field
+    string? lastApp;
 
     static long Now => SystemClock.UptimeMillis();
 
@@ -131,7 +132,9 @@ public sealed class KeebService : InputMethodService
             || ((info?.ImeOptions ?? 0) & (ImeFlags)0x1000000) != 0; // IME_FLAG_NO_PERSONALIZED_LEARNING
         var kind = variation is InputTypes.TextVariationEmailAddress or InputTypes.TextVariationWebEmailAddress ? FieldKind.Email
             : variation == InputTypes.TextVariationUri ? FieldKind.Url : FieldKind.Text;
-        Apply(kb!.StartInput(sensitive, cls == InputTypes.ClassText ? kind : FieldKind.Text));
+        var app = info?.PackageName;
+        if (app is not null && app != lastApp) { lastApp = app; store.NoteApp(app); } // for the per-app settings list
+        Apply(kb!.StartInput(sensitive, cls == InputTypes.ClassText ? kind : FieldKind.Text, app));
         int numpad = kb.Layouts.ToList().FindIndex(l => l.Name == "numpad");
         bool numeric = cls is InputTypes.ClassNumber or InputTypes.ClassPhone or InputTypes.ClassDatetime;
         if (numeric && numpad >= 0 && kb.LayoutIndex != numpad) { textLayout = kb.LayoutIndex; Apply(kb.SelectLayout(numpad)); }
