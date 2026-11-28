@@ -93,7 +93,7 @@ public sealed class MainPage : ContentPage
                     UI.Header("Layouts"),
                     UI.Muted("Checked layouts are in the 🌐 cycle, in the order you check them."),
                     UI.Card(layoutList),
-                    new HorizontalStackLayout { Spacing = 8, Children = { UI.Flat("New layout", () => NewLayout()), UI.Flat("Import…", ImportLayout) } },
+                    new HorizontalStackLayout { Spacing = 8, Children = { UI.Flat("New layout", () => NewLayout()), UI.Flat("Import…", ImportLayout), UI.Flat("From QR pictures…", ImportQr) } },
                     UI.Header("Dictionaries"),
                     UI.Card(
                         UI.Nav("upload_file", "Import word list", "word<TAB>frequency, or AOSP .combined", ImportWordList),
@@ -188,7 +188,7 @@ public sealed class MainPage : ContentPage
 
     async Task LayoutMenu(string name)
     {
-        (string, string)[] options = [("edit", "Edit"), ("layers", "Duplicate"), ("ios_share", "Export")];
+        (string, string)[] options = [("edit", "Edit"), ("layers", "Duplicate"), ("ios_share", "Export"), ("ios_share", "Show as QR codes")];
         if (Store.IsUserLayout(name)) options = [.. options, ("delete", "Delete")];
         var choice = await UI.Choose(Navigation, name, options);
         switch (choice)
@@ -196,6 +196,7 @@ public sealed class MainPage : ContentPage
             case "Edit": await Navigation.PushAsync(new EditorPage(name)); break;
             case "Duplicate": await NewLayout(name); break;
             case "Export": await Export(name); break;
+            case "Show as QR codes": await ShowQr(name); break;
             case "Delete":
                 Store.DeleteLayout(name);
                 settings.EnabledLayouts.Remove(name);
@@ -220,6 +221,54 @@ public sealed class MainPage : ContentPage
         var path = Path.Combine(FileSystem.CacheDirectory, name + ".json");
         await File.WriteAllTextAsync(path, Json.Save(Store.Layout(name)!));
         await Share.Default.RequestAsync(new ShareFileRequest { Title = name, File = new ShareFile(path) });
+    }
+
+    /// <summary>All of a layout's QR codes on one page, so one screenshot (or photo) of it carries the whole layout.</summary>
+    async Task ShowQr(string name)
+    {
+        if (Store.Layout(name) is not { } layout) return;
+        var parts = LayoutCode.Encode(layout);
+        var grid = new Grid { ColumnSpacing = 8, RowSpacing = 8, BackgroundColor = Colors.White, Padding = 12 };
+        int cols = parts.Count == 1 ? 1 : 2;
+        for (int c = 0; c < cols; c++) grid.ColumnDefinitions.Add(new(GridLength.Star));
+        for (int i = 0; i < parts.Count; i++)
+        {
+            if (i % cols == 0) grid.RowDefinitions.Add(new(GridLength.Auto));
+            var cell = new VerticalStackLayout
+            {
+                Children =
+                {
+                    new Image { Source = Qr.Image(parts[i]), Aspect = Aspect.AspectFit },
+                    new Label { Text = $"{i + 1} of {parts.Count}", TextColor = Colors.Black, HorizontalTextAlignment = TextAlignment.Center },
+                },
+            };
+            SemanticProperties.SetDescription(cell, $"QR code {i + 1} of {parts.Count} for {name}");
+            grid.Add(cell, i % cols, i / cols);
+        }
+        var body = new VerticalStackLayout
+        {
+            Padding = new(16, 8, 16, 32), Spacing = 8,
+            Children =
+            {
+                UI.Muted($"Take a screenshot of {(parts.Count == 1 ? "the code" : $"all {parts.Count} codes")}, or a photo from another phone. On the other phone: keeb → Layouts → From QR pictures…, and pick the picture{(parts.Count == 1 ? "" : "s")}."),
+                grid,
+            },
+        };
+        await Navigation.PushAsync(new ContentPage { Title = name + " as QR", Content = new ScrollView { Content = body } });
+    }
+
+    async Task ImportQr()
+    {
+        var pictures = await FilePicker.Default.PickMultipleAsync(new PickOptions { FileTypes = FilePickerFileType.Images, PickerTitle = "Pictures of the QR codes" });
+        if (pictures is null || !pictures.Any()) return;
+        try
+        {
+            var layout = LayoutCode.Decode(await Qr.Read(pictures.OfType<FileResult>()), Store.Layout);
+            var imported = Store.ImportLayout(Json.Save(layout));
+            await DisplayAlertAsync("Imported", imported.Name, "OK");
+            RefreshLayouts();
+        }
+        catch (Exception e) { await DisplayAlertAsync("Can't import", e.Message, "OK"); }
     }
 
     async Task ImportLayout()

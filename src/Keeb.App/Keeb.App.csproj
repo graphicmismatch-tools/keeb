@@ -68,6 +68,9 @@
 	<ItemGroup>
 		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
+		<!-- Layouts as QR codes: QRCoder draws them (MIT), ZXing.Net reads them from pictures (Apache-2.0). -->
+		<PackageReference Include="QRCoder" Version="1.8.1" />
+		<PackageReference Include="ZXing.Net" Version="0.16.11" />
 	</ItemGroup>
 
 	<ItemGroup>

@@ -16,6 +16,8 @@ keeb is an on-screen keyboard for Android. It is built so that what you type sta
 
 **Spoken echo:** if you turn it on, keeb hands each character or word you type to the text-to-speech engine you picked in Android settings, to be said aloud. keeb doesn't store it. What the engine does with it is up to the engine; the one that comes with most phones works offline. Nothing is said in password fields.
 
+**QR codes:** **From QR pictures…** reads only the pictures you pick, to find keeb codes in them. keeb doesn't keep the pictures and has no camera permission.
+
 **Spell checker:** if you choose keeb as Android's spell checker, apps send it the words in their text fields so it can underline typos, whatever keyboard you use. keeb checks each word against its word lists and your learned words, then forgets it. It doesn't learn or store anything from spell checking.
 
 **Backup:** if Android backup is on, your settings and layouts can be included in your Google backup. Settings include your text shortcuts, your never-correct words, your recent emoji and your recorded macro, so don't put anything there you wouldn't want in that backup. A macro recorded in a password field or while incognito is never saved. Learned words are left out of cloud backup. They only move when you transfer directly from an old phone to a new one.
