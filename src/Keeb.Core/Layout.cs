@@ -310,6 +310,8 @@ public enum Util
     Incognito,
     // Cycle Settings.OneHanded: off → left → right
     OneHanded,
+    // Search emoji by name: the letters type into the search, the strip shows what matches
+    EmojiSearch,
 }
 
 /// <summary>QMK semantics. MO: active while held. TG: toggle. TO: switch, clearing the stack. OSL: for the next key only.</summary>

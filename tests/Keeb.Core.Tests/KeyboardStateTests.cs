@@ -448,20 +448,24 @@ public class KeyboardStateTests
         var expanded = Emoji.Expand(qwerty);
         Assert.NotSame(qwerty, expanded);
         Assert.Equal(before, qwerty.Find("emoji")!.Rows.Sum(r => r.Keys.Count)); // the original is untouched
-        var first = expanded.Find("emoji")!;
-        Assert.Equal("😀", ((TextAction)first.Rows[0].Keys[0].Tap).Text);
+        var first = expanded.Find("emoji")!; // the recent page, favorites until something's typed
+        Assert.Equal(Emoji.Favorites[0], ((TextAction)first.Rows[0].Keys[0].Tap).Text);
+        Assert.True(Emoji.IsRecentPage(first));
+        Assert.Equal("😀", ((TextAction)expanded.Layers.First(l => l.Id.StartsWith("emoji-1")).Rows[0].Keys[0].Tap).Text);
         Assert.All(expanded.Layers.Where(l => l.Id.StartsWith("emoji")), l =>
         {
             Assert.Equal(Emoji.PerRow, l.Rows[^1].Keys.Sum(k => k.Width), 3); // the bottom row spans the page
             Assert.All(l.Rows.SkipLast(1), r => Assert.InRange(r.Keys.Count, 1, Emoji.PerRow));
+            Assert.Contains(l.Rows[^1].Keys, k => k.Tap is UtilAction { Util: Util.EmojiSearch });
         });
         var all = expanded.Layers.Where(l => l.Id.StartsWith("emoji")).SelectMany(l => l.Rows.SkipLast(1)).SelectMany(r => r.Keys).ToList();
-        Assert.Equal(Emoji.All.Count, all.Count);
+        Assert.Equal(Emoji.All.Count + Emoji.Favorites.Length + Emoji.Kaomoji.Length, all.Count);
+        Assert.Contains(all, k => k.Tap is TextAction { Text: "¯\\_(ツ)_/¯" });
         Assert.Equal(5, all.First(k => k.Tap is TextAction { Text: "👍" }).LongPress.Count); // skin tones
         // Every page link goes to a page that exists.
         Assert.All(expanded.Layers.SelectMany(l => l.Rows).SelectMany(r => r.Keys).Select(k => k.Tap).OfType<LayerAction>(),
             a => Assert.NotNull(expanded.Find(a.Target)));
-        Assert.DoesNotContain(Emoji.Expand(qwerty, e => e != "😀").Find("emoji")!.Rows[0].Keys, k => k.Tap is TextAction { Text: "😀" });
+        Assert.DoesNotContain(Emoji.Expand(qwerty, e => e != "😀").Layers.First(l => l.Id.StartsWith("emoji-1")).Rows[0].Keys, k => k.Tap is TextAction { Text: "😀" });
     }
 
     [Fact]

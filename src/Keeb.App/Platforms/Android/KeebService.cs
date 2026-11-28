@@ -67,7 +67,7 @@ public sealed class KeebService : InputMethodService
         stamp = store.Stamp;
         var settings = store.LoadSettings();
         // The emoji layer becomes pages of every emoji this phone's font can draw (only here, never saved).
-        var layouts = store.EnabledLayouts(settings).Select(l => Emoji.Expand(settings.NumberRow ? NumberRow.Add(l) : l, CanDraw)).ToList();
+        var layouts = store.EnabledLayouts(settings).Select(l => Emoji.Expand(settings.NumberRow ? NumberRow.Add(l) : l, CanDraw, settings.RecentEmoji)).ToList();
         // Number/phone fields jump to the numpad even when it isn't in the globe cycle.
         if (layouts.All(l => l.Name != "numpad") && store.Layout("numpad") is { } numpad) layouts.Add(numpad);
         var (current, incognito) = (kb?.Layout.Name, kb?.Incognito == true);
@@ -146,6 +146,8 @@ public sealed class KeebService : InputMethodService
         handler.RemoveCallbacksAndMessages(null);
         // Something changed on disk (e.g. "Forget learned words"): don't write this build's words back over it.
         if (!sensitive && store.Stamp == stamp) { store.SaveLearned(); stamp = store.Stamp; }
+        // Recent emoji live in the settings; the settings app's own changes win (Build reloads them).
+        if (kb is { RecentChanged: true } && store.Stamp == stamp) { store.Save(kb.Settings); stamp = store.Stamp; kb.RecentChanged = false; }
     }
 
     public override void OnUpdateSelection(int oldSelStart, int oldSelEnd, int newSelStart, int newSelEnd, int candidatesStart, int candidatesEnd)
@@ -524,6 +526,13 @@ public sealed class KeebService : InputMethodService
         var theme = KeyTheme;
         bar.SetBackgroundColor(AColor.ParseColor(theme.Background));
         bar.LayoutDirection = Words.Culture(kb!.Layout.Language).TextInfo.IsRightToLeft ? Android.Views.LayoutDirection.Rtl : Android.Views.LayoutDirection.Ltr;
+        if (s.Query is { } query)
+        {
+            var label = new TextView(this) { Text = "🔍 " + query + "▏", Gravity = GravityFlags.CenterVertical, TextSize = 15 };
+            label.SetPadding((int)(12 * density), 0, (int)(8 * density), 0);
+            label.SetTextColor(AColor.ParseColor(theme.Accent));
+            bar.AddView(label, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.MatchParent));
+        }
         if (s.Clips) { ShowClips(s.Words, s.Pinned, theme); return; }
         for (int i = 0; i < Math.Min(3, s.Words.Count); i++)
         {

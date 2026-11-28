@@ -34,7 +34,11 @@ public sealed record Redraw : Effect;
 /// The suggestion strip. Highlight is the autocorrect candidate, or -1. Clips: recent copies, which can be many and long;
 /// the first Pinned of them are pinned.
 /// </summary>
-public sealed record Suggestions(IReadOnlyList<string> Words, int Highlight = -1, bool Clips = false, int Pinned = 0) : Effect;
+public sealed record Suggestions(IReadOnlyList<string> Words, int Highlight = -1, bool Clips = false, int Pinned = 0) : Effect
+{
+    /// <summary>Emoji search is on: what's been typed into it (the strip shows it before the matches).</summary>
+    public string? Query { get; init; }
+}
 public sealed record SettingsChanged(Settings Settings) : Effect;
 /// <summary>What the text field is for; email and web address fields get their own keys and no autocorrect.</summary>
 public enum FieldKind { Text, Email, Url }
@@ -73,6 +77,11 @@ public sealed class KeyboardState
     bool predicted;                     // the strip shows next-word predictions
     bool showingClips;                  // the strip shows clipboard history
     bool selecting;                     // Shift + space drag: the cursor drag extends the selection
+    string? search;                     // emoji search query, while searching
+    HashSet<string>? drawable;          // the emoji on this layout's pages: search shows only what the phone can draw
+    bool recentStale;                   // the recent page doesn't show the latest emoji yet
+    /// <summary>RecentEmoji changed since the shell last saved the settings.</summary>
+    public bool RecentChanged { get; set; }
     readonly List<(string Text, long Ms)> clips = [];
     /// <summary>Clipboard history keeps this many copies, for this long.</summary>
     public const int ClipLimit = 20, ClipMs = 3_600_000, PinLimit = 50;
@@ -164,7 +173,7 @@ public sealed class KeyboardState
         Settings = settings;
         Composer?.Flush();
         (word, hex, oneShot, held, Shift, Caps, swiped, lastCommitted) = ("", null, Mods.None, Mods.None, false, false, false, "");
-        (autoShift, autoSpace, tail, prevWord, predicted) = (false, false, "", "", false);
+        (autoShift, autoSpace, tail, prevWord, predicted, search) = (false, false, "", "", false, null);
         stack.Clear();
         behaviors = new Behaviors(Layout) { Enabled = Effective.Behaviors };
         shownLayer = "";
@@ -276,7 +285,13 @@ public sealed class KeyboardState
         Suggest?.ForgetRevert();
         if (showingClips)
         {
-            if (index < suggestions.Count) { FinishAll(); CommitText(suggestions[index]); }
+            if (index < suggestions.Count)
+            {
+                FinishAll();
+                CommitText(suggestions[index]);
+                if (search is not null) NoteEmoji(suggestions[index]);
+            }
+            search = null;
             SetSuggestions([]);
             return fx;
         }
@@ -335,7 +350,7 @@ public sealed class KeyboardState
     public (List<Effect> Effects, bool Changed) PinClip(int index)
     {
         fx = [];
-        if (!showingClips || index >= suggestions.Count) return (fx, false);
+        if (!showingClips || search is not null || index >= suggestions.Count) return (fx, false);
         var text = suggestions[index];
         if (!Pinned.Remove(text))
         {
@@ -344,6 +359,43 @@ public sealed class KeyboardState
         }
         ShowClips();
         return (fx, true);
+    }
+
+    /// <summary>
+    /// While searching emoji, letters, space and backspace edit the search instead of the text. Backspace on an empty
+    /// search, or any other key but shift and layer keys, ends it (and the key then does what it does).
+    /// </summary>
+    bool Searched(KeyAction action)
+    {
+        switch (action)
+        {
+            case TextAction t when Mods == Mods.None: search += Words.Lower(t.Text, Layout.Language); ShowSearch(); return true;
+            case SpaceAction: search += " "; ShowSearch(); return true;
+            case BackspaceAction when search!.Length > 0: search = search[..^1]; ShowSearch(); return true;
+            case BackspaceAction: search = null; SetSuggestions([]); return true;
+            case ShiftAction or CapsLockAction or NoneAction or LayerAction { Target: not "emoji" }: return false;
+            default: search = null; SetSuggestions([]); return false;
+        }
+    }
+
+    void ShowSearch()
+    {
+        drawable ??= [.. Layout.Layers.Where(l => l.Id.StartsWith("emoji")).SelectMany(l => l.Rows).SelectMany(r => r.Keys)
+            .Select(k => k.Tap).OfType<TextAction>().Select(t => t.Text)];
+        suggestions = [.. Emoji.Search(search!).Where(drawable.Contains).Take(60)];
+        showingClips = true; // a pick commits the emoji as is
+        fx.Add(new Suggestions(suggestions, -1, Clips: true) { Query = search });
+    }
+
+    /// <summary>An emoji typed from the pages or picked from search goes to the front of the recent page.</summary>
+    void NoteEmoji(string text)
+    {
+        if (!Effective.Learning) return; // password fields, incognito, learning off
+        var recent = settings.RecentEmoji;
+        recent.Remove(text);
+        recent.Insert(0, text);
+        if (recent.Count > Emoji.RecentLimit) recent.RemoveRange(Emoji.RecentLimit, recent.Count - Emoji.RecentLimit);
+        (RecentChanged, recentStale) = (true, true);
     }
 
     void ShowClips()
@@ -484,6 +536,7 @@ public sealed class KeyboardState
         LeaderAction => "Leader",
         ConvertAction => "Convert",
         KanaCycleAction => "Dakuten, handakuten, small kana",
+        UtilAction { Util: Util.EmojiSearch } => "Search emoji",
         UtilAction u => Spoken(u.Util.ToString()),
         _ => "",
     };
@@ -498,7 +551,7 @@ public sealed class KeyboardState
         Util.DeleteWord => "⌫ word", Util.DeleteWordForward => "word ⌦", Util.CapsWord => "Caps word", Util.ToggleCase => "Aa",
         Util.Repeat => "Repeat", Util.MacroRecord => "Rec", Util.MacroPlay => "Play", Util.MediaPlayPause => "⏯",
         Util.MediaNext => "⏭", Util.MediaPrevious => "⏮", Util.VolumeUp => "Vol+", Util.VolumeDown => "Vol−", Util.VolumeMute => "Mute",
-        Util.HideKeyboard => "Hide", Util.SwitchKeyboard => "IME", Util.OpenSettings => "Settings", Util.Clipboard => "Clips", Util.Incognito => "🕶", Util.OneHanded => "✋",
+        Util.EmojiSearch => "🔍", Util.HideKeyboard => "Hide", Util.SwitchKeyboard => "IME", Util.OpenSettings => "Settings", Util.Clipboard => "Clips", Util.Incognito => "🕶", Util.OneHanded => "✋",
         _ => u.ToString(),
     };
 
@@ -593,6 +646,8 @@ public sealed class KeyboardState
             if (behaviors.FeedLeader(lt.Text, now).Fire is { } fire) Act(fire);
             return;
         }
+        if (search is not null && Searched(action)) return;
+        if (action is TextAction typed && Layer.Id.StartsWith("emoji")) NoteEmoji(typed.Text);
         // Predictions stay up across shift and layer changes; anything else that doesn't start a word clears them.
         bool keepsPredictions = action is NoneAction or ShiftAction or CapsLockAction or LayerAction or ModifierAction;
         bool hadPredictions = predicted;
@@ -699,6 +754,13 @@ public sealed class KeyboardState
                 break;
             case Util.DeleteWord: FinishAll(); fx.Add(new DeleteWordsBackward(1)); break;
             case Util.Clipboard: FinishAll(); ShowClips(); break;
+            case Util.EmojiSearch:
+                FinishAll();
+                search = "";
+                stack.Clear(); // the letters, to type the search with
+                EmitLayer();
+                ShowSearch();
+                break;
             default: FinishAll(); fx.Add(new Utility(u)); break; // the platform does the rest
         }
     }
@@ -975,6 +1037,7 @@ public sealed class KeyboardState
     void EmitLayer()
     {
         if (Layer.Id == shownLayer) return;
+        if (recentStale && Layer.Id == "emoji" && Emoji.IsRecentPage(Layer)) { Emoji.FillRecent(Layer, settings.RecentEmoji); recentStale = false; }
         shownLayer = Layer.Id;
         fx.Add(new ShowLayout(LayoutIndex, shownLayer));
     }
@@ -995,6 +1058,7 @@ public sealed class KeyboardState
         LayoutIndex = Math.Clamp(index, 0, Layouts.Count - 1);
         stack.Clear();
         (Shift, Caps, oneShot, held, autoShift, autoSpace) = (false, false, Mods.None, Mods.None, false, false);
+        (drawable, search) = (null, null);
         Load();
         shownLayer = "";
         EmitLayer();

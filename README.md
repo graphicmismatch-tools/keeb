@@ -8,7 +8,7 @@ An on-screen keyboard where the keyboard itself is data, in the spirit of QMK/VI
 - **Suggestions.** A suggestion row with autocomplete, autocorrect and next-word predictions. Backspace right after an autocorrect undoes it, **Autocorrect strength** (Mild, Normal, Strong) sets how sure it must be, **Never correct** lists words it leaves alone, and new words and word pairs are learned. Text shortcuts (**Settings → Dictionaries → Text shortcuts**) offer a phrase for what you type, like "brb" → "be right back". A phrase can hold `{date}`, `{time}`, `{clipboard}` (your newest copy) and `{cursor}` (where the cursor lands), e.g. "sig" → `Best,{cursor}\n— R`; the same placeholders work in the text of a macro (`@macro:{date}|@enter`), and `{{` types a `{`. Tap at the end of a word, or slide the space bar cursor there, to get its suggestions back and fix it. Long-press a suggestion to forget a word keeb learned by mistake, or remove words under **Settings → Dictionaries → Learned words**.
 - **Sentences.** Capitals at the start of a sentence, wherever the text field asks for them. Double space types ". ", and punctuation after a picked suggestion goes before its space.
 - **QMK behaviors.** Layers (MO/TG/TO/OSL), mod-tap, tap-dance, combos, leader sequences, macros, Ctrl/Alt/Meta, arrow keys and F-keys.
-- **Emoji.** Every emoji your phone can draw, a category at a time, with skin tones on long-press. Open it by long-pressing 🌐. In English, a word that names an emoji offers it in the suggestion row ("pizza" gives 🍕).
+- **Emoji.** Every emoji your phone can draw, a category at a time, with skin tones on long-press, plus a page of kaomoji (¯\\_(ツ)_/¯). The first page (🕘) holds the ones you used last. 🔍 searches by name: type on the letters ("red heart", "pizz") and pick from the row. Open it by long-pressing 🌐. In English, a word that names an emoji offers it in the suggestion row ("pizza" gives 🍕).
 - **Email and web fields.** The comma key types `@` in email fields and `/` in web address fields, and autocorrect, smart punctuation and predictions stay off there.
 - **Number row.** Digits above the letters on any layout, on or off under **Settings → Look**.
 - **One-handed and split.** Shrink the keys to one side for a thumb, or split them into two halves (always, or only sideways). **Settings → Look**.
@@ -159,6 +159,7 @@ Action types are `text`, `keycode`, `shift`, `capslock`, `backspace`, `enter`, `
 | `@cut` `@copy` `@paste` `@pasteplain` `@selectall` `@undo` `@redo` `@find` | editing (QMK `KC_CUT`, `KC_COPY`, `KC_PSTE`, `KC_UNDO`, `KC_AGIN`, `KC_FIND`) |
 | `@clipboard` | clipboard history: your last 20 copies in the suggestion row, kept in memory for an hour. Long-press a copy to pin it (📌): pinned ones stay, come first, and show even with history off. Long-press again to unpin |
 | `@incognito` | nothing is learned and no copies are kept until you tap it again or the keyboard restarts; the space bar shows 🕶 |
+| `@emojisearch` | search emoji by name: the letters type into the search, matches show in the suggestion row; backspace on an empty search, or any other key, ends it |
 | `@onehanded` | cycle one-handed mode: off → left → right (saved, like the setting) |
 | `@wordleft` `@wordright` `@deleteword` `@deletewordforward` | move or delete by word |
 | `@capsword` | QMK Caps Word: capitals until the word ends |

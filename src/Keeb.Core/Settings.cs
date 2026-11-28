@@ -77,6 +77,8 @@ public sealed class Settings
     public Dictionary<string, string> Shortcuts { get; set; } = [];
     /// <summary>The recorded dynamic macro (@macrorecord), one action per entry in ActionSyntax ("h", "@enter").</summary>
     public List<string> Macro { get; set; } = [];
+    /// <summary>Emoji (and kaomoji) last typed from the emoji pages, newest first; never from password fields or incognito.</summary>
+    public List<string> RecentEmoji { get; set; } = [];
     /// <summary>Layout names that the globe key cycles through, in order. Empty means all loaded layouts.</summary>
     public List<string> EnabledLayouts { get; set; } = [];
     /// <summary>Second language whose dictionary is merged with the active layout's language, e.g. "de". Null means off.</summary>
@@ -132,6 +134,7 @@ public sealed class Settings
         s.Macro = [.. Macro];
         s.Shortcuts = new(Shortcuts);
         s.NeverCorrect = [.. NeverCorrect];
+        s.RecentEmoji = [.. RecentEmoji];
         s.CustomTheme = CustomTheme?.Clone();
         if (inputIsSensitive) s.Suggestions = s.Autocorrect = s.Swipe = s.Learning = s.Clipboard = false;
         return s;

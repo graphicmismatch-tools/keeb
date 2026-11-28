@@ -145,7 +145,7 @@ public static class Keycodes
         Util[] editing = [Util.Cut, Util.Copy, Util.Paste, Util.PastePlain, Util.Clipboard, Util.SelectAll, Util.Undo, Util.Redo, Util.Find,
             Util.WordLeft, Util.WordRight, Util.DeleteWord, Util.DeleteWordForward, Util.CapsWord, Util.ToggleCase];
         Util[] media = [Util.MediaPlayPause, Util.MediaPrevious, Util.MediaNext, Util.VolumeDown, Util.VolumeMute, Util.VolumeUp];
-        Util[] system = [Util.Repeat, Util.MacroRecord, Util.MacroPlay, Util.Incognito, Util.OneHanded, Util.HideKeyboard, Util.SwitchKeyboard, Util.OpenSettings];
+        Util[] system = [Util.Repeat, Util.MacroRecord, Util.MacroPlay, Util.Incognito, Util.OneHanded, Util.EmojiSearch, Util.HideKeyboard, Util.SwitchKeyboard, Util.OpenSettings];
         var special = new List<KeyAction> { new ModifierAction(Mods.Ctrl), new ModifierAction(Mods.Alt), new ModifierAction(Mods.Meta),
             new UnicodeHexAction(), new LeaderAction(), new ConvertAction(), new KanaCycleAction(), new NoneAction() };
         special.AddRange(Enum.GetValues<Feature>().Select(f => (KeyAction)new ToggleFeatureAction(f)));

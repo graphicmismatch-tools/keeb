@@ -204,7 +204,7 @@ public static class Icons
         UtilAction u => u.Util switch
         {
             Util.Cut => "content_cut", Util.Copy => "content_copy", Util.Paste => "content_paste", Util.PastePlain => "content_paste_go",
-            Util.SelectAll => "select_all", Util.Undo => "undo", Util.Redo => "redo", Util.Find => "search",
+            Util.SelectAll => "select_all", Util.Undo => "undo", Util.Redo => "redo", Util.Find => "search", Util.EmojiSearch => "search",
             Util.DeleteWord => "backspace", Util.DeleteWordForward => "backspace" + Mirrored,
             Util.WordLeft => "keyboard_double_arrow_left", Util.WordRight => "keyboard_double_arrow_right",
             Util.CapsWord => "uppercase", Util.ToggleCase => "match_case",
