@@ -100,8 +100,6 @@ Gotchas that cost time:
 2. **"Was this our own edit?"** One `ignoreNextSelection` flag per batch (`KeebService.cs`, ponytail note): fields that
    reformat their text can cut off the word being typed. Count expected selection updates, or compare against the
    cursor keeb expects.
-3. **TalkBack beyond taps.** Long-press accents, flicks and swipe have no accessible path. Add custom accessibility
-   actions per key node (`AccessibilityNodeInfoCompat.AddAction` with the popup's choices) in `KeyAccess`.
 4. **English next-word data.** en has no bundled pairs (FrequencyWords has no bigrams). Needs a permissively licensed
    source; check licenses before bundling.
 7. **Hardware keyboard with a composer** shows the full soft keyboard (`OnEvaluateInputViewShown`); a candidate-only

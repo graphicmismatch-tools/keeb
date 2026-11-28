@@ -568,6 +568,38 @@ public sealed class KeebService : InputMethodService
 
     internal float Density => density;
 
+    /// <summary>A key's long-press choices and flicks, each with what TalkBack says for it and the gesture that types it.</summary>
+    internal List<(string Label, Func<Gesture, Gesture> Gesture)> ExtraActions(Key key)
+    {
+        var list = new List<(string, Func<Gesture, Gesture>)>();
+        if (kb is null) return list;
+        var s = kb.Effective;
+        if (s.LongPress)
+        {
+            var popup = kb.Layout.LongPressFor(key);
+            for (int i = 0; i < popup.Count; i++)
+            {
+                int choice = i;
+                list.Add(($"Type {kb.Describe(popup[i])}", g => g with { Kind = GestureKind.LongPress, Choice = choice }));
+            }
+        }
+        if (s.Flick)
+        {
+            foreach (var (dir, a) in key.Flick)
+                if (dir != FlickDir.Return) list.Add(($"Flick {dir}: {kb.Describe(a)}", g => g with { Kind = GestureKind.Flick, Dir = dir }));
+            if (key.Circle is { } c) list.Add(($"Circle: {kb.Describe(c)}", g => g with { Kind = GestureKind.Circle }));
+        }
+        return list;
+    }
+
+    /// <summary>Types a key by a gesture other than a tap (an accent or flick, from TalkBack's actions).</summary>
+    internal void TypeGesture(Key key, Func<Gesture, Gesture> make)
+    {
+        long t = Now;
+        OnGesture(new Gesture(GestureKind.Press, AccessPointer, key, t));
+        OnGesture(make(new Gesture(GestureKind.Tap, AccessPointer, key, t) { Final = true }));
+    }
+
     string EnterIcon() => EditorAction switch
     {
         ImeAction.Search => "search", ImeAction.Send => "send", ImeAction.Go or ImeAction.Next => "arrow_forward",
@@ -691,13 +723,23 @@ public sealed class KeebService : InputMethodService
             node.SetBoundsInParent(new Android.Graphics.Rect((int)(r.X * d), (int)(r.Y * d), (int)((r.X + r.W) * d), (int)((r.Y + r.H) * d)));
             node.Clickable = true;
             node.AddAction(AccessibilityNodeInfoCompat.ActionClick);
+            // Accents and flicks as custom actions (TalkBack's actions menu), so they don't need a held or dragged finger.
+            var extras = ime.ExtraActions(key);
+            for (int i = 0; i < extras.Count; i++)
+                node.AddAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(ExtraBase + i, extras[i].Label));
         }
+
+        const int ExtraBase = 0x10000; // custom action ids, above the framework's
 
         protected override bool OnPerformActionForVirtualView(int id, int action, Bundle? arguments)
         {
-            if (action != AccessibilityNodeInfoCompat.ActionClick) return false;
-            ime.TypeKey(id);
-            return true;
+            if (action == AccessibilityNodeInfoCompat.ActionClick) { ime.TypeKey(id); return true; }
+            if (action >= ExtraBase && id < ime.AccessKeys.Count && ime.ExtraActions(ime.AccessKeys[id].Key) is var extras && action - ExtraBase < extras.Count)
+            {
+                ime.TypeGesture(ime.AccessKeys[id].Key, extras[action - ExtraBase].Gesture);
+                return true;
+            }
+            return false;
         }
     }
 
