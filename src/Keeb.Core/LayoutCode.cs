@@ -5,7 +5,7 @@ using System.Text;
 namespace Keeb.Core;
 
 /// <summary>
-/// A layout as text for QR codes: its JSON, compressed, in base64url, cut into parts that fit one code each.
+/// A layout as text for QR codes: its JSON, deflated, in base64url, cut into parts that fit one code each.
 /// Each part reads "KEEB1 i/n id payload", where id is a checksum of the whole, so parts can be scanned in any order,
 /// from several codes in one picture, and parts of two different layouts never mix.
 /// </summary>
@@ -19,7 +19,7 @@ public static class LayoutCode
     {
         var json = Encoding.UTF8.GetBytes(Json.Save(layout));
         using var ms = new MemoryStream();
-        using (var z = new BrotliStream(ms, CompressionLevel.SmallestSize)) z.Write(json);
+        using (var z = new DeflateStream(ms, CompressionLevel.SmallestSize)) z.Write(json); // Deflate, not Brotli: the web editor runs in WebAssembly, which has no Brotli
         var data = Convert.ToBase64String(ms.ToArray()).TrimEnd('=').Replace('+', '-').Replace('/', '_');
         var id = Id(data);
         var chunks = data.Chunk(partChars).Select(c => new string(c)).ToList();
@@ -54,7 +54,7 @@ public static class LayoutCode
         if (Id(data) != id) throw new FormatException("the codes don't add up: scan them again");
         var b64 = data.Replace('-', '+').Replace('_', '/');
         b64 += new string('=', (4 - b64.Length % 4) % 4);
-        using var z = new BrotliStream(new MemoryStream(Convert.FromBase64String(b64)), CompressionMode.Decompress);
+        using var z = new DeflateStream(new MemoryStream(Convert.FromBase64String(b64)), CompressionMode.Decompress);
         using var reader = new StreamReader(z, Encoding.UTF8);
         return Json.LoadLayout(reader.ReadToEnd(), resolveBase);
     }
