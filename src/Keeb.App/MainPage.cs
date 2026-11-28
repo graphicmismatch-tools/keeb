@@ -442,7 +442,18 @@ public sealed class MainPage : ContentPage
         var body = new VerticalStackLayout
         {
             Padding = new(16, 8, 16, 32), Spacing = 8,
-            Children = { UI.Muted($"Multipliers: 1 is the normal size, which already fits each key. {LabelScale.Min} to {LabelScale.Max}."), UI.Card(card) },
+            Children =
+            {
+                UI.Muted($"Multipliers: 1 is the normal size, which already fits each key. {LabelScale.Min} to {LabelScale.Max}."), UI.Card(card),
+                UI.Flat("Large print", async () =>
+                {
+                    settings.LabelScale = new LabelScale { Label = 1.4f, Flick = 1.2f, Hint = 1.3f, Popup = 1.4f, Preview = 1.6f };
+                    Save();
+                    await Navigation.PopAsync();
+                    await LabelSizes(); // the fields show the new sizes
+                }),
+                UI.Flat("Reset to normal", async () => { settings.LabelScale = null; Save(); await Navigation.PopAsync(); await LabelSizes(); }),
+            },
         };
         return Navigation.PushAsync(new ContentPage { Title = "Label sizes", Content = new ScrollView { Content = body } });
     }

@@ -32,6 +32,12 @@ public static class Themes
             Background = "#FF000000", Key = "#FF1A1A1A", ModKey = "#FF000000", KeyPressed = "#FF4D4D00",
             Text = "#FFFFFFFF", HintText = "#FFFFFF00", Accent = "#FFFFFF00", OnAccent = "#FF000000", Popup = "#FF1A1A1A",
         },
+        // Low vision in daylight: black on white, with heavy blue for the accent.
+        ["high-contrast-light"] = new()
+        {
+            Background = "#FFFFFFFF", Key = "#FFFFFFFF", ModKey = "#FFE6E6E6", KeyPressed = "#FFB3D1FF",
+            Text = "#FF000000", HintText = "#FF000000", Accent = "#FF0033CC", OnAccent = "#FFFFFFFF", Popup = "#FFE6E6E6",
+        },
         ["nord"] = new()
         {
             Background = "#FF2E3440", Key = "#FF3B4252", ModKey = "#FF434C5E", KeyPressed = "#FF4C566A",

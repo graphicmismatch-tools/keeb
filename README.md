@@ -192,6 +192,8 @@ The editor uses the same short form: `N=45-135 E=315-45 S=225-315 W=135-225`.
 
 ## Keyboard height
 
+For low vision, pick the **high-contrast** or **high-contrast-light** theme, and **Settings → Look → Label sizes → Large print** for bigger legends, hints, popups and preview.
+
 **Settings → Look → Keyboard height** scales the keys: 1 is normal (about a third of the screen upright), from 0.6 to 1.6. The keyboard never takes more than 70% of the screen.
 
 ## Hold for capitals
@@ -232,7 +234,7 @@ Two built-in layouts use them:
 
 One theme colors both the keyboard and the settings app. Pick it under **Settings → Look → Theme**, which shows a live keyboard preview. The choices are:
 - **Follow system**: switches between light and dark with the phone.
-- **Presets**: dark, light, amoled, high-contrast, nord, solarized-light, gruvbox and catppuccin.
+- **Presets**: dark, light, amoled, high-contrast, high-contrast-light, nord, solarized-light, gruvbox and catppuccin.
 - **Custom**: edit every color yourself. The editor shows the contrast ratio for each color pair.
 
 `ThemeTests` holds every preset to WCAG contrast:
