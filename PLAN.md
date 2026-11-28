@@ -97,8 +97,6 @@ Gotchas that cost time:
 
 ## Open work, in suggested order
 
-1. **More than three candidates.** Kanji/pinyin candidate lists are capped at 3 in `ShowSuggestions`. The clip row
-   (`ShowClips`) already scrolls sideways; reuse it when `Composer.Candidates.Count > 3`.
 2. **"Was this our own edit?"** One `ignoreNextSelection` flag per batch (`KeebService.cs`, ponytail note): fields that
    reformat their text can cut off the word being typed. Count expected selection updates, or compare against the
    cursor keeb expects.

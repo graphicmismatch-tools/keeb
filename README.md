@@ -263,7 +263,7 @@ Key icons are Material Symbols (Apache-2.0), stored as vector path data in `Keeb
 | `translit:itrans-hi@bn` | The same table output in Bengali; also `@pa` `@gu` `@or` `@ta` `@te` `@kn` `@ml` |
 | `translit:latin-ru`, `translit:sera-am` | Phonetic Russian, and Amharic (Ge'ez) |
 | `telex`, `vni` | Vietnamese, with tone marks placed automatically |
-| `kanakanji:romaji-hiragana` | Japanese: romaji → hiragana → kanji, with candidates shown in the suggestion row |
+| `kanakanji:romaji-hiragana` | Japanese: romaji → hiragana → kanji, with candidates shown in the suggestion row (more than three scroll sideways, up to 50) |
 | `kanakanji` | Kanji conversion only, for the direct kana layouts (flick and JIS) |
 | `pinyin`, `zhuyin`, `cangjie` | Chinese |
 | `compose` | Dead keys / X11-style compose sequences, e.g. `'` `e` → é |

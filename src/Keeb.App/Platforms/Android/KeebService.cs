@@ -540,6 +540,8 @@ public sealed class KeebService : InputMethodService
             bar.AddView(label, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.MatchParent));
         }
         if (s.Clips) { ShowClips(s.Words, s.Pinned, theme); return; }
+        // Kanji, hanzi and other conversion candidates can be many: all of them, in the row that scrolls.
+        if (kb.Composer is not null && s.Words.Count > 3) { ShowClips([.. s.Words.Take(50)], 0, theme); return; } // 50 views at most per keystroke
         for (int i = 0; i < Math.Min(3, s.Words.Count); i++)
         {
             int index = i;
