@@ -2,7 +2,7 @@
 
 For the next Claude session working on this repo. Read this first, then `README.md`.
 
-Last updated 2026-09-26. The published progress page (the owner's, private) is
+Last updated 2026-11-28. The published progress page (the owner's, private) is
 https://claude.ai/artifact/Wo86u2yMFTECeMS8CKt8mn
 
 ## Where things stand
@@ -21,6 +21,22 @@ Done, one line each (details in `git log`):
   view, text shortcuts.
 - Bugs fixed on the way: bilingual learning never saved; reopened-word space; backup of a fresh install; macro
   recorded partly in a password field got saved; incognito reset on settings change; shortcut keys autocorrected.
+
+### Second round (2026-11-28)
+
+A second survey picked the features that don't cost typing speed or memory. Done, one commit each on
+`ccr-5fcbcbc2-0xczjd`: number row (`NumberRow`), Shift + space drag selects (`MoveCursor.Select`), autocorrect strength
+and never-correct words (`Suggest.Threshold`/`Never`), placeholders in shortcuts and macros (`Template`), pinned clips
+(`KeyboardState.Pinned`, `Store.SavePinned`), emoji recents, kaomoji and search (`Emoji.Expand`/`FillRecent`/`Search`,
+`Util.EmojiSearch`), key overrides (`Layout.Shifted`), `@lt:` layer-tap, hold for capitals (`AutoShift`), per-app settings
+(`Settings.AppProfiles`, `Store.NoteApp`), typing statistics (`Stats`), a high-contrast-light theme and large print,
+KLE import (`Kle`) and override export (`LayoutEdit.AsOverride`, used by the web editor), and the touch overlay
+(`Settings.ShowTouches`, `Gestures.Last`). None of the Android-side parts were tried on the emulator yet: install and
+check the strip (pins, emoji search), selection, number-row height and the overlay first.
+
+Left out on purpose, because they'd cost speed or memory: a per-user touch model, a trigram language model, per-word
+language detection, background images in themes, recorded sound packs. Not done yet: a floating keyboard, switch
+access scanning, spoken echo of typed words, QR sharing of layouts (needs a QR library: ask first).
 
 ## Ground rules (the owner's)
 
@@ -90,8 +106,6 @@ Gotchas that cost time:
    actions per key node (`AccessibilityNodeInfoCompat.AddAction` with the popup's choices) in `KeyAccess`.
 4. **English next-word data.** en has no bundled pairs (FrequencyWords has no bigrams). Needs a permissively licensed
    source; check licenses before bundling.
-5. **Emoji recents and search.** Recents: a generated first page updated in memory (or saved in settings). Search:
-   type into the suggestion strip while on the emoji layer, matching `Emoji.Entry.Name`.
 6. **Spell checker picks up new learned words.** It loads them once per process (`KeebSpellChecker.For`); reload when
    `Store.Stamp` changes.
 7. **Hardware keyboard with a composer** shows the full soft keyboard (`OnEvaluateInputViewShown`); a candidate-only
