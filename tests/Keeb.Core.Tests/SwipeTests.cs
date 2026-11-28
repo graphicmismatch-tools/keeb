@@ -66,3 +66,31 @@ public class SwipeTests
         Assert.Equal([new(0, 0), new(5, 0), new(10, 0), new(10, 5), new(10, 10)], r);
     }
 }
+
+[CollectionDefinition("timing", DisableParallelization = true)]
+public class TimingCollection;
+
+[Collection("timing")]
+public class SwipeScaleTests
+{
+    [Fact]
+    public void AHugeListStillDecodesQuickly()
+    {
+        var qwerty = new Geometry(Json.BuiltinLayout("qwerty"), "base", 1000, 400);
+        var rng = new Random(1);
+        var sb = new System.Text.StringBuilder("hello\t100000\nhell\t5000\n");
+        for (int i = 0; i < 200_000; i++)
+        {
+            var w = new string([.. Enumerable.Range(0, rng.Next(3, 10)).Select(_ => (char)('a' + rng.Next(26)))]);
+            sb.Append(w).Append('\t').Append(rng.Next(1, 50)).Append('\n');
+        }
+        var big = Dictionary.Parse(sb.ToString(), "en");
+        var path = "helo".Select(c => qwerty.Centers[c]).ToList();
+        Swipe.Decode(path, qwerty, big); // warm up
+        var t = System.Diagnostics.Stopwatch.StartNew();
+        var words = Swipe.Decode(path, qwerty, big);
+        t.Stop();
+        Assert.Equal("hello", words[0]);
+        Assert.True(t.ElapsedMilliseconds < 100, $"{t.ElapsedMilliseconds} ms"); // ~35 ms on a laptop core, ~70 without the pruning
+    }
+}

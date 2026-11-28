@@ -242,6 +242,27 @@ public sealed class Dictionary
         }
     }
 
+    /// <summary>
+    /// StartingWith, pruned: walking down the trie, <paramref name="step"/> gets each letter and the state so far and
+    /// returns the next state, or -1 to skip every word below (swipe: a letter whose key the path never passes).
+    /// </summary>
+    internal IEnumerable<(string Word, string Lower, string Folded, long Freq)> StartingWith(IEnumerable<char> firsts, Func<char, int, int> step)
+    {
+        foreach (char c in firsts)
+        {
+            if (root.Kids is null || !root.Kids.TryGetValue(c, out var start) || step(c, 0) is var s0 && s0 < 0) continue;
+            var stack = new Stack<(Node, int)>([(start, s0)]);
+            while (stack.TryPop(out var top))
+            {
+                var (node, state) = top;
+                if (node.Words is not null) foreach (var lower in node.Words) yield return (spelling[lower], lower, folded[lower], FrequencyOf(lower));
+                if (node.Kids is not null)
+                    foreach (var (k, kid) in node.Kids)
+                        if (step(k, state) is var next && next >= 0) stack.Push((kid, next));
+            }
+        }
+    }
+
     /// <summary>Words that start with the prefix, ignoring case and accents, most frequent first.</summary>
     public List<(string Word, long Freq)> Complete(string prefix, int max = 10)
     {

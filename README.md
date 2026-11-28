@@ -309,7 +309,7 @@ Core and Render are plain .NET, so an iOS keyboard extension is a thin shell. It
 
 - **More chording**: GKOS, contracted (grade 2) braille, **8VIM**-style circle gestures, and **Plover steno** dictionaries. Chords are in place; these need their tables.
 - **Better conversion**: editing segment boundaries for kana→kanji, and SKK okuri-ari entries.
-- **Faster swipe on huge lists**: corrections walk the word trie and skip what can't be close, and swipe only scores words that start near the path. A 200k-word import is still slow to swipe (a trie beam search would fix it).
+- **Faster swipe on huge lists**: corrections walk the word trie and skip what can't be close, and swipe only scores words that start near the path. Swipe now skips, while walking the word trie, every word with a key the path never comes near, which halves the time on a 200k-word import; a full beam search would go further.
 - **Out of scope**, each for one reason:
   - **Dasher** is a whole different interface.
   - **Handwriting** needs an on-device ML model.

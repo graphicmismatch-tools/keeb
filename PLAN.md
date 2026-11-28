@@ -104,7 +104,9 @@ Gotchas that cost time:
    source; check licenses before bundling.
 7. **Hardware keyboard with a composer** shows the full soft keyboard (`OnEvaluateInputViewShown`); a candidate-only
    strip would be better. Auto-caps is off for all composer layouts, including Vietnamese Telex, which could allow it.
-8. **Swipe on huge imports.** A 200k-word list swipes in ~30 ms on desktop. A trie beam search in `Swipe.Decode`.
+8. **Swipe on huge imports.** Done in part: `Swipe.Decode` now walks the trie and skips words with a letter whose key the
+   path never comes within 1.2 key widths of, in order (200k random words: ~70 ms → ~35 ms). A true beam search would
+   go further.
 9. **Memory.** Every enabled language loads at start and again after any settings change; PSS measured 131–205 MB
     across runs and couldn't be isolated. Measure properly before optimizing (`dumpsys meminfo com.graphicmismatch.keeb:ime`).
 
