@@ -7,7 +7,7 @@ An on-screen keyboard where the keyboard itself is data, in the spirit of QMK/VI
 - **Typing styles.** Gboard-style keys with long-press popups, flick keys in the Thumbkey/MessagEase/Japanese 12-key style, and swipe typing.
 - **Suggestions.** A suggestion row with autocomplete, autocorrect and next-word predictions. Backspace right after an autocorrect undoes it, **Autocorrect strength** (Mild, Normal, Strong) sets how sure it must be, **Never correct** lists words it leaves alone, and new words and word pairs are learned. Text shortcuts (**Settings → Dictionaries → Text shortcuts**) offer a phrase for what you type, like "brb" → "be right back". A phrase can hold `{date}`, `{time}`, `{clipboard}` (your newest copy) and `{cursor}` (where the cursor lands), e.g. "sig" → `Best,{cursor}\n— R`; the same placeholders work in the text of a macro (`@macro:{date}|@enter`), and `{{` types a `{`. Tap at the end of a word, or slide the space bar cursor there, to get its suggestions back and fix it. Long-press a suggestion to forget a word keeb learned by mistake, or remove words under **Settings → Dictionaries → Learned words**.
 - **Sentences.** Capitals at the start of a sentence, wherever the text field asks for them. Double space types ". ", and punctuation after a picked suggestion goes before its space.
-- **QMK behaviors.** Layers (MO/TG/TO/OSL), mod-tap, tap-dance, combos, leader sequences, macros, Ctrl/Alt/Meta, arrow keys and F-keys.
+- **QMK behaviors.** Layers (MO/TG/TO/OSL), mod-tap, layer-tap, tap-dance, combos, leader sequences, key overrides, auto shift, macros, Ctrl/Alt/Meta, arrow keys and F-keys.
 - **Emoji.** Every emoji your phone can draw, a category at a time, with skin tones on long-press, plus a page of kaomoji (¯\\_(ツ)_/¯). The first page (🕘) holds the ones you used last. 🔍 searches by name: type on the letters ("red heart", "pizz") and pick from the row. Open it by long-pressing 🌐. In English, a word that names an emoji offers it in the suggestion row ("pizza" gives 🍕).
 - **Email and web fields.** The comma key types `@` in email fields and `/` in web address fields, and autocorrect, smart punctuation and predictions stay off there.
 - **Number row.** Digits above the letters on any layout, on or off under **Settings → Look**.
@@ -142,6 +142,8 @@ A key can have these fields:
 - `behavior`: a mod-tap or tap-dance behavior.
 - `id`: the key's name, used by combos, chords and leader sequences.
 
+A layout can also have `shifted`, QMK-style key overrides: what a text key types with Shift or caps instead of its capital, e.g. `"shifted": { ",": ";", ".": ":" }`. The key shows it while Shift is on.
+
 Action types are `text`, `keycode`, `shift`, `capslock`, `backspace`, `enter`, `space`, `layer` (with `mode` set to MO/TG/TO/OSL and a `target`), `nextLayout`, `toggleFeature`, `modifier`, `macro`, `unicodeHex`, `leader`, `convert`, `kanaCycle` and `none`.
 
 ### Short action syntax (used by the editor)
@@ -169,6 +171,7 @@ Action types are `text`, `keycode`, `shift`, `capslock`, `backspace`, `enter`, `
 | `@mediaplaypause` `@medianext` `@mediaprevious` `@volumeup` `@volumedown` `@volumemute` | media keys |
 | `@hidekeyboard` `@switchkeyboard` `@opensettings` | hide keeb, go back to the previous keyboard, open settings |
 | `@modtap:@mo:nav:200` | a behavior: tap types the key, holding for 200 ms or more gives the hold action |
+| `@lt:nav` or `@lt:nav:200` | a behavior, QMK `LT()`: tap types the key, holding gives the `nav` layer while held (the same as `@modtap:@mo:nav:200`) |
 | `@dance:a\|b\|c` | a behavior: 1, 2 or 3 taps give different actions |
 
 In JSON, a utility is `{ "type": "util", "util": "Copy" }`.
@@ -188,6 +191,10 @@ The editor uses the same short form: `N=45-135 E=315-45 S=225-315 W=135-225`.
 ## Keyboard height
 
 **Settings → Look → Keyboard height** scales the keys: 1 is normal (about a third of the screen upright), from 0.6 to 1.6. The keyboard never takes more than 70% of the screen.
+
+## Hold for capitals
+
+**Settings → Typing → Hold for capitals** is QMK's Auto Shift for the screen: hold a letter and it types its capital. On letters that have accents, the capital is the first choice in the popup, so letting go types it and sliding picks an accent. It needs **Long-press popups** on, and layouts with an input method (Korean, Japanese…) are left as they are, since there a capital is another letter.
 
 ## Number row
 

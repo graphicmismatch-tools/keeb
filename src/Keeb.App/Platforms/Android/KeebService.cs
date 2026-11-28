@@ -67,7 +67,8 @@ public sealed class KeebService : InputMethodService
         stamp = store.Stamp;
         var settings = store.LoadSettings();
         // The emoji layer becomes pages of every emoji this phone's font can draw (only here, never saved).
-        var layouts = store.EnabledLayouts(settings).Select(l => Emoji.Expand(settings.NumberRow ? NumberRow.Add(l) : l, CanDraw, settings.RecentEmoji)).ToList();
+        var layouts = store.EnabledLayouts(settings).Select(l => settings.NumberRow ? NumberRow.Add(l) : l).Select(l => settings.AutoShift ? AutoShift.Add(l) : l)
+            .Select(l => Emoji.Expand(l, CanDraw, settings.RecentEmoji)).ToList();
         // Number/phone fields jump to the numpad even when it isn't in the globe cycle.
         if (layouts.All(l => l.Name != "numpad") && store.Layout("numpad") is { } numpad) layouts.Add(numpad);
         var (current, incognito) = (kb?.Layout.Name, kb?.Incognito == true);

@@ -54,6 +54,7 @@ public static class Json
         merged.KeyPadding = layout.KeyPadding ?? merged.KeyPadding;
         merged.LabelScale = layout.LabelScale ?? merged.LabelScale;
         foreach (var (k, v) in layout.Accents) merged.Accents[k] = v;
+        foreach (var (k, v) in layout.Shifted) merged.Shifted[k] = v;
         merged.Combos.AddRange(layout.Combos);
         merged.Leaders.AddRange(layout.Leaders);
         merged.Chords.AddRange(layout.Chords);

@@ -486,7 +486,8 @@ public sealed class KeyboardState
 
     public string LabelFor(KeyAction action) => action switch
     {
-        TextAction t => Shift || Caps || CapsWord ? Words.Upper(t.Text, Layout.Language) : t.Text,
+        TextAction t => (Shift || Caps) && Layout.Shifted.TryGetValue(t.Text, out var over) ? over
+            : Shift || Caps || CapsWord ? Words.Upper(t.Text, Layout.Language) : t.Text,
         ShiftAction => Caps ? "⇪" : "⇧",
         CapsLockAction => "⇪",
         BackspaceAction => "⌫",
@@ -770,9 +771,9 @@ public sealed class KeyboardState
 
     string ApplyShift(string text)
     {
-        if (CapsWord) return Words.Upper(text, Layout.Language);
+        if (CapsWord && !Layout.Shifted.ContainsKey(text)) return Words.Upper(text, Layout.Language);
         if (!Shift && !Caps) return text;
-        var upper = Words.Upper(text, Layout.Language);
+        var upper = Layout.Shifted.TryGetValue(text, out var over) ? over : Words.Upper(text, Layout.Language);
         if (Shift && !Caps) { Shift = autoShift = false; fx.Add(new Redraw()); }
         return upper;
     }

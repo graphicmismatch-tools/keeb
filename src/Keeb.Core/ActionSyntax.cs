@@ -62,6 +62,14 @@ public static class ActionSyntax
         s = s.Trim();
         if (s.Length == 0) return null;
         if (s.StartsWith("@dance:")) return new TapDance([.. s[7..].Split('|').Select(Parse)]);
+        // QMK LT(layer, kc): "@lt:nav" or "@lt:nav:250" is a mod-tap whose hold is that layer, held.
+        if (s.StartsWith("@lt:"))
+        {
+            var parts = s[4..].Split(':');
+            return parts is [var layer] && layer.Length > 0 ? new ModTap(new LayerAction(LayerMode.MO, layer))
+                : parts is [var l, var t] && l.Length > 0 && int.TryParse(t, out var term) ? new ModTap(new LayerAction(LayerMode.MO, l), term)
+                : throw new FormatException("layer-tap must be @lt:<layer>[:ms]");
+        }
         if (s.StartsWith("@modtap:"))
         {
             var rest = s[8..];
@@ -70,7 +78,7 @@ public static class ActionSyntax
             if (colon > 0 && int.TryParse(rest[(colon + 1)..], out var ms)) return new ModTap(Parse(rest[..colon]), ms);
             return new ModTap(Parse(rest));
         }
-        throw new FormatException("behavior must be @modtap:<action>[:ms] or @dance:a|b|c");
+        throw new FormatException("behavior must be @modtap:<action>[:ms], @lt:<layer>[:ms] or @dance:a|b|c");
     }
 
     public static string FormatBehavior(KeyBehavior? b) => b switch

@@ -22,6 +22,11 @@ public sealed class Layout
     public Theme? Theme { get; set; }
     /// <summary>Long-press alternatives for text keys without their own LongPress: "e": "èéêëē".</summary>
     public Dictionary<string, string> Accents { get; set; } = [];
+    /// <summary>
+    /// QMK key overrides: what a text key types with Shift or caps instead of its capital, e.g. "," → ";". The key shows it
+    /// while shifted.
+    /// </summary>
+    public Dictionary<string, string> Shifted { get; set; } = [];
     /// <summary>Layers[0] is the base layer.</summary>
     public List<Layer> Layers { get; set; } = [];
     /// <summary>

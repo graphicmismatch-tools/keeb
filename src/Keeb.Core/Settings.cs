@@ -52,6 +52,8 @@ public sealed class Settings
     public SplitMode Split { get; set; }
     /// <summary>The gap between the halves, in key widths.</summary>
     public float SplitGap { get; set; } = 2;
+    /// <summary>Holding a letter types its capital (AutoShift.Add).</summary>
+    public bool AutoShift { get; set; }
     /// <summary>A row of digits above the letters on every layout that has none (NumberRow.Add).</summary>
     public bool NumberRow { get; set; }
     /// <summary>Space inside every key's face around its label in dp; layouts and keys can override it.</summary>

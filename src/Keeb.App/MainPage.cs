@@ -51,6 +51,8 @@ public sealed class MainPage : ContentPage
                 features.Add(UI.Row("Vibration length", "In ms. 0 uses the system's keyboard tap", Number(settings.VibrationMs, 0, 100, v => settings.VibrationMs = (int)v), "vibration"));
             if (f == Feature.Sound)
                 features.Add(UI.Row("Click volume", "0.05 to 1. 0 uses the system's level", Number(settings.SoundVolume, 0, 1, v => settings.SoundVolume = v), "volume_up"));
+            if (f == Feature.LongPress)
+                features.Add(UI.Toggle("Hold for capitals", "Holding a letter types its capital; letters with accents show it first in their popup", settings.AutoShift, on => { settings.AutoShift = on; Save(); }, "match_case"));
             if (f == Feature.KeyPreview)
                 features.Add(UI.Toggle("Preview on the key", "Show it over the key you're pressing, not above it", settings.KeyPreviewOnKey, on => { settings.KeyPreviewOnKey = on; Save(); }, "visibility"));
         }
