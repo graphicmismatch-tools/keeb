@@ -4,6 +4,8 @@ public enum Feature { Suggestions, Autocorrect, Swipe, Flick, LongPress, Learnin
 
 /// <summary>One-handed mode: which side the narrowed keys hug.</summary>
 public enum Hand { Off, Left, Right }
+/// <summary>Spoken echo: say each character typed, or each word when it's finished.</summary>
+public enum Echo { Off, Characters, Words }
 /// <summary>How sure autocorrect must be before it changes a word.</summary>
 public enum Strength { Mild, Normal, Strong }
 /// <summary>When the keys split into two halves with a gap in the middle.</summary>
@@ -61,6 +63,8 @@ public sealed class Settings
     public SplitMode Split { get; set; }
     /// <summary>The gap between the halves, in key widths.</summary>
     public float SplitGap { get; set; } = 2;
+    /// <summary>Spoken echo through the phone's text-to-speech; never in password fields.</summary>
+    public Echo Echo { get; set; }
     /// <summary>Draw touches on the keys: the path, the flick distance and angle zones, and what the last touch counted as.</summary>
     public bool ShowTouches { get; set; }
     /// <summary>Holding a letter types its capital (AutoShift.Add).</summary>

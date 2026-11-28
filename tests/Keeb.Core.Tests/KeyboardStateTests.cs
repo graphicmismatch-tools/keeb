@@ -625,3 +625,28 @@ public class SelectTests
         Assert.Contains(new MoveCursor(1), kb.Handle(new(GestureKind.SpaceTrackpad, 2, K("SpaceAction"), 10) { Steps = 1 }));
     }
 }
+
+public class EchoTests
+{
+    static readonly Layout L = Json.BuiltinLayout("qwerty");
+    static Key K(string t) => L.Layers[0].Rows.SelectMany(r => r.Keys).First(k => t == " " ? k.Tap is SpaceAction : k.Tap is TextAction a && a.Text == t);
+    static List<Effect> Type(KeyboardState kb, string s) => [.. s.SelectMany(c => kb.Handle(new(GestureKind.Tap, 1, K(c.ToString()), 0) { Final = true }))];
+
+    [Fact]
+    public void SaysCharactersOrWords()
+    {
+        var chars = new KeyboardState([L], new Settings { Echo = Echo.Characters }, _ => null, _ => null);
+        Assert.Equal(["h", "i"], Type(chars, "hi").OfType<Speak>().Select(s => s.Text));
+        var words = new KeyboardState([L], new Settings { Echo = Echo.Words }, l => Dictionary.Parse("hi\t10\n", l), _ => null);
+        Assert.Equal(["hi"], Type(words, "hi ").OfType<Speak>().Select(s => s.Text));
+        Assert.Empty(Type(new KeyboardState([L], new Settings(), _ => null, _ => null), "hi").OfType<Speak>());
+    }
+
+    [Fact]
+    public void NeverInPasswordFields()
+    {
+        var kb = new KeyboardState([L], new Settings { Echo = Echo.Characters }, _ => null, _ => null);
+        kb.StartInput(inputIsSensitive: true);
+        Assert.Empty(Type(kb, "pw").OfType<Speak>());
+    }
+}

@@ -53,6 +53,8 @@ public sealed class MainPage : ContentPage
                 features.Add(UI.Row("Click volume", "0.05 to 1. 0 uses the system's level", Number(settings.SoundVolume, 0, 1, v => settings.SoundVolume = v), "volume_up"));
             if (f == Feature.LongPress)
                 features.Add(UI.Toggle("Hold for capitals", "Holding a letter types its capital; letters with accents show it first in their popup", settings.AutoShift, on => { settings.AutoShift = on; Save(); }, "match_case"));
+            if (f == Feature.Sound)
+                features.Add(UI.Row("Spoken echo", "Say each character, or each word when it's done, with the phone's text-to-speech. Never in password fields", Choice(settings.Echo, v => settings.Echo = v), "volume_up"));
             if (f == Feature.KeyPreview)
                 features.Add(UI.Toggle("Preview on the key", "Show it over the key you're pressing, not above it", settings.KeyPreviewOnKey, on => { settings.KeyPreviewOnKey = on; Save(); }, "visibility"));
         }

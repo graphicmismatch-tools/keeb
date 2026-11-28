@@ -326,6 +326,7 @@ public sealed class KeebService : InputMethodService
                 case Redraw: view?.Invalidate(); view?.Access?.InvalidateRoot(); break; // shift state is in the descriptions
                 case Suggestions s: ShowSuggestions(s); break;
                 case Utility u: DoUtility(ic, u.Util); edited = true; break;
+                case Speak s: Say(s); break;
                 case SettingsChanged s: store.Save(s.Settings); stamp = store.Stamp; if (view is { Width: > 0 } sv) Relayout(sv.Width, sv.Height); break;
             }
         }
@@ -475,6 +476,35 @@ public sealed class KeebService : InputMethodService
         var action = EditorAction;
         if (!multiline && action is not (ImeAction.None or ImeAction.Unspecified)) ic?.PerformEditorAction(action);
         else Key(Keycode.Enter);
+    }
+
+    // ---- Spoken echo ----
+
+    Android.Speech.Tts.TextToSpeech? tts;
+    bool ttsReady;
+    string? ttsLanguage;
+    readonly List<Speak> unsaid = [];
+
+    /// <summary>Text-to-speech starts on the first thing to say, so it costs nothing while echo is off.</summary>
+    void Say(Speak s)
+    {
+        if (tts is null) tts = new Android.Speech.Tts.TextToSpeech(this, new TtsReady(ok => { ttsReady = ok; if (ok) { foreach (var u in unsaid) Say(u); } unsaid.Clear(); }));
+        if (!ttsReady) { if (unsaid.Count < 20) unsaid.Add(s); return; }
+        if (s.Language != ttsLanguage) { ttsLanguage = s.Language; tts.SetLanguage(Java.Util.Locale.ForLanguageTag(s.Language)); }
+        // A character interrupts the one before (fast typing shouldn't queue up); words are said in turn.
+        var mode = kb?.Settings.Echo == Echo.Characters ? Android.Speech.Tts.QueueMode.Flush : Android.Speech.Tts.QueueMode.Add;
+        tts.Speak(s.Text == " " ? "space" : s.Text, mode, null, null);
+    }
+
+    sealed class TtsReady(Action<bool> done) : Java.Lang.Object, Android.Speech.Tts.TextToSpeech.IOnInitListener
+    {
+        public void OnInit(Android.Speech.Tts.OperationResult status) => done(status == Android.Speech.Tts.OperationResult.Success);
+    }
+
+    public override void OnDestroy()
+    {
+        tts?.Shutdown();
+        base.OnDestroy();
     }
 
     // ---- Accessibility (TalkBack) ----

@@ -43,6 +43,9 @@ public sealed record SettingsChanged(Settings Settings) : Effect;
 /// <summary>What the text field is for; email and web address fields get their own keys and no autocorrect.</summary>
 public enum FieldKind { Text, Email, Url }
 
+/// <summary>Say this with text-to-speech (Settings.Echo). Language: the layout's.</summary>
+public sealed record Speak(string Text, string Language) : Effect;
+
 /// <summary>A utility only the platform can do: clipboard, undo, media, hiding or switching the keyboard, case of the selection.</summary>
 public sealed record Utility(Util Util) : Effect;
 
@@ -688,7 +691,11 @@ public sealed class KeyboardState
         {
             case UtilAction u: Utility(u.Util); break;
             case TextAction t when Mods != Mods.None: FinishAll(); SendKeyWithMods(t.Text); break;
-            case TextAction t: Type(Composer is { ShiftsOutput: true } ? t.Text : ApplyShift(t.Text)); break;
+            case TextAction t:
+                var shown = Composer is { ShiftsOutput: true } ? t.Text : ApplyShift(t.Text);
+                Type(shown);
+                if (search is null) Say(shown, Echo.Characters);
+                break;
             case KeyCodeAction k: FinishAll(); SendKeyWithMods(k.Code.ToString()); break;
             case SpaceAction: Space(); break;
             case BackspaceAction: Backspace(); break;
@@ -933,6 +940,7 @@ public sealed class KeyboardState
     {
         if (!IsWord(w)) { prevWord = ""; SetSuggestions([]); return; }
         if (Counting) Stats.Words++;
+        Say(w, Echo.Words);
         if (prevWord.Length > 0 && Effective.Learning) Suggest?.Dictionary.LearnPair(prevWord, w);
         prevWord = w;
         var next = Effective.Suggestions && Effective.Predictions && Suggest is not null ? Suggest.Dictionary.Next(w) : [];
@@ -955,7 +963,12 @@ public sealed class KeyboardState
         (autoSpace, tail) = (false, "");
     }
 
-        /// <summary>The text shortcut's phrase for a typed word (any case), or null.</summary>
+        void Say(string text, Echo when)
+    {
+        if (settings.Echo == when && !sensitive && text.Length > 0) fx.Add(new Speak(text, Layout.Language));
+    }
+
+    /// <summary>The text shortcut's phrase for a typed word (any case), or null.</summary>
     string? ShortcutFor(string w) =>
         settings.Shortcuts.FirstOrDefault(kv => Words.Lower(kv.Key, Layout.Language) == Words.Lower(w, Layout.Language)).Value is { Length: > 0 } p ? p : null;
 
