@@ -106,8 +106,6 @@ Gotchas that cost time:
    actions per key node (`AccessibilityNodeInfoCompat.AddAction` with the popup's choices) in `KeyAccess`.
 4. **English next-word data.** en has no bundled pairs (FrequencyWords has no bigrams). Needs a permissively licensed
    source; check licenses before bundling.
-6. **Spell checker picks up new learned words.** It loads them once per process (`KeebSpellChecker.For`); reload when
-   `Store.Stamp` changes.
 7. **Hardware keyboard with a composer** shows the full soft keyboard (`OnEvaluateInputViewShown`); a candidate-only
    strip would be better. Auto-caps is off for all composer layouts, including Vietnamese Telex, which could allow it.
 8. **Swipe on huge imports.** A 200k-word list swipes in ~30 ms on desktop. A trie beam search in `Swipe.Decode`.

@@ -69,3 +69,22 @@ public class StoreTests
         Assert.Equal(["qwerty"], b.LoadSettings().EnabledLayouts);
     }
 }
+
+public class DictionaryStampTests
+{
+    [Fact]
+    public void SavingLearnedWordsChangesTheStamp()
+    {
+        var store = new Store(Directory.CreateTempSubdirectory("keeb-").FullName);
+        var before = store.DictionaryStamp;
+        Thread.Sleep(20);
+        store.Dictionary("en")!.Learn("zorblax");
+        store.SaveLearned();
+        Assert.NotEqual(before, store.DictionaryStamp);
+        var mid = store.DictionaryStamp;
+        Thread.Sleep(20);
+        store.Dictionary("en")!.Learn("quibbet");
+        store.SaveLearned();
+        Assert.NotEqual(mid, store.DictionaryStamp); // a rewrite, not only the first file
+    }
+}

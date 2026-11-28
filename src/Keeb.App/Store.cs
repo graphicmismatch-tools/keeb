@@ -19,6 +19,12 @@ public sealed class Store(string dir)
         .Select(p => File.Exists(p) ? File.GetLastWriteTimeUtc(p) : Directory.Exists(p) ? Directory.GetLastWriteTimeUtc(p) : default)
         .Max();
 
+    /// <summary>
+    /// Changes when anything a dictionary is built from changes, learned words included (the IME saves them on each
+    /// close, and the replace-by-rename touches the folder).
+    /// </summary>
+    public DateTime DictionaryStamp => new[] { Stamp, Directory.Exists(P("learned")) ? Directory.GetLastWriteTimeUtc(P("learned")) : default }.Max();
+
     public Settings LoadSettings() =>
         File.Exists(SettingsPath) ? Json.LoadSettings(File.ReadAllText(SettingsPath)) : new Settings { EnabledLayouts = ["qwerty"] };
 
