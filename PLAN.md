@@ -34,9 +34,15 @@ KLE import (`Kle`) and override export (`LayoutEdit.AsOverride`, used by the web
 (`Settings.ShowTouches`, `Gestures.Last`). None of the Android-side parts were tried on the emulator yet: install and
 check the strip (pins, emoji search), selection, number-row height and the overlay first.
 
+Then, on "continue": spell checker reloads learned words (`Store.DictionaryStamp`), all conversion candidates in the
+scrolling row (capped at 50 views), spoken echo (`Settings.Echo`, `Speak` effect, TTS started lazily, `<queries>` for the
+TTS service), switch scanning (`Scanner`, `Settings.Scanning`), TalkBack custom actions for accents and flicks
+(`ExtraActions`), swipe pruning, and a candidate-only strip with a physical keyboard. Also untried on the emulator.
+
 Left out on purpose, because they'd cost speed or memory: a per-user touch model, a trigram language model, per-word
-language detection, background images in themes, recorded sound packs. Not done yet: a floating keyboard, switch
-access scanning, spoken echo of typed words, QR sharing of layouts (needs a QR library: ask first).
+language detection, background images in themes, recorded sound packs. Not done yet: a floating keyboard (needs
+a device to get the IME window's touchable region right), QR sharing of layouts (needs a QR library, and most layouts
+are bigger than one QR code holds: ask first), scanning the suggestion row and long-press popups.
 
 ## Ground rules (the owner's)
 
