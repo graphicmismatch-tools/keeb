@@ -13,7 +13,7 @@ keeb is an on-screen keyboard for Android. It is built so that what you type sta
 
 **Spell checker:** if you choose keeb as Android's spell checker, apps send it the words in their text fields so it can underline typos, whatever keyboard you use. keeb checks each word against its word lists and your learned words, then forgets it. It doesn't learn or store anything from spell checking.
 
-**Backup:** if Android backup is on, your settings and layouts can be included in your Google backup. Settings include your text shortcuts and your recorded macro, so don't put anything there you wouldn't want in that backup. A macro recorded in a password field or while incognito is never saved. Learned words are left out of cloud backup. They only move when you transfer directly from an old phone to a new one.
+**Backup:** if Android backup is on, your settings and layouts can be included in your Google backup. Settings include your text shortcuts, your never-correct words and your recorded macro, so don't put anything there you wouldn't want in that backup. A macro recorded in a password field or while incognito is never saved. Learned words are left out of cloud backup. They only move when you transfer directly from an old phone to a new one.
 
 **Your own backups:** **Settings → Backup → Back up** makes one file with your settings, layouts, imported lists and learned words, and hands it to Android's share menu. Where it goes is up to you. Anyone who gets the file can read your learned words, so keep it somewhere private.
 

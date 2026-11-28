@@ -4,6 +4,8 @@ public enum Feature { Suggestions, Autocorrect, Swipe, Flick, LongPress, Learnin
 
 /// <summary>One-handed mode: which side the narrowed keys hug.</summary>
 public enum Hand { Off, Left, Right }
+/// <summary>How sure autocorrect must be before it changes a word.</summary>
+public enum Strength { Mild, Normal, Strong }
 /// <summary>When the keys split into two halves with a gap in the middle.</summary>
 public enum SplitMode { Off, Landscape, Always }
 
@@ -11,6 +13,10 @@ public sealed class Settings
 {
     public bool Suggestions { get; set; } = true;
     public bool Autocorrect { get; set; } = true;
+    /// <summary>Mild only fixes clear typos; Strong also fixes less certain ones (Suggest.Threshold).</summary>
+    public Strength AutocorrectStrength { get; set; } = Strength.Normal;
+    /// <summary>Words autocorrect leaves as typed, in any case: names, slang, jargon.</summary>
+    public List<string> NeverCorrect { get; set; } = [];
     public bool Swipe { get; set; } = true;
     public bool Flick { get; set; } = true;
     public bool LongPress { get; set; } = true;
@@ -125,6 +131,7 @@ public sealed class Settings
         s.EnabledLayouts = [.. EnabledLayouts];
         s.Macro = [.. Macro];
         s.Shortcuts = new(Shortcuts);
+        s.NeverCorrect = [.. NeverCorrect];
         s.CustomTheme = CustomTheme?.Clone();
         if (inputIsSensitive) s.Suggestions = s.Autocorrect = s.Swipe = s.Learning = s.Clipboard = false;
         return s;

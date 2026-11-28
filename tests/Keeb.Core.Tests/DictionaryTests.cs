@@ -290,3 +290,38 @@ public class LearnedSuggestionTests
         }
     }
 }
+
+public class AutocorrectTuningTests
+{
+    static readonly Layout L = Json.BuiltinLayout("qwerty");
+    static Key Text(string t) => L.Layers[0].Rows.SelectMany(r => r.Keys).First(k => k.Tap is TextAction a && a.Text == t);
+    static Key Space => L.Layers[0].Rows.SelectMany(r => r.Keys).First(k => k.Tap is SpaceAction);
+
+    static string TypeWord(KeyboardState kb, string w)
+    {
+        var fx = new List<Effect>();
+        foreach (var c in w) fx.AddRange(kb.Handle(new(GestureKind.Tap, 1, Text(c.ToString()), 0) { Final = true }));
+        fx.AddRange(kb.Handle(new(GestureKind.Tap, 1, Space, 0) { Final = true }));
+        return string.Concat(fx.OfType<Commit>().Select(c => c.Text));
+    }
+
+    static KeyboardState New(Settings s) => new([L], s, lang => Dictionary.Parse("the\t1000\nthen\t300\nhello\t100\n", lang), _ => null);
+
+    [Fact]
+    public void NeverCorrectLeavesTheWordAlone()
+    {
+        Assert.Equal("the ", TypeWord(New(new Settings()), "teh"));
+        Assert.Equal("teh ", TypeWord(New(new Settings { NeverCorrect = ["Teh"] }), "teh"));
+    }
+
+    [Fact]
+    public void StrengthSetsHowSureAutocorrectMustBe()
+    {
+        Assert.Equal(0.85f, Suggest.ThresholdFor(Strength.Mild));
+        Assert.True(Suggest.ThresholdFor(Strength.Strong) < Suggest.ThresholdFor(Strength.Normal));
+        var kb = New(new Settings { AutocorrectStrength = Strength.Mild });
+        Assert.Equal(0.85f, kb.Suggest!.Threshold);
+        kb.Settings = new Settings { AutocorrectStrength = Strength.Strong };
+        Assert.Equal(0.4f, kb.Suggest!.Threshold);
+    }
+}

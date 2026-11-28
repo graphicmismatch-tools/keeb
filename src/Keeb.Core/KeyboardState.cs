@@ -131,6 +131,7 @@ public sealed class KeyboardState
             if (fieldKind != FieldKind.Text) Effective.Autocorrect = Effective.SmartPunctuation = Effective.Predictions = false; // "john@" isn't a typo
             behaviors.Enabled = Effective.Behaviors;
             Suggest = SuggestFor(Layout.Language); // BilingualWith may have changed
+            Tune();
             WireAdjacency();
         }
     }
@@ -459,6 +460,7 @@ public sealed class KeyboardState
         try { Composer = IComposer.Create(Layout.Composer, Layout.Language, Dict, Conv); }
         catch (Exception e) when (e is ArgumentException or FileNotFoundException) { Composer = null; } // a missing table must not kill the keyboard
         Suggest = SuggestFor(Layout.Language);
+        Tune();
         WireAdjacency();
         behaviors = new Behaviors(Layout) { Enabled = Effective.Behaviors };
     }
@@ -496,7 +498,16 @@ public sealed class KeyboardState
         var dict = Dict(lang);
         if (dict is not null && settings.BilingualWith is { } other && Words.PrimaryTag(other) != lang && Dict(Words.PrimaryTag(other)) is { } second)
             dict = Dictionary.Merge(dict, second);
-        return suggestCache[key] = dict is null ? null : new Suggest(dict);
+        s = suggestCache[key] = dict is null ? null : new Suggest(dict);
+        return s;
+    }
+
+    /// <summary>Autocorrect strength and the never-correct words, on whichever Suggest is in use.</summary>
+    void Tune()
+    {
+        if (Suggest is null) return;
+        Suggest.Threshold = Suggest.ThresholdFor(settings.AutocorrectStrength);
+        Suggest.Never = [.. settings.NeverCorrect.Select(w => Words.Lower(w.Trim(), Suggest.Dictionary.Language)).Where(w => w.Length > 0)];
     }
 
     void Run(List<Step> steps)

@@ -40,6 +40,13 @@ public sealed class MainPage : ContentPage
         {
             var (title, help, icon) = FeatureText[f];
             features.Add(UI.Toggle(title, help, settings[f], on => { settings[f] = on; Save(); }, icon));
+            if (f == Feature.Autocorrect)
+            {
+                features.Add(UI.Row("Autocorrect strength", "Mild fixes only clear typos; Strong also fixes less certain ones", Choice(settings.AutocorrectStrength, v => settings.AutocorrectStrength = v), "spellcheck"));
+                var never = new Entry { Placeholder = "e.g. keeb, gonna", Text = string.Join(", ", settings.NeverCorrect), WidthRequest = 160 };
+                never.Unfocused += (_, _) => { settings.NeverCorrect = [.. (never.Text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)]; Save(); };
+                features.Add(UI.Row("Never correct", "Words autocorrect leaves as typed, separated by commas", never, "spellcheck"));
+            }
             if (f == Feature.Haptics)
                 features.Add(UI.Row("Vibration length", "In ms. 0 uses the system's keyboard tap", Number(settings.VibrationMs, 0, 100, v => settings.VibrationMs = (int)v), "vibration"));
             if (f == Feature.Sound)

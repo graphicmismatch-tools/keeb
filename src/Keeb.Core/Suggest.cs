@@ -14,6 +14,11 @@ public sealed class Suggest(Dictionary dictionary)
     public Func<char, char, bool>? AdjacentFolded { get; set; }
     /// <summary>Share of the candidates' probability mass the best correction needs before autocorrect applies it.</summary>
     public float Threshold { get; set; } = 0.6f;
+    /// <summary>Lower-cased words that are never corrected (Settings.NeverCorrect).</summary>
+    public HashSet<string> Never { get; set; } = [];
+
+    /// <summary>Threshold for each autocorrect strength.</summary>
+    public static float ThresholdFor(Strength s) => s switch { Strength.Mild => 0.85f, Strength.Strong => 0.4f, _ => 0.6f };
     /// <summary>Weighted edit distance past which a word is not a correction candidate.</summary>
     public float MaxDistance { get => maxDistance; set { maxDistance = value; memo = null; } }
     float maxDistance = 2f;
@@ -63,7 +68,7 @@ public sealed class Suggest(Dictionary dictionary)
     public string? Correction(string typed)
     {
         if (typed.Length < 2 || !typed.All(c => Words.IsWordChar(c) || Words.IsApostrophe(c))) return null;
-        if (Dictionary.Contains(typed)) return null;
+        if (Dictionary.Contains(typed) || Never.Contains(Words.Lower(typed, Lang))) return null;
         var c = Corrections(typed);
         if (c.Count == 0) return null;
         double sum = c.Sum(x => x.Weight);
