@@ -97,6 +97,7 @@ A layout is JSON. You can edit it in three places:
 - **On the phone**, in the visual editor: tap a key to edit it, drag a key to move it, and drag the selected key's right edge (the accent bar) to change its width in quarter-key steps. It also has a JSON page.
 - **In a browser**, with the VIA-style desktop/web editor kept in its own repo, [keeb-editor](https://github.com/graphicmismatch-tools/keeb-editor). Download the result and import it on the phone.
 - **By hand**, then import the file.
+- **From [keyboard-layout-editor.com](http://www.keyboard-layout-editor.com)**: import its Raw data or downloaded JSON (on the phone with **Import…**, or in the web editor). Widths and gaps carry over, the bottom legend is what a key types, a different top legend becomes its Shift override, and names like Shift, Backspace, Enter, Tab, Ctrl, arrows and F-keys become those keys.
 
 ```jsonc
 {
@@ -127,6 +128,8 @@ A layout is JSON. You can edit it in three places:
   "leaders": [ { "sequence": "sig", "action": { "type": "text", "text": "— graphicmismatch" } } ]
 }
 ```
+
+The web editor can also save a layout as an override of the one it started from: only the rows, layers, accents and extras that differ, with `base` set, so later fixes to the built-in reach you too.
 
 Any layer can have a separate landscape version. When the phone is sideways, a layer listed under `landscape` replaces the layer with the same id, and a layer without one keeps its portrait keys. Layer switching doesn't change: `@mo:sym` opens the landscape `sym` if there is one. In the phone editor, set **Orientation** to Landscape and tap **Make landscape keys** to start from a copy of the portrait layer.
 

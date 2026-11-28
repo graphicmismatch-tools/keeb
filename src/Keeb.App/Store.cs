@@ -51,7 +51,8 @@ public sealed class Store(string dir)
     /// <summary>Validates before saving so a bad import never breaks the keyboard.</summary>
     public Layout ImportLayout(string json)
     {
-        var layout = Json.LoadLayout(json, Layout);
+        // A keeb layout has layers; anything else is tried as keyboard-layout-editor.com data.
+        var layout = json.Contains("\"layers\"") ? Json.LoadLayout(json, Layout) : Kle.Import(json, "kle-" + DateTime.Now.ToString("MMdd-HHmm"));
         if (layout.Validate() is [_, ..] errors) throw new FormatException(string.Join("\n", errors));
         Save(layout);
         return layout;

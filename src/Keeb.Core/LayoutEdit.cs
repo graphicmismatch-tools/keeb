@@ -6,6 +6,72 @@ namespace Keeb.Core;
 /// </summary>
 public static class LayoutEdit
 {
+    /// <summary>
+    /// The smallest layout that, with <paramref name="baseName"/> as its base, loads as <paramref name="layout"/>: rows the
+    /// same as the base's become null, layers the same are left out, and only accents, overrides, combos, chords and
+    /// leaders the base lacks stay. Null when the layout can't be written that way (it drops a base row or layer).
+    /// </summary>
+    public static Layout? AsOverride(Layout layout, Layout baseLayout, string baseName)
+    {
+        var copy = Json.LoadLayout(Json.Save(layout));
+        string J(Row r) => System.Text.Json.JsonSerializer.Serialize(r, KeebJsonContext.Default.Row);
+        string JA(KeyAction a) => ActionSyntax.Format(a);
+        List<Layer>? Diff(List<Layer> mine, List<Layer>? theirs)
+        {
+            var result = new List<Layer>();
+            foreach (var b in theirs ?? []) if (!mine.Exists(l => l.Id == b.Id)) return null; // a dropped base layer
+            foreach (var layer in mine)
+            {
+                if (theirs?.Find(l => l.Id == layer.Id) is not { } b) { result.Add(layer); continue; }
+                if (layer.Rows.Count < b.Rows.Count) return null; // rows can't be removed by an override
+                var rows = layer.Rows.Select((r, i) => i < b.Rows.Count && J(r) == J(b.Rows[i]) ? null! : r).ToList();
+                while (rows.Count > 0 && rows[^1] is null) rows.RemoveAt(rows.Count - 1);
+                if (rows.Count > 0) result.Add(new Layer { Id = layer.Id, Rows = rows });
+            }
+            return result;
+        }
+        if (Diff(copy.Layers, baseLayout.Layers) is not { } layers) return null;
+        // Layer order comes from the base; new layers are added after, so a reordering can't be kept.
+        if (!copy.Layers.Select(l => l.Id).Take(baseLayout.Layers.Count).SequenceEqual(baseLayout.Layers.Select(l => l.Id))) return null;
+        List<Layer>? landscape = null;
+        if (copy.Landscape is { } ls)
+        {
+            if (Diff(ls, baseLayout.Landscape) is not { } d) return null;
+            landscape = d.Count > 0 ? d : null;
+        }
+        else if (baseLayout.Landscape is { Count: > 0 }) return null;
+        bool Same<T>(List<T> a, List<T> b, Func<T, string> key) => a.Take(b.Count).Select(key).SequenceEqual(b.Select(key));
+        string ComboKey(Combo c) => $"{string.Join(' ', c.Keys)}={JA(c.Action)}/{c.WindowMs}";
+        string ChordKey(Chord c) => $"{string.Join(' ', c.Keys)}={JA(c.Action)}";
+        string LeaderKey(LeaderSequence l) => $"{l.Sequence}={JA(l.Action)}";
+        if (!Same(copy.Combos, baseLayout.Combos, ComboKey) || !Same(copy.Chords, baseLayout.Chords, ChordKey) || !Same(copy.Leaders, baseLayout.Leaders, LeaderKey)
+            || baseLayout.Accents.Keys.Any(k => !copy.Accents.ContainsKey(k)) || baseLayout.Shifted.Keys.Any(k => !copy.Shifted.ContainsKey(k)))
+            return null; // removed: an override only adds
+        string? T(Theme? t) => t is null ? null : System.Text.Json.JsonSerializer.Serialize(t, KeebJsonContext.Default.Theme);
+        // Fields an override can only set, not clear back to null.
+        if (copy.Font is null && baseLayout.Font is not null || copy.Composer is null && baseLayout.Composer is not null || copy.Theme is null && baseLayout.Theme is not null
+            || copy.KeyMargin is null && baseLayout.KeyMargin is not null || copy.KeyPadding is null && baseLayout.KeyPadding is not null
+            || copy.LabelScale is null && baseLayout.LabelScale is not null
+            || ActionSyntax.FormatZones(copy.FlickZones) != ActionSyntax.FormatZones(baseLayout.FlickZones)) // an override can't set these
+            return null;
+        return new Layout
+        {
+            Name = copy.Name, Language = copy.Language, Base = baseName,
+            Font = copy.Font == baseLayout.Font ? null : copy.Font,
+            Composer = copy.Composer == baseLayout.Composer ? null : copy.Composer,
+            Theme = T(copy.Theme) == T(baseLayout.Theme) ? null : copy.Theme,
+            KeyMargin = copy.KeyMargin == baseLayout.KeyMargin ? null : copy.KeyMargin,
+            KeyPadding = copy.KeyPadding == baseLayout.KeyPadding ? null : copy.KeyPadding,
+            LabelScale = copy.LabelScale,
+            Accents = copy.Accents.Where(kv => baseLayout.Accents.GetValueOrDefault(kv.Key) != kv.Value).ToDictionary(),
+            Shifted = copy.Shifted.Where(kv => baseLayout.Shifted.GetValueOrDefault(kv.Key) != kv.Value).ToDictionary(),
+            Layers = layers, Landscape = landscape,
+            Combos = [.. copy.Combos.Skip(baseLayout.Combos.Count)],
+            Chords = [.. copy.Chords.Skip(baseLayout.Chords.Count)],
+            Leaders = [.. copy.Leaders.Skip(baseLayout.Leaders.Count)],
+        };
+    }
+
     public static (Row Row, int Index)? Locate(Layer layer, Key key)
     {
         foreach (var row in layer.Rows)
