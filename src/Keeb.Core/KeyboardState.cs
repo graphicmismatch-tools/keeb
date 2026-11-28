@@ -104,6 +104,8 @@ public sealed class KeyboardState
     /// <summary>The word being typed (composing) when there's no composer.</summary>
     public string Word => word;
     public IReadOnlyList<string> CurrentSuggestions => suggestions;
+    /// <summary>The wall clock, for {date} and {time} in shortcuts and macros.</summary>
+    public Func<DateTime> Clock { get; set; } = () => DateTime.Now;
 
     public KeyboardState(IReadOnlyList<Layout> layouts, Settings settings,
         Func<string, Dictionary?>? dictionaries = null, Func<string, ConversionDictionary?>? conversions = null)
@@ -274,6 +276,16 @@ public sealed class KeyboardState
         else if (index < suggestions.Count)
         {
             var w = suggestions[index];
+            if (shortcutShown is var (shown, template) && shown == w && Template.Has(template))
+            {
+                // A shortcut with placeholders: typed fresh (the time may have moved on), the cursor left at {cursor}.
+                (word, swiped, spaceFollows) = ("", false, false);
+                fx.Add(new SetComposing(""));
+                TypeTemplate(template, " ");
+                SetSuggestions([]);
+                prevWord = "";
+                return fx;
+            }
             Learn(w);
             CommitWord(w);
             (word, swiped, autoSpace) = ("", false, true);
@@ -588,7 +600,11 @@ public sealed class KeyboardState
                 fx.Add(new SettingsChanged(settings));
                 break;
             case ModifierAction m: oneShot ^= m.Modifier; fx.Add(new Redraw()); break;
-            case MacroAction m: foreach (var a in m.Actions) Act(a); break;
+            case MacroAction m:
+                foreach (var a in m.Actions)
+                    if (a is TextAction t && Template.Has(t.Text)) TypeTemplate(t.Text, "");
+                    else Act(a);
+                break;
             case UnicodeHexAction:
                 if (hex is not null) { var cp = hex.Flush(); hex = null; CommitText(cp); if (cp.Length == 0) fx.Add(new SetComposing("")); }
                 else { FinishAll(); hex = new UnicodeHex(); fx.Add(new SetComposing(hex.Composing)); }
@@ -808,7 +824,22 @@ public sealed class KeyboardState
         predicted = next.Count > 0;
     }
 
-    /// <summary>The text shortcut's phrase for a typed word (any case), or null.</summary>
+    (string Shown, string Template)? shortcutShown; // the strip's shortcut phrase, as shown and as written
+
+    (string Text, int CursorBack) Expand(string template) =>
+        Template.Expand(template, Clock(), Layout.Language, Effective.Clipboard && !Incognito && clips.Count > 0 && now - clips[0].Ms < ClipMs ? clips[0].Text : null);
+
+    /// <summary>Types a template's text and suffix (a shortcut's space), then moves the cursor back to its {cursor}.</summary>
+    void TypeTemplate(string template, string suffix)
+    {
+        FinishAll();
+        var (text, back) = Expand(template);
+        CommitText(text + suffix);
+        if (back > 0) fx.Add(new MoveCursor(-(back + suffix.Length)));
+        (autoSpace, tail) = (false, "");
+    }
+
+        /// <summary>The text shortcut's phrase for a typed word (any case), or null.</summary>
     string? ShortcutFor(string w) =>
         settings.Shortcuts.FirstOrDefault(kv => Words.Lower(kv.Key, Layout.Language) == Words.Lower(w, Layout.Language)).Value is { Length: > 0 } p ? p : null;
 
@@ -823,9 +854,12 @@ public sealed class KeyboardState
             if (highlight < 0) { list.Insert(0, fix); highlight = 0; if (list.Count > 3) list.RemoveAt(3); }
         }
         // A text shortcut offers its phrase first: "brb" → "be right back".
-        if (ShortcutFor(word) is { } phrase)
+        shortcutShown = null;
+        if (ShortcutFor(word) is { } template)
         {
-            if (char.IsUpper(word[0])) phrase = Words.Upper(phrase[..1], Layout.Language) + phrase[1..]; // "Brb" at a sentence start
+            var phrase = Expand(template).Text;
+            shortcutShown = (phrase, template);
+            if (char.IsUpper(word[0]) && phrase.Length > 0) shortcutShown = (phrase = Words.Upper(phrase[..1], Layout.Language) + phrase[1..], Words.Upper(template[..1], Layout.Language) + template[1..]); // "Brb" at a sentence start
             list.Remove(phrase);
             list.Insert(0, phrase);
             highlight = -1; // space keeps a shortcut key as typed, so nothing is the autocorrect pick
