@@ -63,6 +63,10 @@ public sealed class Settings
     public SplitMode Split { get; set; }
     /// <summary>The gap between the halves, in key widths.</summary>
     public float SplitGap { get; set; } = 2;
+    /// <summary>Switch-access scanning (Scanner): a highlight steps through rows, then keys; a tap anywhere or a switch picks.</summary>
+    public bool Scanning { get; set; }
+    /// <summary>Time the scanning highlight stays on each row or key.</summary>
+    public int ScanMs { get; set; } = 1000;
     /// <summary>Spoken echo through the phone's text-to-speech; never in password fields.</summary>
     public Echo Echo { get; set; }
     /// <summary>Draw touches on the keys: the path, the flick distance and angle zones, and what the last touch counted as.</summary>

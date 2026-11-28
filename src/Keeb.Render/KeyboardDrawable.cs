@@ -34,6 +34,8 @@ public sealed class KeyboardDrawable : IDrawable
     /// <summary>App-wide key margin and padding (Settings); the layout's and each key's own values win.</summary>
     public float Margin { get; set; } = 3;
     public float Padding { get; set; }
+    /// <summary>Switch-access scanning: the row or key to outline, or null.</summary>
+    public Scanner? Scan { get; set; }
     /// <summary>Touch overlay (Settings.ShowTouches): Gestures to read the last touch from; null draws none.</summary>
     public Gestures? Touches { get; set; }
     /// <summary>App-wide label sizes (Settings); the layout's and each key's own win.</summary>
@@ -63,6 +65,13 @@ public sealed class KeyboardDrawable : IDrawable
             canvas.Alpha = 0.7f;
             DrawKey(canvas, theme, drag.Key, src with { X = drag.At.X - src.W / 2, Y = drag.At.Y - src.H / 2 }, true);
             canvas.Alpha = 1;
+        }
+
+        if (Scan?.Highlight is { } h)
+        {
+            canvas.StrokeColor = C(theme.Accent);
+            canvas.StrokeSize = 4;
+            canvas.DrawRoundedRectangle(new RectF(h.X + 2, h.Y + 2, h.W - 4, h.H - 4), Radius);
         }
 
         if (Pointers is null) return;

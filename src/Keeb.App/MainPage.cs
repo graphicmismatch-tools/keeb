@@ -83,6 +83,8 @@ public sealed class MainPage : ContentPage
                         UI.Row("Split gap", "Between the halves, in key widths", Number(settings.SplitGap, 0, 10, v => settings.SplitGap = v), "keyboard"),
                         UI.Row("Key margin", "Space around each key, in dp. Layouts and keys can override it", Number(settings.KeyMargin, 0, 40, v => settings.KeyMargin = v), "open_with"),
                         UI.Row("Key padding", "Space inside each key around its label, in dp", Number(settings.KeyPadding, 0, 40, v => settings.KeyPadding = v), "open_with"),
+                        UI.Toggle("Switch scanning", "For one switch: a highlight steps through the rows, then the keys. Tap anywhere on the keys, or press a switch (space, enter, a gamepad button), to pick", settings.Scanning, on => { settings.Scanning = on; Save(); }, "visibility"),
+                        UI.Row("Scanning speed", "Milliseconds on each row or key, 250 to 5000", Number(settings.ScanMs, 250, 5000, v => settings.ScanMs = (int)v), "visibility"),
                         UI.Nav("match_case", "Label sizes", "Legends, flick characters, hints, popups and preview", LabelSizes)),
                     UI.Header("Typing"), UI.Card([.. features]),
                     UI.Header("Gestures"),

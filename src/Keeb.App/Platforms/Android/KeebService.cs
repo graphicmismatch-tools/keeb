@@ -189,6 +189,7 @@ public sealed class KeebService : InputMethodService
         if (kb is null || gestures is null) { handler.PostDelayed(Tick, 30); return; }
         long ms = Now;
         foreach (var g in gestures.Tick(ms)) OnGesture(g);
+        if (scanner is not null && ms >= nextScan) { scanner.Step(); nextScan = ms + Math.Max(250, kb.Settings.ScanMs); view?.Invalidate(); }
         Apply(kb.Tick(ms));
         handler.PostDelayed(Tick, 30);
     }
@@ -200,6 +201,13 @@ public sealed class KeebService : InputMethodService
     /// <summary>With a composer (Hangul, ITRANS, pinyin…), physical keys type through it; everything else goes to the app.</summary>
     public override bool OnKeyDown(Keycode keyCode, KeyEvent? e)
     {
+        // Scanning: a switch is a key, usually space, enter or a gamepad button.
+        if (scanner is not null && keyCode is Keycode.Space or Keycode.Enter or Keycode.DpadCenter or Keycode.ButtonA or Keycode.Button1)
+        {
+            if (e?.RepeatCount == 0) ScanPress();
+            ate.Add(keyCode);
+            return true;
+        }
         const MetaKeyStates shortcut = MetaKeyStates.CtrlMask | MetaKeyStates.AltMask | MetaKeyStates.MetaMask;
         if (kb is not null && e is not null && (e.MetaState & shortcut) == 0)
         {
@@ -226,9 +234,25 @@ public sealed class KeebService : InputMethodService
 
     // ---- Touch ----
 
+    Scanner? scanner;
+    long nextScan;
+
+    /// <summary>The switch, in scanning mode: pick the row, or type the key (as TalkBack's click does).</summary>
+    void ScanPress()
+    {
+        if (scanner?.Press() is { } key) TypeKey(key);
+        if (scanner is not null) nextScan = Now + Math.Max(250, kb!.Settings.ScanMs) * 3 / 2; // a moment longer on the first one
+        view?.Invalidate();
+    }
+
     internal void OnTouch(MotionEvent e)
     {
         if (gestures is null) return;
+        if (scanner is not null) // every touch is the switch
+        {
+            if (e.ActionMasked is MotionEventActions.Down or MotionEventActions.PointerDown) ScanPress();
+            return;
+        }
         int i = e.ActionIndex;
         float X(int idx) => e.GetX(idx) / density;
         float Y(int idx) => e.GetY(idx) / density;
@@ -292,6 +316,10 @@ public sealed class KeebService : InputMethodService
         view?.Access?.InvalidateRoot(); // new keys for TalkBack
         drawable.Pointers = gestures.Pointers;
         drawable.Touches = kb.Effective.ShowTouches ? gestures : null;
+        if (!kb.Settings.Scanning) scanner = null;
+        else if (scanner is null) { scanner = new Scanner(geo); nextScan = Now + kb.Settings.ScanMs; }
+        else scanner.Geometry = geo;
+        drawable.Scan = scanner;
         drawable.KeyPreview = kb.Effective.KeyPreview;
         drawable.PreviewOnKey = kb.Effective.KeyPreviewOnKey;
         drawable.ShowLongPressHints = kb.Effective.LongPress;
@@ -528,8 +556,11 @@ public sealed class KeebService : InputMethodService
     /// <summary>Types a key as a quick tap, for TalkBack's click action.</summary>
     internal void TypeKey(int index)
     {
-        if (index < 0 || index >= AccessKeys.Count) return;
-        var key = AccessKeys[index].Key;
+        if (index >= 0 && index < AccessKeys.Count) TypeKey(AccessKeys[index].Key);
+    }
+
+    void TypeKey(Key key)
+    {
         long t = Now;
         OnGesture(new Gesture(GestureKind.Press, AccessPointer, key, t));
         OnGesture(new Gesture(GestureKind.Tap, AccessPointer, key, t) { Final = true });
