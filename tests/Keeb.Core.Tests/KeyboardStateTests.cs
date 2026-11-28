@@ -592,3 +592,32 @@ public class KeyboardStateTests
         Assert.Equal("brb ", Committed(kb.Do(new SpaceAction())));
     }
 }
+
+public class SelectTests
+{
+    static readonly Layout L = Json.BuiltinLayout("qwerty");
+    static Key K(string name) => L.Layers[0].Rows.SelectMany(r => r.Keys).First(k => k.Tap.GetType().Name == name);
+
+    [Fact]
+    public void ShiftAndSpaceDragSelects()
+    {
+        var kb = new KeyboardState([L], new Settings(), _ => null, _ => null);
+        var (shift, space) = (K("ShiftAction"), K("SpaceAction"));
+        kb.Handle(new(GestureKind.Tap, 1, shift, 0) { Final = true });
+        Assert.True(kb.Shift);
+        var fx = kb.Handle(new(GestureKind.SpaceTrackpad, 2, space, 10) { Steps = -3 });
+        Assert.Contains(new MoveCursor(-3, true), fx);
+        fx = kb.Handle(new(GestureKind.Release, 2, space, 20) { Final = true });
+        Assert.False(kb.Shift); // used up, like a typed capital
+        Assert.Contains(new MoveCursor(2), kb.Handle(new(GestureKind.SpaceTrackpad, 3, space, 30) { Steps = 2 }));
+    }
+
+    [Fact]
+    public void SentenceStartShiftOnlyMoves()
+    {
+        var kb = new KeyboardState([L], new Settings(), _ => null, _ => null);
+        kb.CapsHint(true);
+        Assert.True(kb.Shift);
+        Assert.Contains(new MoveCursor(1), kb.Handle(new(GestureKind.SpaceTrackpad, 2, K("SpaceAction"), 10) { Steps = 1 }));
+    }
+}

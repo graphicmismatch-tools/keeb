@@ -22,8 +22,8 @@ public sealed record DeleteWordsBackward(int Count) : Effect;
 public sealed record SendKey(string Code, Mods Mods) : Effect;
 /// <summary>The Length characters before the cursor become the composing (underlined) word again.</summary>
 public sealed record MarkComposing(int Length) : Effect;
-/// <summary>Move the cursor by Dx characters (space-bar trackpad).</summary>
-public sealed record MoveCursor(int Dx) : Effect;
+/// <summary>Move the cursor by Dx characters (space-bar trackpad). Select: keep the selection's start and move its end.</summary>
+public sealed record MoveCursor(int Dx, bool Select = false) : Effect;
 /// <summary>The enter key: the shell performs the field's IME action or sends a newline.</summary>
 public sealed record Enter : Effect;
 /// <summary>The visible layout or layer changed: rebuild the Geometry and redraw.</summary>
@@ -69,6 +69,7 @@ public sealed class KeyboardState
     bool spaceFollows;                  // the word was reopened (Resume) and a space already comes after it
     bool predicted;                     // the strip shows next-word predictions
     bool showingClips;                  // the strip shows clipboard history
+    bool selecting;                     // Shift + space drag: the cursor drag extends the selection
     readonly List<(string Text, long Ms)> clips = [];
     /// <summary>Clipboard history keeps this many copies, for this long.</summary>
     public const int ClipLimit = 20, ClipMs = 3_600_000;
@@ -183,9 +184,17 @@ public sealed class KeyboardState
         {
             case GestureKind.Press: Run(behaviors.Press(g.Pointer, key, now)); break;
             case GestureKind.Popup: break;
-            case GestureKind.SpaceTrackpad: FinishAll(); fx.Add(new MoveCursor(g.Steps)); break;
+            case GestureKind.SpaceTrackpad:
+                FinishAll();
+                // Shift + drag on space selects (a Shift the user pressed, not the one at a sentence start).
+                selecting |= Shift && !autoShift && !Caps;
+                fx.Add(new MoveCursor(g.Steps, selecting));
+                break;
             case GestureKind.BackspaceDrag: FinishAll(); fx.Add(new DeleteWordsBackward(g.Steps)); (autoSpace, tail) = (false, ""); Release(g, new NoneAction()); break;
-            case GestureKind.Release: Release(g, new NoneAction()); break;
+            case GestureKind.Release:
+                if (selecting && key.Tap is SpaceAction) { selecting = false; if (Shift && !Caps) { Shift = false; fx.Add(new Redraw()); } }
+                Release(g, new NoneAction());
+                break;
             case GestureKind.Tap: Release(g, ForField(key.Tap)); break;
             case GestureKind.LongPress:
                 var popup = Layout.LongPressFor(key);

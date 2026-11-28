@@ -311,7 +311,7 @@ public sealed class KeebService : InputMethodService
                 case DeleteText d: ic?.DeleteSurroundingText(d.Length, 0); edited = true; break;
                 case DeleteWordsBackward d: ic?.DeleteSurroundingText(WordsBefore(ic, d.Count), 0); edited = true; break;
                 case SendKey k: SendKeyEffect(ic, k); edited = true; break;
-                case MoveCursor m: MoveCursorBy(ic, m.Dx); break;
+                case MoveCursor m: MoveCursorBy(ic, m.Dx, m.Select); break;
                 case MarkComposing m: ic?.SetComposingRegion(cursor - m.Length, cursor); break;
                 case Enter: DoEnter(ic); edited = true; break;
                 case ShowLayout: if (view is { Width: > 0 } v) Relayout(v.Width, v.Height); break;
@@ -335,9 +335,9 @@ public sealed class KeebService : InputMethodService
 
     /// <summary>
     /// Moves the caret inside the field. Arrow key events would walk focus out of the field at either end,
-    /// so the position is set directly and clamped, stepping over surrogate pairs.
+    /// so the position is set directly and clamped, stepping over surrogate pairs. Select keeps the selection's start.
     /// </summary>
-    static void MoveCursorBy(IInputConnection? ic, int dx)
+    static void MoveCursorBy(IInputConnection? ic, int dx, bool select = false)
     {
         var et = ic?.GetExtractedText(new ExtractedTextRequest(), 0);
         if (et?.Text is null) return;
@@ -349,7 +349,7 @@ public sealed class KeebService : InputMethodService
             if (dx < 0 && i > 0) pos -= i > 1 && char.IsLowSurrogate(text[i - 1]) && char.IsHighSurrogate(text[i - 2]) ? 2 : 1;
             else if (dx > 0 && i < text.Length) pos += i + 1 < text.Length && char.IsHighSurrogate(text[i]) ? 2 : 1;
         }
-        ic!.SetSelection(pos, pos);
+        ic!.SetSelection(select ? et.StartOffset + et.SelectionStart : pos, pos);
     }
 
     void DoUtility(IInputConnection? ic, Util u)

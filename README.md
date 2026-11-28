@@ -13,7 +13,7 @@ An on-screen keyboard where the keyboard itself is data, in the spirit of QMK/VI
 - **Number row.** Digits above the letters on any layout, on or off under **Settings → Look**.
 - **One-handed and split.** Shrink the keys to one side for a thumb, or split them into two halves (always, or only sideways). **Settings → Look**.
 - **Chorded typing.** Braille 6-dot typing, and an easy 8-key chord layout: hold keys together, and the chord types when the last finger lifts.
-- **Gestures.** Drag on the space bar to move the cursor, and swipe left from backspace to delete whole words.
+- **Gestures.** Drag on the space bar to move the cursor, tap Shift first and then drag on space to select text, and swipe left from backspace to delete whole words.
 - **Languages.** 68 built-in layouts across Latin, Cyrillic, Greek, Hebrew, Arabic, Persian, Urdu, 9 Indic scripts, Thai, Burmese, Khmer, Amharic, Georgian, Armenian, Korean, Japanese and Chinese.
 - **On/off switches.** Every feature can be turned off: suggestions, autocorrect, auto-capitalize, smart punctuation, next-word predictions, clipboard history, swipe, flick, long-press, learning, haptics, sound, key preview, space trackpad and behaviors.
 - **Spell checker.** keeb can be the system spell checker, so its word lists and your learned words underline typos in every app, whatever keyboard you use. Pick it under **Android Settings → System → Languages → Spell checker** (the path varies by phone).
