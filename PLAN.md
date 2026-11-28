@@ -39,10 +39,15 @@ scrolling row (capped at 50 views), spoken echo (`Settings.Echo`, `Speak` effect
 TTS service), switch scanning (`Scanner`, `Settings.Scanning`), TalkBack custom actions for accents and flicks
 (`ExtraActions`), swipe pruning, and a candidate-only strip with a physical keyboard. Also untried on the emulator.
 
+Then, with the owner's go-ahead: English next-word pairs (`Dict/en.next.gz`, counted from Leipzig `eng_news_2023_1M`
+by `dotnet run tools/build-dicts.cs en-next`; confirm Leipzig's CC BY 4.0 terms on their download page, which blocks
+scripts), and layout QR codes (`LayoutCode`: Deflate + base64url parts "KEEB1 i/n id …"; QRCoder 1.8.1 draws them in
+the app and the web editor, ZXing.Net 0.16.11 reads them from picked pictures, no camera permission). The QR reading
+is tested on desktop (`QrRoundTripTests`), not on a phone. The floating keyboard waits, by the owner's choice.
+
 Left out on purpose, because they'd cost speed or memory: a per-user touch model, a trigram language model, per-word
 language detection, background images in themes, recorded sound packs. Not done yet: a floating keyboard (needs
-a device to get the IME window's touchable region right), QR sharing of layouts (needs a QR library, and most layouts
-are bigger than one QR code holds: ask first), scanning the suggestion row and long-press popups.
+a device to get the IME window's touchable region right), scanning the suggestion row and long-press popups.
 
 ## Ground rules (the owner's)
 
