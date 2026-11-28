@@ -430,6 +430,7 @@ public sealed class MainPage : ContentPage
             UI.Row("Long-press delay", "Milliseconds to hold for popups and backspace repeat", Number(settings.LongPressMs, 150, 1500, v => settings.LongPressMs = (int)v), "more_vert"),
             UI.Row("Backspace repeat", "Milliseconds between deletes while held. Lower is faster", Number(settings.RepeatMs, 20, 300, v => settings.RepeatMs = (int)v), "backspace"),
             UI.Row("Cursor speed", "Drag on space per cursor step. Lower is faster", Number(settings.TrackpadStep, 0.05f, 1, v => settings.TrackpadStep = v), "arrow_forward"),
+            UI.Toggle("Show touches", "Draw each touch on the keys: its path, the flick distance and angle zones, and what it counted as. For tuning the settings above", settings.ShowTouches, on => { settings.ShowTouches = on; Save(); }, "visibility"),
             UI.Flat("Reset gestures to defaults", ResetGestures));
 
     /// <summary>App-wide label sizes: one multiplier per part, 1 = normal. Layouts and keys can override each.</summary>

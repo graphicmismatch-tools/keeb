@@ -282,3 +282,23 @@ public class FlickZoneTests
         Assert.Equal(new TextAction("U"), g.Pointers[1].Box.Key.Resolve(GestureKind.ReturnFlick, FlickDir.N));
     }
 }
+
+public class TouchOverlayTests
+{
+    [Fact]
+    public void RemembersTheLastTouchOnlyWhenShown()
+    {
+        var geo = new Geometry(Json.BuiltinLayout("thumbkey-en"), "base", 600, 400);
+        var key = geo.Keys.First(k => k.Key.HasFlicks).Rect.Center;
+        var off = new Gestures(geo, new Settings());
+        off.Down(1, key.X, key.Y, 0); off.Up(1, key.X, key.Y, 50);
+        Assert.Null(off.Last);
+        var on = new Gestures(geo, new Settings { ShowTouches = true });
+        on.Down(1, key.X, key.Y, 0);
+        on.Move(1, key.X + 60, key.Y, 20);
+        on.Up(1, key.X + 60, key.Y, 40);
+        Assert.Equal(GestureKind.Flick, on.Last!.Value.Gesture.Kind);
+        Assert.Equal(FlickDir.E, on.Last!.Value.Gesture.Dir);
+        Assert.True(on.Last!.Value.Pointer.Path.Count >= 2);
+    }
+}

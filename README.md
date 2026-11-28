@@ -187,6 +187,8 @@ The built-in layouts have two utility layers:
 
 ### Flick angles
 
+To see what your fingers do, turn on **Settings → Gestures → Show touches**: each touch draws its path, a ring at the flick distance (and the long-flick one), the zone edges with their names, and what it counted as (tap, Flick N, ReturnFlick E…). The last touch stays drawn until the next one.
+
 By default the eight flick directions each cover 45°. `flickZones` lets you set any direction's angle range, either for the whole layout or for a single key. A key's own zones replace the layout's. Angles are in degrees measured counter-clockwise from east: 0 is east, 90 north, 180 west, 270 south. A range that crosses east is written `315-45`.
 
 A drag that lands in no zone counts as a tap, so gaps between zones act as dead zones. If zones overlap, the first match in the order N, NE, E, SE, S, SW, W, NW wins.

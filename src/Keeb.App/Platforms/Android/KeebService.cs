@@ -291,6 +291,7 @@ public sealed class KeebService : InputMethodService
         bar?.SetBackgroundColor(bg);
         view?.Access?.InvalidateRoot(); // new keys for TalkBack
         drawable.Pointers = gestures.Pointers;
+        drawable.Touches = kb.Effective.ShowTouches ? gestures : null;
         drawable.KeyPreview = kb.Effective.KeyPreview;
         drawable.PreviewOnKey = kb.Effective.KeyPreviewOnKey;
         drawable.ShowLongPressHints = kb.Effective.LongPress;

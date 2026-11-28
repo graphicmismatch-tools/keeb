@@ -80,6 +80,8 @@ public sealed class Gestures(Geometry geometry, Settings settings)
     }
 
     readonly Dictionary<int, Pointer> pointers = [];
+    /// <summary>The last finger lifted, and what it was read as, for the touch overlay (Settings.ShowTouches).</summary>
+    public (Pointer Pointer, Gesture Gesture)? Last { get; private set; }
     /// <summary>Live pointers, for the renderer (popup choice, swipe trail, pressed keys).</summary>
     public IReadOnlyDictionary<int, Pointer> Pointers => pointers;
 
@@ -138,7 +140,18 @@ public sealed class Gestures(Geometry geometry, Settings settings)
 
     public List<Gesture> Up(int id, float x, float y, long ms)
     {
+        var result = Lift(id, x, y, ms);
+        if (result is [.., var last] && pointers.Count == 0 && Settings.ShowTouches && last.Kind != GestureKind.Swipe)
+            Last = (lifted!, last);
+        return result;
+    }
+
+    Pointer? lifted;
+
+    List<Gesture> Lift(int id, float x, float y, long ms)
+    {
         if (!pointers.Remove(id, out var ptr)) return [];
+        lifted = ptr;
         var p = new Point(x, y);
         var d = p - ptr.Start;
         var key = ptr.Box.Key;

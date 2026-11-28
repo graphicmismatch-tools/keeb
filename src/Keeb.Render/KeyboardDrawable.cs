@@ -34,6 +34,8 @@ public sealed class KeyboardDrawable : IDrawable
     /// <summary>App-wide key margin and padding (Settings); the layout's and each key's own values win.</summary>
     public float Margin { get; set; } = 3;
     public float Padding { get; set; }
+    /// <summary>Touch overlay (Settings.ShowTouches): Gestures to read the last touch from; null draws none.</summary>
+    public Gestures? Touches { get; set; }
     /// <summary>App-wide label sizes (Settings); the layout's and each key's own win.</summary>
     public LabelScale? LabelScale { get; set; }
 
@@ -70,6 +72,60 @@ public sealed class KeyboardDrawable : IDrawable
             else if (p.PopupOpen) DrawPopup(canvas, theme, geo, p);
             else if (KeyPreview) DrawPreview(canvas, theme, p);
         }
+        if (Touches is { } t)
+        {
+            foreach (var p in Pointers.Values) if (!p.Swiping) DrawTouch(canvas, theme, geo, t, p, p.Flick is { } f ? $"{f.Kind} {f.Dir}" : "tap");
+            if (Pointers.Count == 0 && t.Last is var (lp, g)) DrawTouch(canvas, theme, geo, t, lp, g.Kind is GestureKind.Flick or GestureKind.ReturnFlick or GestureKind.LongFlick ? $"{g.Kind} {g.Dir}" : g.Kind.ToString());
+        }
+    }
+
+    /// <summary>
+    /// The touch overlay: the finger's path, a ring at the flick distance (and the long-flick one on keys that have long
+    /// flicks), the edges of the flick zones with their names, and what the touch counts as.
+    /// </summary>
+    void DrawTouch(ICanvas canvas, Theme theme, Geometry geo, Gestures g, Gestures.Pointer p, string what)
+    {
+        var key = p.Box.Key;
+        var s = p.Start;
+        canvas.StrokeColor = C(theme.Accent);
+        canvas.StrokeSize = 2;
+        if (p.Path.Count > 1)
+        {
+            var path = new PathF(p.Path[0].X, p.Path[0].Y);
+            for (int i = 1; i < p.Path.Count; i++) path.LineTo(p.Path[i].X, p.Path[i].Y);
+            canvas.DrawPath(path);
+        }
+        canvas.FillColor = C(theme.Accent);
+        canvas.FillCircle(s.X, s.Y, 4);
+        if (key.HasFlicks)
+        {
+            float d = g.FlickDistance;
+            canvas.DrawCircle(s.X, s.Y, d);
+            if (key.LongFlick.Count > 0) canvas.DrawCircle(s.X, s.Y, g.LongFlickDistance);
+            var zones = key.FlickZones ?? geo.Layout.FlickZones;
+            var edges = zones is { Count: > 0 }
+                ? zones.SelectMany(z => new[] { z.Value.From, z.Value.To }).Distinct()
+                : Enumerable.Range(0, 8).Select(i => 22.5f + 45 * i);
+            foreach (var deg in edges)
+            {
+                float rad = deg * MathF.PI / 180;
+                canvas.DrawLine(s.X + MathF.Cos(rad) * d * 0.4f, s.Y - MathF.Sin(rad) * d * 0.4f, s.X + MathF.Cos(rad) * d * 1.6f, s.Y - MathF.Sin(rad) * d * 1.6f);
+            }
+            canvas.FontColor = C(theme.HintText);
+            canvas.FontSize = MathF.Max(9, d * 0.3f);
+            foreach (var dir in Enum.GetValues<FlickDir>().Where(x => x != FlickDir.Return))
+            {
+                float? mid = zones is { Count: > 0 } ? (zones.TryGetValue(dir, out var z) ? z.From + FlickZone.Norm(z.To - z.From) / 2 : null)
+                    : dir switch { FlickDir.E => 0, FlickDir.NE => 45, FlickDir.N => 90, FlickDir.NW => 135, FlickDir.W => 180, FlickDir.SW => 225, FlickDir.S => 270, _ => 315 };
+                if (mid is not { } m) continue;
+                float rad = m * MathF.PI / 180;
+                canvas.DrawString(dir.ToString(), s.X + MathF.Cos(rad) * d * 1.25f - 20, s.Y - MathF.Sin(rad) * d * 1.25f - 10, 40, 20, HorizontalAlignment.Center, VerticalAlignment.Center);
+            }
+        }
+        canvas.FontColor = C(theme.Accent);
+        canvas.FontSize = 12;
+        float y = MathF.Max(0, p.Box.Rect.Y - 18);
+        canvas.DrawString(what, p.Box.Rect.X - 40, y, p.Box.Rect.W + 80, 16, HorizontalAlignment.Center, VerticalAlignment.Center);
     }
 
     void DrawKey(ICanvas canvas, Theme theme, Key key, Rect r, bool pressed)

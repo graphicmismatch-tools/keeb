@@ -61,6 +61,8 @@ public sealed class Settings
     public SplitMode Split { get; set; }
     /// <summary>The gap between the halves, in key widths.</summary>
     public float SplitGap { get; set; } = 2;
+    /// <summary>Draw touches on the keys: the path, the flick distance and angle zones, and what the last touch counted as.</summary>
+    public bool ShowTouches { get; set; }
     /// <summary>Holding a letter types its capital (AutoShift.Add).</summary>
     public bool AutoShift { get; set; }
     /// <summary>A row of digits above the letters on every layout that has none (NumberRow.Add).</summary>
