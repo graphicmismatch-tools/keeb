@@ -30,8 +30,11 @@ public sealed record Enter : Effect;
 public sealed record ShowLayout(int LayoutIndex, string LayerId) : Effect;
 /// <summary>Labels changed (shift, modifiers): redraw.</summary>
 public sealed record Redraw : Effect;
-/// <summary>The suggestion strip. Highlight is the autocorrect candidate, or -1. Clips: recent copies, which can be many and long.</summary>
-public sealed record Suggestions(IReadOnlyList<string> Words, int Highlight = -1, bool Clips = false) : Effect;
+/// <summary>
+/// The suggestion strip. Highlight is the autocorrect candidate, or -1. Clips: recent copies, which can be many and long;
+/// the first Pinned of them are pinned.
+/// </summary>
+public sealed record Suggestions(IReadOnlyList<string> Words, int Highlight = -1, bool Clips = false, int Pinned = 0) : Effect;
 public sealed record SettingsChanged(Settings Settings) : Effect;
 /// <summary>What the text field is for; email and web address fields get their own keys and no autocorrect.</summary>
 public enum FieldKind { Text, Email, Url }
@@ -72,7 +75,12 @@ public sealed class KeyboardState
     bool selecting;                     // Shift + space drag: the cursor drag extends the selection
     readonly List<(string Text, long Ms)> clips = [];
     /// <summary>Clipboard history keeps this many copies, for this long.</summary>
-    public const int ClipLimit = 20, ClipMs = 3_600_000;
+    public const int ClipLimit = 20, ClipMs = 3_600_000, PinLimit = 50;
+    /// <summary>
+    /// Pinned clips, newest first: kept until unpinned, so the shell saves them (Store.Pinned). Shown before the
+    /// history by the clipboard key, even with history off, but never in password fields.
+    /// </summary>
+    public List<string> Pinned { get; set; } = [];
     List<string> suggestions = [];
     UnicodeHex? hex;
     Mods oneShot, held;
@@ -318,6 +326,35 @@ public sealed class KeyboardState
         clips.RemoveAll(c => c.Text == text || ms - c.Ms >= ClipMs);
         clips.Insert(0, (text, ms));
         if (clips.Count > ClipLimit) clips.RemoveRange(ClipLimit, clips.Count - ClipLimit);
+    }
+
+    /// <summary>
+    /// Long-press on a clip in the strip: pin it, or unpin it if it's pinned. Returns whether the pins changed (save
+    /// Pinned then). Pinning works even incognito: it's an explicit choice.
+    /// </summary>
+    public (List<Effect> Effects, bool Changed) PinClip(int index)
+    {
+        fx = [];
+        if (!showingClips || index >= suggestions.Count) return (fx, false);
+        var text = suggestions[index];
+        if (!Pinned.Remove(text))
+        {
+            Pinned.Insert(0, text);
+            if (Pinned.Count > PinLimit) Pinned.RemoveRange(PinLimit, Pinned.Count - PinLimit);
+        }
+        ShowClips();
+        return (fx, true);
+    }
+
+    void ShowClips()
+    {
+        clips.RemoveAll(c => now - c.Ms >= ClipMs);
+        List<string> pinned = sensitive ? [] : Pinned;
+        List<string> recent = Effective.Clipboard ? [.. clips.Select(c => c.Text).Where(t => !pinned.Contains(t))] : [];
+        if (pinned.Count + recent.Count == 0) { SetSuggestions([]); return; }
+        suggestions = [.. pinned, .. recent];
+        showingClips = true;
+        fx.Add(new Suggestions(suggestions, -1, Clips: true, Pinned: pinned.Count));
     }
 
     /// <summary>Switch to Layouts[index] (e.g. the numpad for number fields).</summary>
@@ -661,14 +698,7 @@ public sealed class KeyboardState
                 fx.Add(new SendKey(u == Util.WordLeft ? "Left" : "Right", Mods | Mods.Ctrl));
                 break;
             case Util.DeleteWord: FinishAll(); fx.Add(new DeleteWordsBackward(1)); break;
-            case Util.Clipboard:
-                FinishAll();
-                clips.RemoveAll(c => now - c.Ms >= ClipMs);
-                if (!Effective.Clipboard || clips.Count == 0) { SetSuggestions([]); break; }
-                suggestions = [.. clips.Select(c => c.Text)];
-                showingClips = true;
-                fx.Add(new Suggestions(suggestions, -1, Clips: true));
-                break;
+            case Util.Clipboard: FinishAll(); ShowClips(); break;
             default: FinishAll(); fx.Add(new Utility(u)); break; // the platform does the rest
         }
     }

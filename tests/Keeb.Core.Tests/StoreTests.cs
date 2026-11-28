@@ -15,6 +15,7 @@ public class StoreTests
         var en = a.Dictionary("en")!;
         en.Learn("zorblax");
         a.SaveLearned();
+        a.SavePinned(["line one\nline two"]);
         var zip = Path.Combine(TempDir(), "backup.zip");
         a.Backup(zip);
 
@@ -25,6 +26,7 @@ public class StoreTests
         Assert.Equal(1.3f, b.LoadSettings().Height);
         Assert.True(b.IsUserLayout("mine"));
         Assert.Contains("zorblax", b.LearnedWords("en"));
+        Assert.Equal(["line one\nline two"], b.LoadPinned());
     }
 
     [Theory]

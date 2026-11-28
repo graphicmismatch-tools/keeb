@@ -157,7 +157,7 @@ Action types are `text`, `keycode`, `shift`, `capslock`, `backspace`, `enter`, `
 | `@macro:h\|i\|@enter` | run a sequence of actions |
 | `@hex` `@leader` `@convert` `@kana` `@none` | Unicode hex entry, leader key, kanji/hanzi convert, the ゛゜小 key, nothing |
 | `@cut` `@copy` `@paste` `@pasteplain` `@selectall` `@undo` `@redo` `@find` | editing (QMK `KC_CUT`, `KC_COPY`, `KC_PSTE`, `KC_UNDO`, `KC_AGIN`, `KC_FIND`) |
-| `@clipboard` | clipboard history: your last 20 copies in the suggestion row, kept in memory for an hour |
+| `@clipboard` | clipboard history: your last 20 copies in the suggestion row, kept in memory for an hour. Long-press a copy to pin it (📌): pinned ones stay, come first, and show even with history off. Long-press again to unpin |
 | `@incognito` | nothing is learned and no copies are kept until you tap it again or the keyboard restarts; the space bar shows 🕶 |
 | `@onehanded` | cycle one-handed mode: off → left → right (saved, like the setting) |
 | `@wordleft` `@wordright` `@deleteword` `@deletewordforward` | move or delete by word |

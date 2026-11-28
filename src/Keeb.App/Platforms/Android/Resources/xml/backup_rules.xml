@@ -2,4 +2,5 @@
 <!-- Android 11 and older. Learned words are what the user typed: they never go to cloud backup. -->
 <full-backup-content>
     <exclude domain="file" path="learned/" />
+        <exclude domain="file" path="clips/" />
 </full-backup-content>

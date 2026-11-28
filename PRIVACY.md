@@ -9,7 +9,7 @@ keeb is an on-screen keyboard for Android. It is built so that what you type sta
 - Word lists and dictionaries you import.
 - Learned words and word pairs: words you type and which words you type after which, so suggestions and next-word predictions get better. keeb doesn't learn anything typed in password fields, or in fields that ask keyboards not to learn or suggest. You can turn learning off, remove single words under **Dictionaries → Learned words** (or by long-pressing a suggestion), or delete everything learned under **Dictionaries → Forget learned words**.
 
-**Clipboard history:** while keeb is your keyboard, it remembers the text you copy, so the Clips key can paste it again. Only the last 20 copies are kept, for at most an hour, in memory only: nothing is written to storage, and they are gone when the keyboard restarts. Copies that an app marks as sensitive (Android 13 and later, e.g. from password managers) are never kept. On older Android versions apps can't mark copies as sensitive, so a password you copy stays in the history for up to an hour. The history is never shown in password fields. You can turn it off under **Typing → Clipboard history**. The incognito key (🕶) stops both learning and clipboard history until you tap it again or the keyboard restarts.
+**Clipboard history:** while keeb is your keyboard, it remembers the text you copy, so the Clips key can paste it again. Only the last 20 copies are kept, for at most an hour, in memory only: nothing is written to storage, and they are gone when the keyboard restarts. Copies that an app marks as sensitive (Android 13 and later, e.g. from password managers) are never kept. On older Android versions apps can't mark copies as sensitive, so a password you copy stays in the history for up to an hour. The history is never shown in password fields. You can turn it off under **Typing → Clipboard history**. **Pinned clips:** long-pressing a copy in the clipboard row pins it. Pinned copies are saved in keeb's private storage until you unpin them, are never shown in password fields, are left out of cloud backup, and are included in your own backup file. Don't pin passwords. The incognito key (🕶) stops both learning and clipboard history until you tap it again or the keyboard restarts.
 
 **Spell checker:** if you choose keeb as Android's spell checker, apps send it the words in their text fields so it can underline typos, whatever keyboard you use. keeb checks each word against its word lists and your learned words, then forgets it. It doesn't learn or store anything from spell checking.
 
@@ -23,4 +23,4 @@ keeb is an on-screen keyboard for Android. It is built so that what you type sta
 
 **Contact:** open an issue at the project's repository.
 
-Last updated 2026-09-26.
+Last updated 2026-11-28.

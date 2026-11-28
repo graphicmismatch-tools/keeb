@@ -3,5 +3,6 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="learned/" />
+        <exclude domain="file" path="clips/" />
     </cloud-backup>
 </data-extraction-rules>

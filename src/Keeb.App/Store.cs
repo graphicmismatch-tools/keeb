@@ -146,9 +146,15 @@ public sealed class Store(string dir)
 
     // ---- Backup ----
 
-    static readonly string[] BackupParts = ["settings.json", "layouts", "dict", "conv", "learned"];
+    static readonly string[] BackupParts = ["settings.json", "layouts", "dict", "conv", "learned", "clips"];
 
-    /// <summary>Everything above, zipped: settings, the user's layouts, imported lists and learned words.</summary>
+    // ---- Pinned clips: what the user chose to keep. Not in Stamp (only the IME writes them), not in cloud backup. ----
+
+    string PinnedPath => P("clips", "pinned.json");
+    public List<string> LoadPinned() { try { return File.Exists(PinnedPath) ? Json.LoadList(File.ReadAllText(PinnedPath)) : []; } catch (System.Text.Json.JsonException) { return []; } }
+    public void SavePinned(List<string> pinned) => Write(PinnedPath, Json.Save(pinned));
+
+    /// <summary>Everything above, zipped: settings, the user's layouts, imported lists, learned words and pinned clips.</summary>
     public void Backup(string zipPath)
     {
         File.Delete(zipPath);

@@ -17,6 +17,7 @@ namespace Keeb.Core;
 [JsonSerializable(typeof(Layout))]
 [JsonSerializable(typeof(Settings))]
 [JsonSerializable(typeof(Dictionary<string, string>))]
+[JsonSerializable(typeof(List<string>))]
 [JsonSerializable(typeof(TranslitTable))]
 [JsonSerializable(typeof(VietTable))]
 public partial class KeebJsonContext : JsonSerializerContext;
@@ -78,6 +79,8 @@ public static class Json
 
     public static Settings LoadSettings(string json) => JsonSerializer.Deserialize(json, Ctx.Settings) ?? new();
     public static string Save(Settings settings) => JsonSerializer.Serialize(settings, Ctx.Settings);
+    public static List<string> LoadList(string json) => JsonSerializer.Deserialize(json, Ctx.ListString) ?? [];
+    public static string Save(List<string> list) => JsonSerializer.Serialize(list, Ctx.ListString);
 
     /// <summary>Names of embedded resources, e.g. "Layouts/qwerty.json".</summary>
     public static IEnumerable<string> Resources => Asm.GetManifestResourceNames();

@@ -71,7 +71,7 @@ public sealed class KeebService : InputMethodService
         // Number/phone fields jump to the numpad even when it isn't in the globe cycle.
         if (layouts.All(l => l.Name != "numpad") && store.Layout("numpad") is { } numpad) layouts.Add(numpad);
         var (current, incognito) = (kb?.Layout.Name, kb?.Incognito == true);
-        kb = new KeyboardState(layouts, settings, store.Dictionary, store.Conversion) { Incognito = incognito }; // a settings change mustn't end it
+        kb = new KeyboardState(layouts, settings, store.Dictionary, store.Conversion) { Incognito = incognito, Pinned = store.LoadPinned() }; // a settings change mustn't end incognito
         Task.Run(kb.Preload); // the other layouts' dictionaries, so switching to one doesn't stall the keys
         if (layouts.FindIndex(l => l.Name == current) is var keep and > 0) kb.SelectLayout(keep); // stay on the layout in use
         drawable.KeyLabel = kb.LabelFor;
@@ -524,7 +524,7 @@ public sealed class KeebService : InputMethodService
         var theme = KeyTheme;
         bar.SetBackgroundColor(AColor.ParseColor(theme.Background));
         bar.LayoutDirection = Words.Culture(kb!.Layout.Language).TextInfo.IsRightToLeft ? Android.Views.LayoutDirection.Rtl : Android.Views.LayoutDirection.Ltr;
-        if (s.Clips) { ShowClips(s.Words, theme); return; }
+        if (s.Clips) { ShowClips(s.Words, s.Pinned, theme); return; }
         for (int i = 0; i < Math.Min(3, s.Words.Count); i++)
         {
             int index = i;
@@ -550,8 +550,8 @@ public sealed class KeebService : InputMethodService
     }
 
 
-    /// <summary>Clipboard history: every clip, one line each, in a row that scrolls sideways.</summary>
-    void ShowClips(IReadOnlyList<string> clips, Theme theme)
+    /// <summary>Pinned clips (📌), then clipboard history, one line each, in a row that scrolls sideways. Long-press pins or unpins.</summary>
+    void ShowClips(IReadOnlyList<string> clips, int pinned, Theme theme)
     {
         var row = new LinearLayout(this) { Orientation = Orientation.Horizontal };
         for (int i = 0; i < clips.Count; i++)
@@ -559,7 +559,7 @@ public sealed class KeebService : InputMethodService
             int index = i;
             var tv = new TextView(this)
             {
-                Text = clips[i].ReplaceLineEndings(" ").Trim(),
+                Text = (i < pinned ? "📌 " : "") + clips[i].ReplaceLineEndings(" ").Trim(),
                 Gravity = GravityFlags.Center,
                 TextSize = 15,
                 Ellipsize = TextUtils.TruncateAt.End,
@@ -569,6 +569,14 @@ public sealed class KeebService : InputMethodService
             tv.SetPadding((int)(12 * density), 0, (int)(12 * density), 0);
             tv.SetTextColor(AColor.ParseColor(theme.Text));
             tv.Click += (_, _) => Apply(kb!.PickSuggestion(index));
+            tv.LongClick += (_, _) =>
+            {
+                var (fx, changed) = kb!.PinClip(index);
+                if (!changed) return;
+                view?.PerformHapticFeedback(FeedbackConstants.LongPress);
+                store.SavePinned(kb.Pinned);
+                Apply(fx);
+            };
             row.AddView(tv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.MatchParent));
         }
         var scroll = new HorizontalScrollView(this) { HorizontalScrollBarEnabled = false };

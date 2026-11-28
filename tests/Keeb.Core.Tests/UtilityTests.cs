@@ -76,3 +76,47 @@ public class UtilityTests
         Assert.Equal("İSTANBUL", Words.CycleCase("istanbul", "tr"));
     }
 }
+
+public class PinnedClipTests
+{
+    static KeyboardState New(Settings? s = null) => new([Json.BuiltinLayout("qwerty")], s ?? new Settings(), _ => null, _ => null);
+    static readonly UtilAction Clips = new(Util.Clipboard);
+
+    [Fact]
+    public void PinnedClipsComeFirstAndOutliveTheHistory()
+    {
+        var kb = New();
+        kb.AddClip("one", 0);
+        kb.AddClip("two", 1);
+        kb.Do(Clips);
+        Assert.Equal(["two", "one"], kb.CurrentSuggestions);
+        var (fx, changed) = kb.PinClip(1);
+        Assert.True(changed);
+        Assert.Equal(["one"], kb.Pinned);
+        Assert.Contains(new Suggestions(["one", "two"], -1, Clips: true, Pinned: 1), fx, new SuggestionsEq());
+
+        // History off (or empty): pins still show.
+        var later = New(new Settings { Clipboard = false });
+        later.Pinned = ["one"];
+        later.Do(Clips);
+        Assert.Equal(["one"], later.CurrentSuggestions);
+        Assert.True(later.PinClip(0).Changed); // unpin
+        Assert.Empty(later.Pinned);
+    }
+
+    [Fact]
+    public void NoPinsInPasswordFields()
+    {
+        var kb = New();
+        kb.Pinned = ["secret"];
+        kb.StartInput(inputIsSensitive: true);
+        Assert.DoesNotContain(kb.Do(Clips).OfType<Suggestions>(), s => s.Words.Count > 0);
+    }
+
+    sealed class SuggestionsEq : IEqualityComparer<Effect>
+    {
+        public bool Equals(Effect? a, Effect? b) => a is Suggestions x && b is Suggestions y
+            ? x.Words.SequenceEqual(y.Words) && x.Clips == y.Clips && x.Pinned == y.Pinned : Equals(a, b);
+        public int GetHashCode(Effect e) => 0;
+    }
+}
