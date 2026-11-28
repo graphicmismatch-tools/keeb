@@ -8,6 +8,7 @@ GPL/LGPL data (for example SKK-JISYO, rime tables and the GPL AOSP word lists) i
 | --- | --- | --- | --- |
 | FrequencyWords (OpenSubtitles 2018), © Hermit Dave | `Dict/{en,el,ka,hy,hi,ta,te,ml,ms,sr,ur}.txt.gz` | https://github.com/hermitdave/FrequencyWords | CC BY-SA 4.0 (content); the derived lists are CC BY-SA 4.0 too |
 | aosp-dictionaries experimental word lists, built by Helium314 from the Leipzig Corpora Collection | `Dict/{ar,bg,cs,da,de,es,fa,fi,fr,hu,id,it,nb,nl,pl,pt,ro,ru,sv,tl,tr,uk,vi}.txt.gz` | https://codeberg.org/Helium314/aosp-dictionaries (`wordlists_experimental/`), https://wortschatz.uni-leipzig.de/en/download/ | CC BY 4.0 |
+| Leipzig Corpora Collection, English news 2023 (1M sentences): word-pair counts only | `Dict/en.next.gz` | https://wortschatz.uni-leipzig.de/en/download/ (`eng_news_2023_1M`) | CC BY 4.0 |
 | aosp-dictionaries Hebrew experimental list | `Dict/he.txt.gz` | same repo, `wordlists_experimental/main_he.combined` | CC BY-SA 4.0 |
 | aosp-dictionaries Bangla list | `Dict/bn.txt.gz` | same repo, `wordlists/main_bn.combined` | CC BY 4.0 |
 | PyThaiNLP Thai word list (via aosp-dictionaries) | `Dict/th.txt.gz` | https://github.com/PyThaiNLP/pythainlp (`wordlists/main_th.combined`) | CC0 1.0 |
@@ -26,6 +27,7 @@ The composer tables `compose`, `morse`, `itrans-hi`, `latin-ru`, `romaji-*`, `vi
 
 - FrequencyWords by Hermit Dave, https://github.com/hermitdave/FrequencyWords, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). keeb trimmed and filtered it; see SOURCES.md.
 - Word lists from Helium314/aosp-dictionaries (https://codeberg.org/Helium314/aosp-dictionaries), built from the Leipzig Corpora Collection (D. Goldhahn, T. Eckart & U. Quasthoff: *Building Large Monolingual Dictionaries at the Leipzig Corpora Collection: From 100 to 200 Languages*, LREC 2012), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). The Hebrew list is CC BY-SA 4.0. keeb converted them to `word<TAB>frequency` and trimmed them to the top 20,000 words.
+- English next-word pairs counted by keeb from the Leipzig Corpora Collection's `eng_news_2023_1M` corpus (D. Goldhahn, T. Eckart & U. Quasthoff, LREC 2012), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). keeb kept only how often one listed word follows another (the 6 most frequent followers of each of the 5,000 most frequent words, seen at least 3 times); no text from the corpus is included.
 - CC-CEDICT, Community maintained free Chinese-English dictionary, published by MDBG, CC BY-SA 4.0. Referenced work: CEDICT, Copyright (C) 1997, 1998 Paul Andrew Denisowski. keeb kept the simplified form and the toneless pinyin and dropped the glosses.
 
 ## Mozc (google/mozc LICENSE, verbatim)

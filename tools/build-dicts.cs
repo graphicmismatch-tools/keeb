@@ -1,6 +1,8 @@
 // Rebuilds the bundled dictionaries in src/Keeb.Core/Dict from their upstream sources.
 // Run from the repo root:  . ./env.sh && dotnet run tools/build-dicts.cs
+// Only the English next-word pairs, from the en.txt.gz already there:  dotnet run tools/build-dicts.cs en-next
 // Raw downloads are cached in data/raw/ (gitignored). Sources and licenses: THIRD_PARTY_NOTICES.md.
+using System.Formats.Tar;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
@@ -14,6 +16,16 @@ using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
 
 const int WordCap = 20_000;
 const int PairWords = 5_000; // next-word pairs are kept for this many of the most frequent words
+
+if (args is ["en-next"])
+{
+    var kept = new List<(string, long)>();
+    using (var r = new StreamReader(new GZipStream(File.OpenRead(Path.Combine(outDir, "en.txt.gz")), CompressionMode.Decompress)))
+        while (r.ReadLine() is { } line)
+            if (line.Split('\t') is [var w, var f]) kept.Add((w, long.Parse(f)));
+    await EnglishPairs(kept);
+    return;
+}
 
 // ---- Word lists: word<TAB>freq, most frequent first, gzipped ----
 
@@ -79,7 +91,8 @@ foreach (var lang in new[] { "en", "el", "ka", "hy", "hi", "ta", "te", "ml", "ms
         if (lang == "sr") w = SerbianToCyrillic(w); // the subtitles are Latin script; Serbian maps 1:1 to Cyrillic
         words.Add((w, n));
     }
-    WriteWords(lang, words, lang == "en" ? 10_000 : WordCap);
+    var listed = WriteWords(lang, words, lang == "en" ? 10_000 : WordCap);
+    if (lang == "en") await EnglishPairs(listed);
 }
 
 // ---- Japanese kana->kanji: Mozc OSS dictionary (BSD-3-Clause + IPADIC notice) ----
@@ -202,6 +215,47 @@ var syllables = new HashSet<string>();
 }
 
 // ---------------------------------------------------------------------------------------------
+
+/// <summary>
+/// English next-word pairs, counted from the Leipzig Corpora Collection's English news 2023 corpus (1M sentences,
+/// CC BY 4.0): two listed words next to each other in a sentence, with nothing but a space between them. Per previous
+/// word (one of the PairWords most frequent), the 6 most frequent followers seen at least 3 times. Only these counts
+/// are kept, never the sentences.
+/// </summary>
+async Task EnglishPairs(List<(string Word, long Freq)> kept)
+{
+    const string corpus = "eng_news_2023_1M";
+    var tgz = await Fetch($"https://downloads.wortschatz-leipzig.de/corpora/{corpus}.tar.gz", $"leipzig_{corpus}.tar.gz");
+    var prevs = kept.Take(PairWords).Select(x => x.Word.ToLowerInvariant()).ToHashSet();
+    var listed = kept.Select(x => x.Word.ToLowerInvariant()).ToHashSet();
+    var counts = new Dictionary<(string, string), int>();
+    var token = new Regex(@"[\p{L}\p{M}'’]+|\S", RegexOptions.Compiled);
+    using var gz = new GZipStream(File.OpenRead(tgz), CompressionMode.Decompress);
+    using var tar = new TarReader(gz);
+    while (tar.GetNextEntry() is { } entry)
+    {
+        if (!entry.Name.EndsWith("-sentences.txt") || entry.DataStream is null) continue;
+        using var reader = new StreamReader(entry.DataStream);
+        while (reader.ReadLine() is { } line)
+        {
+            var text = line[(line.IndexOf('\t') + 1)..].Replace('’', '\'');
+            string? prev = null;
+            foreach (Match m in token.Matches(text))
+            {
+                var w = m.Value.ToLowerInvariant().Trim('\'');
+                if (!IsWord(w)) { prev = null; continue; } // punctuation breaks the pair
+                if (prev is not null && prevs.Contains(prev) && listed.Contains(w) && prev != w)
+                    counts[(prev, w)] = counts.GetValueOrDefault((prev, w)) + 1;
+                prev = w;
+            }
+        }
+    }
+    var top = counts.Where(kv => kv.Value >= 3).GroupBy(kv => kv.Key.Item1)
+        .SelectMany(g => g.OrderByDescending(kv => kv.Value).Take(6))
+        .Select(kv => (kv.Key.Item1, kv.Key.Item2, kv.Value)).ToList();
+    Console.WriteLine($"en: {top.Count} pairs after {top.Select(t => t.Item1).Distinct().Count()} words");
+    WritePairs("en", kept, top);
+}
 
 async Task<string> Fetch(string url, string name, long? maxBytes = null)
 {

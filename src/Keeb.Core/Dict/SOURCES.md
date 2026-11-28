@@ -34,7 +34,8 @@ Rules for every list:
 - Made from the `bigram=` lines of the same AOSP lists, for every language above that has them (not th).
 - Only pairs between listed words are kept, and only after the 5,000 most frequent words.
 - The weight is the list's own `f`. It only ranks the words that follow one `prev`.
-- `en` and the other FrequencyWords languages have no pairs, so they predict only from the pairs you type.
+- `en`: counted by keeb from the Leipzig Corpora Collection's English news 2023 corpus (`eng_news_2023_1M`, 1M sentences, CC BY 4.0, fetched 2026-11-28): two listed words next to each other with only a space between, `’` read as `'`. For each of the 5,000 most frequent words, the 6 most frequent followers seen at least 3 times. The weight is the count. Rebuild with `dotnet run tools/build-dicts.cs en-next`.
+- The other FrequencyWords languages have no pairs, so they predict only from the pairs you type.
 
 **No bundled list:** mr pa gu kn or my km am sw ko. Users can import any `word<TAB>freq` or AOSP `.combined` list.
 

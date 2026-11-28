@@ -12,7 +12,7 @@ A survey compared keeb with Gboard, SwiftKey, HeliBoard, FlorisBoard and Unexpec
 
 Done, one line each (details in `git log`):
 - Auto-caps and smart punctuation, TalkBack (every key is an accessibility node), keyboard height, next-word
-  predictions (bundled pairs for 24 languages), physical keyboards through the layout's composer.
+  predictions (bundled pairs for 25 languages, English from Leipzig news 2023), physical keyboards through the layout's composer.
 - Emoji picker, clipboard history, reopening a word to fix it, email/URL field keys, forgetting single learned words,
   backup/restore, system spell checker, vibration/click tuning.
 - One-handed and split (`Settings.OneHanded`/`Split`, laid out in `Geometry`); chorded typing (`Layout.Chords`,
@@ -106,8 +106,6 @@ Gotchas that cost time:
 2. **"Was this our own edit?"** One `ignoreNextSelection` flag per batch (`KeebService.cs`, ponytail note): fields that
    reformat their text can cut off the word being typed. Count expected selection updates, or compare against the
    cursor keeb expects.
-4. **English next-word data.** en has no bundled pairs (FrequencyWords has no bigrams). Needs a permissively licensed
-   source; check licenses before bundling.
 8. **Swipe on huge imports.** Done in part: `Swipe.Decode` now walks the trie and skips words with a letter whose key the
    path never comes within 1.2 key widths of, in order (200k random words: ~70 ms → ~35 ms). A true beam search would
    go further.

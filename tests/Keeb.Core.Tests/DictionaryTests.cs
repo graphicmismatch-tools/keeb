@@ -325,3 +325,14 @@ public class AutocorrectTuningTests
         Assert.Equal(0.4f, kb.Suggest!.Threshold);
     }
 }
+
+public class EnglishPredictionTests
+{
+    [Fact]
+    public void BundledEnglishPredictsTheNextWord()
+    {
+        var en = Json.BuiltinDictionary("en")!;
+        Assert.Contains("think", en.Next("i"));
+        Assert.Contains("can", en.Next("you"));
+    }
+}
