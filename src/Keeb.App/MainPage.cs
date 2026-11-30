@@ -76,6 +76,7 @@ public sealed class MainPage : ContentPage
                     theme,
                     UI.Card(
                         UI.Row("Keyboard height", "1 is normal. Smaller leaves more room for the app, larger gives bigger keys", Number(settings.Height, 0.6f, 1.6f, v => settings.Height = v), "keyboard"),
+                        UI.Toggle("Toolbar", "Settings, clipboard and incognito buttons above the keys while there are no suggestions", settings.Toolbar, on => { settings.Toolbar = on; Save(); }, "tune"),
                         UI.Toggle("Number row", "Digits above the letters, on every layout without them", settings.NumberRow, on => { settings.NumberRow = on; Save(); }, "keyboard"),
                         UI.Row("One-handed", "Narrower keys on one side, for your thumb", Choice(settings.OneHanded, v => settings.OneHanded = v), "keyboard"),
                         UI.Row("One-handed width", "Share of the screen the keys take, 0.5 to 1", Number(settings.OneHandedWidth, 0.5f, 1, v => settings.OneHandedWidth = v), "keyboard"),

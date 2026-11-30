@@ -73,6 +73,8 @@ public sealed class Settings
     public bool ShowTouches { get; set; }
     /// <summary>Holding a letter types its capital (AutoShift.Add).</summary>
     public bool AutoShift { get; set; }
+    /// <summary>Gboard-style toolbar: settings, clipboard and incognito buttons in the suggestion row while it has nothing else to show.</summary>
+    public bool Toolbar { get; set; } = true;
     /// <summary>A row of digits above the letters on every layout that has none (NumberRow.Add).</summary>
     public bool NumberRow { get; set; }
     /// <summary>Space inside every key's face around its label in dp; layouts and keys can override it.</summary>

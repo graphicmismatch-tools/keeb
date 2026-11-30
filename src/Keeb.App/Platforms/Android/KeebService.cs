@@ -649,6 +649,7 @@ public sealed class KeebService : InputMethodService
         if (s.Clips) { ShowClips(s.Words, s.Pinned, theme); return; }
         // Kanji, hanzi and other conversion candidates can be many: all of them, in the row that scrolls.
         if (kb.Composer is not null && s.Words.Count > 3) { ShowClips([.. s.Words.Take(50)], 0, theme); return; } // 50 views at most per keystroke
+        if (s.Words.Count == 0 && kb.Settings.Toolbar) { ShowToolbar(theme); return; }
         for (int i = 0; i < Math.Min(3, s.Words.Count); i++)
         {
             int index = i;
@@ -673,6 +674,46 @@ public sealed class KeebService : InputMethodService
         }
     }
 
+
+    static readonly (string Icon, Util Util, string Name)[] ToolbarItems =
+        [("settings", Util.OpenSettings, "Settings"), ("content_paste", Util.Clipboard, "Clipboard"), ("domino_mask", Util.Incognito, "Incognito")];
+
+    /// <summary>
+    /// Gboard-style toolbar, in the suggestion row while it has nothing else to show: settings, clipboard and incognito
+    /// (drawn in the accent color while it's on). Suggestions take the row back as soon as there are any.
+    /// </summary>
+    void ShowToolbar(Theme theme)
+    {
+        foreach (var (icon, util, name) in ToolbarItems)
+        {
+            bool on = util == Util.Incognito && kb!.Incognito;
+            var button = new PlatformGraphicsView(this) { Drawable = new ToolbarIcon(icon, on ? theme.Accent : theme.Text), Clickable = true, Focusable = true };
+            button.ContentDescription = on ? $"{name}, on" : name;
+            button.Click += (_, _) =>
+            {
+                button.PerformHapticFeedback(FeedbackConstants.KeyboardTap);
+                var fx = kb!.Do(new UtilAction(util));
+                if (util == Util.Clipboard && !fx.OfType<Suggestions>().Any(x => x.Words.Count > 0))
+                    Toast.MakeText(this, kb.Effective.Clipboard ? "Nothing copied yet" : "Clipboard history is off", ToastLength.Short)?.Show();
+                Apply(fx);
+                if (util == Util.Incognito)
+                {
+                    Toast.MakeText(this, kb.Incognito ? "Incognito: nothing is learned or kept" : "Incognito off", ToastLength.Short)?.Show();
+                    ShowSuggestions(new Suggestions([])); // redraw the toolbar with the new state
+                }
+            };
+            bar!.AddView(button, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MatchParent, 1));
+        }
+    }
+
+    sealed class ToolbarIcon(string name, string color) : Microsoft.Maui.Graphics.IDrawable
+    {
+        public void Draw(Microsoft.Maui.Graphics.ICanvas canvas, Microsoft.Maui.Graphics.RectF r)
+        {
+            canvas.FillColor = Microsoft.Maui.Graphics.Color.FromArgb(color);
+            Icons.Draw(canvas, name, r, MathF.Min(r.Width, r.Height) * 0.55f);
+        }
+    }
 
     /// <summary>Pinned clips (📌), then clipboard history, one line each, in a row that scrolls sideways. Long-press pins or unpins.</summary>
     void ShowClips(IReadOnlyList<string> clips, int pinned, Theme theme)
