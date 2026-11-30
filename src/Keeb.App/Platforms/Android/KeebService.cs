@@ -111,7 +111,8 @@ public sealed class KeebService : InputMethodService
             double share = Resources.Configuration!.Orientation == Android.Content.Res.Orientation.Landscape ? 0.45 : 0.32;
             // The number row adds height instead of squeezing the letters.
             // ponytail: measured on the layout in use when the field opens; the globe key doesn't resize.
-            float grow = kb is { Settings.NumberRow: true } && kb.Layout.Layers[0].Rows is [{ Height: NumberRow.Height } digits, ..] rows
+            // A layout with its own number row (qwerty-numbers) grows the same way.
+            float grow = kb is not null && kb.Layout.Layers[0].Rows is [{ Height: NumberRow.Height } digits, ..] rows
                 && digits.Keys.All(k => k.Tap is TextAction { Text: [var c] } && char.IsDigit(c)) ? rows.Sum(r => r.Height) / (rows.Sum(r => r.Height) - NumberRow.Height) : 1;
             return (int)(screen * Math.Min(0.7, share * grow * Math.Clamp(kb?.Settings.Height ?? 1, 0.5f, 2f)));
         }

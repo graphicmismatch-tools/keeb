@@ -15,8 +15,8 @@
     "l": "ł",
     "d": "ð",
     "g": "ğ",
-    ".": "?!,;:'\"…-",
-    ",": "'\"@#&",
+    ".": "?!,'\"-:;@#&%+/()…",
+    ",": "'\"",
     "$": "€£¥₹₩₽¢",
     "-": "_–—·",
     "+": "±",
@@ -39,8 +39,261 @@
     {
       "id": "base",
       "rows": [
-        "qwertyuiop",
-        "asdfghjkl",
+        {
+          "keys": [
+            {
+              "tap": {
+                "type": "text",
+                "text": "q"
+              },
+              "longPress": [
+                {
+                  "type": "text",
+                  "text": "1"
+                }
+              ],
+              "swipeable": true
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "w"
+              },
+              "longPress": [
+                {
+                  "type": "text",
+                  "text": "2"
+                }
+              ],
+              "swipeable": true
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "e"
+              },
+              "longPress": [
+                {
+                  "type": "text",
+                  "text": "3"
+                }
+              ],
+              "swipeable": true
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "r"
+              },
+              "longPress": [
+                {
+                  "type": "text",
+                  "text": "4"
+                }
+              ],
+              "swipeable": true
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "t"
+              },
+              "longPress": [
+                {
+                  "type": "text",
+                  "text": "5"
+                }
+              ],
+              "swipeable": true
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "y"
+              },
+              "longPress": [
+                {
+                  "type": "text",
+                  "text": "6"
+                }
+              ],
+              "swipeable": true
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "u"
+              },
+              "longPress": [
+                {
+                  "type": "text",
+                  "text": "7"
+                }
+              ],
+              "swipeable": true
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "i"
+              },
+              "longPress": [
+                {
+                  "type": "text",
+                  "text": "8"
+                }
+              ],
+              "swipeable": true
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "o"
+              },
+              "longPress": [
+                {
+                  "type": "text",
+                  "text": "9"
+                }
+              ],
+              "swipeable": true
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "p"
+              },
+              "longPress": [
+                {
+                  "type": "text",
+                  "text": "0"
+                }
+              ],
+              "swipeable": true
+            }
+          ]
+        },
+        {
+          "keys": [
+            {
+              "tap": {
+                "type": "text",
+                "text": "a"
+              },
+              "longPress": [
+                {
+                  "type": "text",
+                  "text": "@"
+                }
+              ],
+              "swipeable": true
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "s"
+              },
+              "longPress": [
+                {
+                  "type": "text",
+                  "text": "#"
+                }
+              ],
+              "swipeable": true
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "d"
+              },
+              "longPress": [
+                {
+                  "type": "text",
+                  "text": "$"
+                }
+              ],
+              "swipeable": true
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "f"
+              },
+              "longPress": [
+                {
+                  "type": "text",
+                  "text": "_"
+                }
+              ],
+              "swipeable": true
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "g"
+              },
+              "longPress": [
+                {
+                  "type": "text",
+                  "text": "&"
+                }
+              ],
+              "swipeable": true
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "h"
+              },
+              "longPress": [
+                {
+                  "type": "text",
+                  "text": "-"
+                }
+              ],
+              "swipeable": true
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "j"
+              },
+              "longPress": [
+                {
+                  "type": "text",
+                  "text": "+"
+                }
+              ],
+              "swipeable": true
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "k"
+              },
+              "longPress": [
+                {
+                  "type": "text",
+                  "text": "("
+                }
+              ],
+              "swipeable": true
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "l"
+              },
+              "longPress": [
+                {
+                  "type": "text",
+                  "text": ")"
+                }
+              ],
+              "swipeable": true
+            }
+          ]
+        },
         {
           "keys": [
             {
@@ -49,7 +302,97 @@
                 "type": "shift"
               }
             },
-            "zxcvbnm",
+            {
+              "tap": {
+                "type": "text",
+                "text": "z"
+              },
+              "longPress": [
+                {
+                  "type": "text",
+                  "text": "*"
+                }
+              ],
+              "swipeable": true
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "x"
+              },
+              "longPress": [
+                {
+                  "type": "text",
+                  "text": "\""
+                }
+              ],
+              "swipeable": true
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "c"
+              },
+              "longPress": [
+                {
+                  "type": "text",
+                  "text": "'"
+                }
+              ],
+              "swipeable": true
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "v"
+              },
+              "longPress": [
+                {
+                  "type": "text",
+                  "text": ":"
+                }
+              ],
+              "swipeable": true
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "b"
+              },
+              "longPress": [
+                {
+                  "type": "text",
+                  "text": ";"
+                }
+              ],
+              "swipeable": true
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "n"
+              },
+              "longPress": [
+                {
+                  "type": "text",
+                  "text": "!"
+                }
+              ],
+              "swipeable": true
+            },
+            {
+              "tap": {
+                "type": "text",
+                "text": "m"
+              },
+              "longPress": [
+                {
+                  "type": "text",
+                  "text": "?"
+                }
+              ],
+              "swipeable": true
+            },
             {
               "width": 1.5,
               "tap": {
@@ -77,25 +420,45 @@
               ]
             },
             {
+              "tap": {
+                "type": "text",
+                "text": ","
+              },
               "longPress": [
                 {
                   "type": "layer",
                   "mode": "TO",
                   "target": "emoji"
+                },
+                {
+                  "type": "util",
+                  "util": "OpenSettings"
                 }
-              ],
+              ]
+            },
+            {
               "tap": {
                 "type": "nextLayout"
-              }
+              },
+              "longPress": [
+                {
+                  "type": "util",
+                  "util": "SwitchKeyboard"
+                }
+              ]
             },
-            ",",
             {
               "width": 4,
               "tap": {
                 "type": "space"
               }
             },
-            ".",
+            {
+              "tap": {
+                "type": "text",
+                "text": "."
+              }
+            },
             {
               "width": 1.5,
               "tap": {
@@ -110,7 +473,7 @@
       "id": "symbols",
       "rows": [
         "1234567890",
-        "@#$%&-+()",
+        "@#$_&-+()/",
         {
           "keys": [
             {
@@ -122,7 +485,13 @@
                 "target": "symbols2"
               }
             },
-            "*\"':;!?",
+            "*",
+            "\"",
+            "'",
+            ":",
+            ";",
+            "!",
+            "?",
             {
               "width": 1.5,
               "tap": {
@@ -142,15 +511,14 @@
                 "target": "base"
               }
             },
+            ",",
             {
-              "label": "☺",
               "tap": {
                 "type": "layer",
                 "mode": "TO",
                 "target": "emoji"
               }
             },
-            ",",
             {
               "width": 4,
               "tap": {
@@ -172,7 +540,7 @@
       "id": "symbols2",
       "rows": [
         "~`|•√π÷×¶∆",
-        "£¥€¢^°={}",
+        "£¢€¥^°={}\\",
         {
           "keys": [
             {
@@ -184,7 +552,13 @@
                 "target": "symbols"
               }
             },
-            "\\©®™℅[]",
+            "%",
+            "©",
+            "®",
+            "™",
+            "✓",
+            "[",
+            "]",
             {
               "width": 1.5,
               "tap": {
@@ -202,25 +576,25 @@
                 "type": "layer",
                 "mode": "TO",
                 "target": "base"
-              }
+              },
+              "longPress": [
+                {
+                  "type": "layer",
+                  "mode": "TO",
+                  "target": "nav"
+                }
+              ]
             },
-            {
-              "label": "⇆",
-              "width": 1,
-              "tap": {
-                "type": "layer",
-                "mode": "TO",
-                "target": "nav"
-              }
-            },
+            ",",
             "<",
             {
-              "width": 4,
+              "width": 3,
               "tap": {
                 "type": "space"
               }
             },
             ">",
+            ".",
             {
               "width": 1.5,
               "tap": {

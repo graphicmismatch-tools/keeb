@@ -27,9 +27,9 @@
         },
         {
           "keys": [
-            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
-            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
-            ",",
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}, "longPress": [{"type": "layer", "mode": "TO", "target": "nav"}]},
+            {"tap": {"type": "text", "text": ","}, "longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}, {"type": "util", "util": "OpenSettings"}]},
+            {"tap": {"type": "nextLayout"}, "longPress": [{"type": "util", "util": "SwitchKeyboard"}]},
             {"width": 6, "tap": {"type": "space"}},
             ".",
             {"width": 1.5, "tap": {"type": "enter"}}
@@ -61,9 +61,9 @@
         },
         {
           "keys": [
-            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}},
-            {"longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}], "tap": {"type": "nextLayout"}},
-            ",",
+            {"label": "?123", "width": 1.5, "tap": {"type": "layer", "mode": "TO", "target": "symbols"}, "longPress": [{"type": "layer", "mode": "TO", "target": "nav"}]},
+            {"tap": {"type": "text", "text": ","}, "longPress": [{"type": "layer", "mode": "TO", "target": "emoji"}, {"type": "util", "util": "OpenSettings"}]},
+            {"tap": {"type": "nextLayout"}, "longPress": [{"type": "util", "util": "SwitchKeyboard"}]},
             {"width": 6, "tap": {"type": "space"}},
             ".",
             {"width": 1.5, "tap": {"type": "enter"}}

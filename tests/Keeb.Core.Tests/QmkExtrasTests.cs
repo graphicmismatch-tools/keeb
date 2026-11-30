@@ -31,11 +31,11 @@ public class QmkExtrasTests
     {
         var qwerty = Json.BuiltinLayout("qwerty");
         var l = AutoShift.Add(qwerty);
-        Assert.Equal(new TextAction("Q"), l.LongPressFor(Find(l, "q")).Single());
+        Assert.Equal([new TextAction("Q"), new TextAction("1")], l.LongPressFor(Find(l, "q"))); // then the digit
         var e = l.LongPressFor(Find(l, "e"));
         Assert.Equal(new TextAction("E"), e[0]);
         Assert.Equal(qwerty.LongPressFor(Find(qwerty, "e")), e.Skip(1)); // the accents follow
-        Assert.Empty(qwerty.LongPressFor(Find(qwerty, "q"))); // the original is untouched
+        Assert.Equal([new TextAction("1")], qwerty.LongPressFor(Find(qwerty, "q"))); // the original is untouched
         var ko = Json.BuiltinLayout("ko");
         Assert.Same(ko, AutoShift.Add(ko)); // a composer: capitals are other letters there
     }

@@ -20,7 +20,7 @@ public sealed class Layout
     public string? Base { get; set; }
     /// <summary>This layout's own colors. Null (the norm) means the theme chosen in Settings; see Themes.Resolve.</summary>
     public Theme? Theme { get; set; }
-    /// <summary>Long-press alternatives for text keys without their own LongPress: "e": "èéêëē".</summary>
+    /// <summary>Long-press alternatives for text keys: "e": "èéêëē". They come after the key's own LongPress, if it has one.</summary>
     public Dictionary<string, string> Accents { get; set; } = [];
     /// <summary>
     /// QMK key overrides: what a text key types with Shift or caps instead of its capital, e.g. "," → ";". The key shows it
@@ -69,11 +69,15 @@ public sealed class Layout
     [JsonIgnore] public IEnumerable<string> KeyNames =>
         AllLayers.SelectMany(l => l.Rows).SelectMany(r => r.Keys).Where(k => k.Id is not null || k.Tap is TextAction).Select(k => k.Name).Distinct();
 
-    /// <summary>The key's long-press list, else its accents from <see cref="Accents"/>.</summary>
+    /// <summary>
+    /// The key's long-press list, then its accents from <see cref="Accents"/>: a Gboard-style "3" on the e key comes first,
+    /// and each language's own accents (Polish "ę") follow, even where the key itself is inherited from qwerty.
+    /// </summary>
     public List<KeyAction> LongPressFor(Key key)
     {
-        if (key.LongPress.Count > 0 || key.Tap is not TextAction t || !Accents.TryGetValue(t.Text, out var alts)) return key.LongPress;
-        return [.. Words.Graphemes(alts).Select(g => (KeyAction)new TextAction(g))];
+        if (key.Tap is not TextAction t || !Accents.TryGetValue(t.Text, out var alts)) return key.LongPress;
+        var accents = Words.Graphemes(alts).Select(g => (KeyAction)new TextAction(g)).Where(a => !key.LongPress.Contains(a));
+        return [.. key.LongPress, .. accents];
     }
 
     /// <summary>Every action anywhere in the layout, nested ones included (long-press, flick, macro, behaviors, combos).</summary>
