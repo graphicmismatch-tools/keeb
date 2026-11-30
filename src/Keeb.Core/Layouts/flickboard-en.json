@@ -177,6 +177,11 @@
                 "target": "numbers"
               },
               "flick": {
+                "N": {
+                  "type": "layer",
+                  "mode": "TO",
+                  "target": "nav"
+                },
                 "E": {
                   "type": "util",
                   "util": "OpenSettings"

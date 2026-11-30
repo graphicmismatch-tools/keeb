@@ -37,7 +37,7 @@
       "id": "shift",
       "rows": [
         {"keys": ["ါ", "ီ", "ူ", "ဲ", "ံ", "့", "း", "ျ", "ြ", "ွ"]},
-        {"keys": ["ှ", "ဿ", "၊", "။"]},
+        {"keys": [{"width": 2.5, "tap": {"type": "text", "text": "ှ"}}, {"width": 2.5, "tap": {"type": "text", "text": "ဿ"}}, {"width": 2.5, "tap": {"type": "text", "text": "၊"}}, {"width": 2.5, "tap": {"type": "text", "text": "။"}}]},
         "ဣဤဥဦဧဩဪ၌၍၎",
         {
           "keys": [

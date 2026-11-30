@@ -55,7 +55,7 @@ dotnet publish src/Keeb.App -f net10.0-android -c Release -p:AndroidPackageForma
 
 Use the Release build. A Debug build installed with plain `adb install` leaves out the app's assemblies, so it won't start.
 
-To start using it, open the **keeb** app and tap **Enable keeb in system settings**. Then tap **Switch keyboard**, and choose which layouts the 🌐 key cycles through.
+To start using it, open the **keeb** app and tap **Enable keeb in system settings**. Then tap **Switch keyboard**, and choose which layouts the 🌐 key cycles through: **Layouts** lists them by language (your own layouts too, by their `language`), tap a language for its layouts, and the line on top shows the 🌐 order.
 
 ## Publishing on Google Play
 
@@ -185,7 +185,7 @@ Action types are `text`, `keycode`, `shift`, `capslock`, `backspace`, `enter`, `
 In JSON, a utility is `{ "type": "util", "util": "Copy" }`.
 
 The built-in layouts have two utility layers:
-- **nav**: open it by long-pressing **?123**, or from the second symbols page. It has arrows, Home/End, PgUp/PgDn, undo/redo, word jumps, select all, cut, copy, paste, delete word, Caps Word and case toggle.
+- **nav**: open it by long-pressing **?123**, or from the second symbols page On thumbkey, messagease and flickboard, flick up on the key that opens the numbers. It has arrows, Home/End, PgUp/PgDn, undo/redo, word jumps, select all, cut, copy, paste, delete word, Caps Word and case toggle.
 - **tools**: open it from nav. It has media and volume keys, Repeat, macro record and play, find, plain-text paste, clipboard history, incognito, one-handed mode, switching keyboards, hiding the keyboard, and settings.
 
 ### Flick angles

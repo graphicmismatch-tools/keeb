@@ -91,7 +91,7 @@ public sealed class MainPage : ContentPage
                     UI.Muted("Distances are in key widths: 1 is one letter key."),
                     gestures,
                     UI.Header("Layouts"),
-                    UI.Muted("Checked layouts are in the 🌐 cycle, in the order you check them."),
+                    UI.Muted("Tap a language for its layouts. Checked layouts are in the 🌐 cycle, in the order you check them."),
                     UI.Card(layoutList),
                     new HorizontalStackLayout { Spacing = 8, Children = { UI.Flat("New layout", () => NewLayout()), UI.Flat("Import…", ImportLayout), UI.Flat("From QR pictures…", ImportQr) } },
                     UI.Header("Dictionaries"),
@@ -161,29 +161,67 @@ public sealed class MainPage : ContentPage
 #endif
     }
 
+    /// <summary>One row per language (a submenu with its layouts), saying how many of them are in the 🌐 cycle.</summary>
     void RefreshLayouts()
     {
         layoutList.Clear();
+        var cycle = settings.EnabledLayouts.Where(Store.LayoutNames.Contains).ToList();
+        layoutList.Add(UI.Muted("🌐 cycle: " + (cycle.Count > 0 ? string.Join(" → ", cycle) : "qwerty (nothing checked yet)")));
+        layoutList.Add(UI.Divider());
         bool first = true;
-        foreach (var name in Store.LayoutNames)
+        foreach (var (lang, names) in Store.LayoutsByLanguage())
         {
             if (!first) layoutList.Add(UI.Divider());
             first = false;
-            var check = new CheckBox { IsChecked = settings.EnabledLayouts.Contains(name) };
-            SemanticProperties.SetDescription(check, $"Use {name}");
-            check.CheckedChanged += (_, e) =>
-            {
-                settings.EnabledLayouts.Remove(name);
-                if (e.Value) settings.EnabledLayouts.Add(name);
-                Save();
-            };
-            var text = new VerticalStackLayout { VerticalOptions = LayoutOptions.Center, Children = { new Label { Text = name + (Store.IsUserLayout(name) ? "  ✎" : "") } } };
-            if (Language(name) is { } lang) text.Add(UI.Muted(lang));
-            UI.Tap(text, () => check.IsChecked = !check.IsChecked);
-            var grid = new Grid { ColumnDefinitions = [new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto)], ColumnSpacing = 8 };
-            grid.Add(check, 0); grid.Add(text, 1); grid.Add(UI.IconButton("more_vert", $"{name} options", () => LayoutMenu(name)), 2);
-            layoutList.Add(grid);
+            var (native, english) = Store.LanguageName(lang);
+            int on = names.Count(settings.EnabledLayouts.Contains);
+            var title = native == english ? native : $"{native} · {english}";
+            var subtitle = (names.Count == 1 ? names[0] : $"{names.Count} layouts") + (on > 0 ? $" · {on} in 🌐" : "");
+            layoutList.Add(UI.Nav(on > 0 ? "check_circle" : "language", title, subtitle, () => LanguagePage(lang, title)));
         }
+    }
+
+    /// <summary>A language's layouts: check them into the 🌐 cycle, or open their options.</summary>
+    Task LanguagePage(string lang, string title)
+    {
+        var list = new VerticalStackLayout();
+        void Fill()
+        {
+            list.Clear();
+            bool first = true;
+            foreach (var name in Store.LayoutsByLanguage().FirstOrDefault(g => g.Language == lang).Layouts ?? [])
+            {
+                if (!first) list.Add(UI.Divider());
+                first = false;
+                list.Add(LayoutRow(name, Fill));
+            }
+        }
+        Fill();
+        var body = new VerticalStackLayout
+        {
+            Padding = new(16, 8, 16, 32), Spacing = 8,
+            Children = { UI.Muted("Checked layouts are in the 🌐 cycle, in the order you check them."), UI.Card(list) },
+        };
+        return Navigation.PushAsync(new ContentPage { Title = title, Content = new ScrollView { Content = body } });
+    }
+
+    View LayoutRow(string name, Action refresh)
+    {
+        var check = new CheckBox { IsChecked = settings.EnabledLayouts.Contains(name) };
+        SemanticProperties.SetDescription(check, $"Use {name}");
+        check.CheckedChanged += (_, e) =>
+        {
+            settings.EnabledLayouts.Remove(name);
+            if (e.Value) settings.EnabledLayouts.Add(name);
+            Save();
+        };
+        var text = new VerticalStackLayout { VerticalOptions = LayoutOptions.Center, Children = { new Label { Text = name + (Store.IsUserLayout(name) ? "  ✎" : "") } } };
+        int at = settings.EnabledLayouts.IndexOf(name);
+        if (at >= 0) text.Add(UI.Muted($"{at + 1}. in the 🌐 cycle"));
+        UI.Tap(text, () => check.IsChecked = !check.IsChecked);
+        var grid = new Grid { ColumnDefinitions = [new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto)], ColumnSpacing = 8 };
+        grid.Add(check, 0); grid.Add(text, 1); grid.Add(UI.IconButton("more_vert", $"{name} options", async () => { await LayoutMenu(name); refresh(); }), 2);
+        return grid;
     }
 
     async Task LayoutMenu(string name)
@@ -557,23 +595,5 @@ public sealed class MainPage : ContentPage
         (Platform.CurrentActivity?.GetSystemService(Android.Content.Context.InputMethodService) as Android.Views.InputMethods.InputMethodManager)?.ShowInputMethodPicker();
 #endif
         return Task.CompletedTask;
-    }
-
-    /// <summary>
-    /// The language's own name ("日本語") for a layout, or null. Built-ins are named by language code; a user layout's
-    /// name is free text ("my-layout" is not Burmese), so its Language field decides.
-    /// </summary>
-    static string? Language(string name)
-    {
-        string code;
-        try { code = Store.IsUserLayout(name) ? Store.Layout(name)?.Language ?? "" : name.Split('-')[0]; }
-        catch { return null; } // a broken user layout is still listed so it can be fixed or deleted
-        if (code.Length is < 2 or > 3) return null;
-        try
-        {
-            var culture = System.Globalization.CultureInfo.GetCultureInfo(code);
-            return culture.ThreeLetterISOLanguageName == "" || culture.NativeName == code ? null : culture.NativeName;
-        }
-        catch (System.Globalization.CultureNotFoundException) { return null; }
     }
 }

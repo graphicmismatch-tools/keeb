@@ -88,3 +88,28 @@ public class DictionaryStampTests
         Assert.NotEqual(mid, store.DictionaryStamp); // a rewrite, not only the first file
     }
 }
+
+public class LayoutGroupTests
+{
+    [Fact]
+    public void EveryLayoutIsInItsLanguage()
+    {
+        var store = new Store(Directory.CreateTempSubdirectory("keeb-").FullName);
+        store.Save(Json.LoadLayout("""{"name":"mine","language":"de-CH","layers":[{"id":"base","rows":["ab"]}]}"""));
+        var groups = store.LayoutsByLanguage();
+        var of = groups.SelectMany(g => g.Layouts.Select(l => (l, g.Language))).ToDictionary(x => x.l, x => x.Language);
+        Assert.Equal(store.LayoutNames.Count(), of.Count); // each layout once
+        Assert.Equal("en", of["qwerty"]);
+        Assert.Equal("en", of["thumbkey-en"]);
+        Assert.Equal("fr", of["azerty"]);
+        Assert.Equal("de", of["qwertz"]);
+        Assert.Equal("de", of["mine"]);
+        Assert.Equal("zh", of["zh-zhuyin"]); // Traditional and Simplified together
+        Assert.Equal("zh", of["zh-pinyin"]);
+        Assert.Equal(Store.OtherLanguage, of["numpad"]);
+        Assert.Equal(Store.OtherLanguage, groups[^1].Language); // Other last
+        Assert.All(groups.SkipLast(1), g => Assert.NotEqual(g.Language, Store.LanguageName(g.Language).English)); // every language has a name
+        Assert.Equal(("Deutsch", "German"), Store.LanguageName("de"));
+        Assert.Equal("ქართული", Store.LanguageName("ka").Native); // Georgian isn't capitalized
+    }
+}

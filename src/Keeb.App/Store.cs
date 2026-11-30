@@ -37,6 +37,47 @@ public sealed class Store(string dir)
 
     public bool IsUserLayout(string name) => File.Exists(P("layouts", name + ".json"));
 
+    /// <summary>Layouts that type no language of their own: they're grouped under <see cref="OtherLanguage"/>.</summary>
+    static readonly HashSet<string> Utility = ["numpad", "symbols"];
+    public const string OtherLanguage = "";
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> builtinLanguage = new();
+
+    /// <summary>
+    /// The language a layout types, as a primary tag ("en", "zh": Simplified and Traditional together), from its
+    /// Language field; "" for utility layouts and for layouts that can't be read.
+    /// </summary>
+    public string LanguageOf(string name)
+    {
+        if (Utility.Contains(name) && !IsUserLayout(name)) return OtherLanguage;
+        if (!IsUserLayout(name) && builtinLanguage.TryGetValue(name, out var cached)) return cached; // built-ins never change
+        string lang;
+        try { lang = Layout(name) is { } l ? Words.PrimaryTag(l.Language) : OtherLanguage; }
+        catch { lang = OtherLanguage; } // a broken user layout is still listed, so it can be fixed or deleted
+        if (!IsUserLayout(name)) builtinLanguage[name] = lang;
+        return lang;
+    }
+
+    /// <summary>Every layout, grouped by language: groups in order of their English name, Other last.</summary>
+    public List<(string Language, List<string> Layouts)> LayoutsByLanguage() =>
+        [.. LayoutNames.GroupBy(LanguageOf)
+            .OrderBy(g => g.Key == OtherLanguage).ThenBy(g => LanguageName(g.Key).English, StringComparer.OrdinalIgnoreCase)
+            .Select(g => (g.Key, g.ToList()))];
+
+    /// <summary>A language's own name ("Deutsch") and its English one ("German"); the tag itself when .NET doesn't know it.</summary>
+    public static (string Native, string English) LanguageName(string tag)
+    {
+        if (tag == OtherLanguage) return ("Other", "Other");
+        try
+        {
+            var c = System.Globalization.CultureInfo.GetCultureInfo(tag);
+            if (c.ThreeLetterISOLanguageName == "" || c.EnglishName.StartsWith("Unknown")) return (tag, tag);
+            // Capitalized like a menu item ("Deutsch"), but not Georgian, whose capitals (Mtavruli) aren't used that way.
+            var native = c.NativeName is [var first, .. var rest] && first is not (>= '\u10D0' and <= '\u10FF') ? char.ToUpper(first, c) + rest : c.NativeName;
+            return (native, c.EnglishName);
+        }
+        catch (System.Globalization.CultureNotFoundException) { return (tag, tag); }
+    }
+
     /// <summary>A user layout wins over the built-in of the same name; bases resolve the same way.</summary>
     public Layout? Layout(string name)
     {
