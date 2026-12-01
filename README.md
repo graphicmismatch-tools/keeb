@@ -101,8 +101,8 @@ They're all in `src/Keeb.App/Platforms/Android/Resources/`. For Play, `store/ico
 ## Layout files
 
 A layout is JSON. You can edit it in three places:
-- **On the phone**, in the visual editor: tap a key to edit it, drag a key to move it, and drag the selected key's right edge (the accent bar) to change its width in quarter-key steps. It also has a JSON page.
-- **In a browser**, with the VIA-style desktop/web editor kept in its own repo, [keeb-editor](https://github.com/graphicmismatch-tools/keeb-editor). Download the result and import it on the phone.
+- **On the phone**, in the visual editor: tap a key to edit it, drag a key to move it, and drag the selected key's right edge (the accent bar) to change its width in quarter-key steps. **Choose…** picks what a key does from a list (letters, keys, layers, editing, media, system, special, each with a line on what it does), so no syntax is needed; flicks are a 3×3 grid of buttons, one per direction. A key's settings come in sections (Basics, Gestures, Look, Advanced, Keys and rows), the rarely used ones folded. **Long-press any button or label for a short explanation** of what it does (TalkBack reads it too). It has undo and redo, asks before leaving with unsaved changes, and has a JSON page for everything else.
+- **In a browser**, with the VIA-style desktop/web editor kept in its own repo, [keeb-editor](https://github.com/graphicmismatch-tools/keeb-editor). It explains everything the same way (hold any control for help), and clicking into a key's field makes the palette fill it. Download the result and import it on the phone.
 - **By hand**, then import the file.
 - **From [keyboard-layout-editor.com](http://www.keyboard-layout-editor.com)**: import its Raw data or downloaded JSON (on the phone with **Import…**, or in the web editor). Widths and gaps carry over, the bottom legend is what a key types, a different top legend becomes its Shift override, and names like Shift, Backspace, Enter, Tab, Ctrl, arrows and F-keys become those keys.
 
@@ -231,7 +231,7 @@ A layout can list `chords`: keys held together, in any order and rolled or not, 
 "chords": [ { "keys": ["d1", "d2"], "action": { "type": "text", "text": "b" } } ]
 ```
 
-Keys are named as in combos (`id`, else label, else text). In the phone editor, **Chords…** edits them as text, one per line (`d1 d2 = b`, `a s = @enter`), and lists the key names you can use; give a key an **Id** in its inspector to name it. The web editor has the same field under Layout. A key in any chord types only through chords: alone, it types its own one-key chord if there is one, else its tap. A set of keys with no chord types nothing. Chords work even with **Advanced key behaviors** off, since a chord layout can't type without them. With TalkBack on they can't be typed, since TalkBack types one key at a time.
+Keys are named as in combos (`id`, else label, else text). In the phone editor, **Chords** edits them as text, one per line (`d1 d2 = b`, `a s = @enter`), and lists the key names you can use; give a key an **Id** (under Advanced) to name it. The web editor has the same field under Layout. A key in any chord types only through chords: alone, it types its own one-key chord if there is one, else its tap. A set of keys with no chord types nothing. Chords work even with **Advanced key behaviors** off, since a chord layout can't type without them. With TalkBack on they can't be typed, since TalkBack types one key at a time.
 
 Two built-in layouts use them:
 - **braille**: six dot keys in Perkins order (3 2 1, then 4 5 6). Letters are grade 1 braille (a = 1, b = 12, c = 14…), plus `, . ? ! ' - ; :` as in Unified English Braille. Digits and symbols are on **?123**.
@@ -254,7 +254,7 @@ One theme colors both the keyboard and the settings app. Pick it under **Setting
 - Key labels on keys: at least 7:1.
 - Hints, the suggestion highlight and the selected popup: at least 4.5:1.
 
-A layout can bring its own colors with `"theme": { … }`, which override the app theme for that layout only. In the editor this is under Theme…, where "Use the app theme instead" clears it. Colors are written `#AARRGGBB` or `#RRGGBB`, and the fields are:
+A layout can bring its own colors with `"theme": { … }`, which override the app theme for that layout only. In the phone editor this is under Colors, where "Use the app theme instead" clears it. Colors are written `#AARRGGBB` or `#RRGGBB`, and the fields are:
 - `background`, `key`, `modKey`, `keyPressed`
 - `text`, `hintText`
 - `accent`, `onAccent`

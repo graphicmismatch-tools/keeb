@@ -130,5 +130,72 @@ public static class UI
         return await done.Task;
     }
 
+    /// <summary>
+    /// Long-pressing the view explains it (Keeb.Core.Help, the same text as the web editor), and TalkBack reads the
+    /// explanation as the view's hint. Use it on buttons, labels, pickers and on a field's container (an entry keeps its
+    /// own long-press for selecting text; its label and the space around it explain it).
+    /// </summary>
+    public static T Help<T>(this T view, string id) where T : View
+    {
+        var topic = Keeb.Core.Help.Get(id);
+        SemanticProperties.SetHint(view, topic.Text);
+#if ANDROID
+        Android.Views.View? attached = null;
+        void Attach()
+        {
+            if (view.Handler?.PlatformView is not Android.Views.View v || v == attached) return;
+            attached = v;
+            v.LongClickable = true;
+            v.LongClick += (_, e) =>
+            {
+                e.Handled = true;
+                v.PerformHapticFeedback(Android.Views.FeedbackConstants.LongPress);
+                _ = Explain(topic);
+            };
+        }
+        view.HandlerChanged += (_, _) => Attach();
+        Attach();
+#endif
+        return view;
+    }
+
+    /// <summary>Shows a help topic in a themed bottom sheet over whatever page is open.</summary>
+    public static Task Explain(string id) => Explain(Keeb.Core.Help.Get(id));
+
+    static bool explaining;
+    static async Task Explain(Keeb.Core.Help.Topic topic)
+    {
+        if (explaining || Application.Current?.Windows.FirstOrDefault()?.Page is not { } root) return;
+        explaining = true;
+        try
+        {
+            var nav = (root as NavigationPage)?.CurrentPage?.Navigation ?? root.Navigation;
+            var done = new TaskCompletionSource();
+            var sheet = new ContentPage { BackgroundColor = Color.FromRgba(0, 0, 0, 0.5) };
+            async Task Close() { if (done.TrySetResult()) await nav.PopModalAsync(false); }
+            var card = new Border
+            {
+                StyleClass = ["card"], Padding = new(20, 16, 20, 20), VerticalOptions = LayoutOptions.End, Margin = new(8),
+                Content = new VerticalStackLayout
+                {
+                    Spacing = 8,
+                    Children =
+                    {
+                        new HorizontalStackLayout { Spacing = 10, Children = { Icon("info", 22, "Accent"), new Label { Text = topic.Title, FontAttributes = FontAttributes.Bold, FontSize = 18, VerticalOptions = LayoutOptions.Center } } },
+                        new Label { Text = topic.Text, FontSize = 16 },
+                        Flat("Got it", Close),
+                    },
+                },
+            };
+            var backdrop = new Grid { Children = { card } };
+            Tap(backdrop, Close);
+            sheet.Content = backdrop;
+            sheet.Disappearing += (_, _) => done.TrySetResult();
+            await nav.PushModalAsync(sheet, false);
+            await done.Task;
+        }
+        finally { explaining = false; }
+    }
+
     public static Color Hex(string hex) { try { return Color.FromArgb(hex); } catch { return Colors.Transparent; } }
 }
