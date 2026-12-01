@@ -277,6 +277,7 @@ public sealed partial class KeebService : InputMethodService
         switch (e.ActionMasked)
         {
             case MotionEventActions.Down or MotionEventActions.PointerDown:
+                flingV = 0; // a touch stops a fling
                 Feed(gestures.Down(e.GetPointerId(i), X(i), Y(i), ms));
                 break;
             case MotionEventActions.Move:
@@ -309,7 +310,33 @@ public sealed partial class KeebService : InputMethodService
             if (s.Sound) (GetSystemService(AudioService) as AudioManager)?.PlaySoundEffect(SoundEffect.KeyClick, s.SoundVolume > 0 ? s.SoundVolume : -1);
         }
         Apply(kb!.Handle(g));
+        if (g.Kind == GestureKind.Release && g.Velocity != 0) Fling(g.Velocity);
         view?.Invalidate();
+    }
+
+    // ---- Fling: the emoji grid keeps scrolling after a quick drag, slowing down ----
+
+    float flingV; // units per ms, down is positive
+    long flingAt;
+
+    void Fling(float v)
+    {
+        bool running = flingV != 0;
+        (flingV, flingAt) = (Math.Clamp(v, -8, 8), Now);
+        if (!running) handler.PostDelayed(FlingStep, 16);
+    }
+
+    void FlingStep()
+    {
+        if (flingV == 0 || kb is null) return;
+        long t = Now;
+        float dt = Math.Clamp(t - flingAt, 1, 50);
+        flingAt = t;
+        var fx = kb.ScrollBy(flingV * dt);
+        flingV *= MathF.Pow(0.997f, dt); // about half the speed every 230 ms
+        if (fx.Count == 0 || MathF.Abs(flingV) < 0.02f) flingV = 0; // at an end, or slow enough
+        Apply(fx);
+        if (flingV != 0) handler.PostDelayed(FlingStep, 16);
     }
 
     internal void OnSizeChanged(int w, int h)
@@ -321,7 +348,7 @@ public sealed partial class KeebService : InputMethodService
     void Relayout(int w, int h)
     {
         bool landscape = Resources!.Configuration!.Orientation == Android.Content.Res.Orientation.Landscape;
-        var geo = new Geometry(kb!.Layout, kb.Layer.Id, w / density, h / density, landscape, kb.Settings);
+        var geo = new Geometry(kb!.Layout, kb.Layer.Id, w / density, h / density, landscape, kb.Settings, kb.Scroll);
         kb.Geometry = geo;
         if (gestures is null) gestures = new Gestures(geo, kb.Effective);
         else { gestures.Geometry = geo; gestures.Settings = kb.Effective; }
@@ -369,6 +396,7 @@ public sealed partial class KeebService : InputMethodService
                 case Enter: DoEnter(ic); edited = true; break;
                 case ShowLayout: ClosePanel(); if (view is { Width: > 0 } v) Relayout(v.Width, v.Height); break;
                 case GifSearch g: OpenGifs(g.Query); break;
+                case Scrolled: if (view is { Width: > 0 } scv) Relayout(scv.Width, scv.Height); break;
                 case Redraw: view?.Invalidate(); view?.Access?.InvalidateRoot(); break; // shift state is in the descriptions
                 case Suggestions s: ShowSuggestions(s); break;
                 case Utility u: DoUtility(ic, u.Util); edited = true; break;
@@ -608,6 +636,13 @@ public sealed partial class KeebService : InputMethodService
             foreach (var (dir, a) in key.Flick)
                 if (dir != FlickDir.Return) list.Add(($"Flick {dir}: {kb.Describe(a)}", g => g with { Kind = GestureKind.Flick, Dir = dir }));
             if (key.Circle is { } c) list.Add(($"Circle: {kb.Describe(c)}", g => g with { Kind = GestureKind.Circle }));
+        }
+        // On the emoji grid: a page down or up, since TalkBack users can't drag it.
+        if (kb.Layer.Scroll is { } area && kb.Geometry is { } geo && geo.Keys.FirstOrDefault(b => b.Key == key) is { } box && geo.Scrolls(box))
+        {
+            float page = area.Visible * geo.ScrollRowHeight;
+            if (geo.Scroll < geo.ScrollMax) list.Add(("Scroll down", g => g with { Kind = GestureKind.Scroll, Delta = -page }));
+            if (geo.Scroll > 0) list.Add(("Scroll up", g => g with { Kind = GestureKind.Scroll, Delta = page }));
         }
         return list;
     }

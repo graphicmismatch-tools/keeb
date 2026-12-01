@@ -43,9 +43,19 @@ public sealed class Geometry
     public float KeysLeft { get; }
     public float KeysRight { get; }
 
+    /// <summary>Where the layer's ScrollArea shows, if it has one; its keys are clipped to it.</summary>
+    public Rect? ScrollWindow { get; }
+    /// <summary>How far it's scrolled, and can be, in rows; and a row's height, to turn finger travel into rows.</summary>
+    public float Scroll { get; }
+    public float ScrollMax { get; }
+    public float ScrollRowHeight { get; } = 1;
+    /// <summary>Whether a key is one of the scrolling ones.</summary>
+    public bool Scrolls(KeyBox box) => ScrollWindow is not null && Layer.Scroll!.Contains(box.Row);
+
     /// <param name="landscape">Use the layer's landscape version (Layout.Landscape) when it has one.</param>
     /// <param name="fit">One-handed and split settings; null lays the keys out across the whole width.</param>
-    public Geometry(Layout layout, string layerId, float width, float height, bool landscape = false, Settings? fit = null)
+    /// <param name="scroll">How far the layer's ScrollArea is scrolled, in rows; clamped to what it has.</param>
+    public Geometry(Layout layout, string layerId, float width, float height, bool landscape = false, Settings? fit = null, float scroll = 0)
     {
         Layout = layout;
         Layer = layout.Find(layerId, landscape) ?? throw new ArgumentException($"no layer '{layerId}'", nameof(layerId));
@@ -53,7 +63,9 @@ public sealed class Geometry
         Height = height;
         var rows = Layer.Rows;
         float maxUnits = rows.Count == 0 ? 1 : MathF.Max(1, rows.Max(r => r.Keys.Sum(k => k.Width)));
-        float totalH = MathF.Max(rows.Sum(r => r.Height), 1e-6f);
+        var area = Layer.Scroll is { } sa && sa.From >= 0 && sa.From + sa.Count <= rows.Count && sa.Count > 0 ? sa : null;
+        float areaUnits = area is null ? 0 : rows.Skip(area.From).Take(area.Count).Sum(r => r.Height);
+        float totalH = MathF.Max(area is null ? rows.Sum(r => r.Height) : rows.Sum(r => r.Height) - areaUnits + area.Visible, 1e-6f);
         float gap = fit is { } f && (f.Split == SplitMode.Always || f.Split == SplitMode.Landscape && landscape) ? Math.Clamp(f.SplitGap, 0, 10) : 0;
         float keysW = fit?.OneHanded is Hand.Left or Hand.Right ? width * Math.Clamp(fit.OneHandedWidth, 0.5f, 1) : width;
         KeysLeft = fit?.OneHanded == Hand.Right ? width - keysW : 0;
@@ -61,10 +73,25 @@ public sealed class Geometry
         Unit = keysW / (maxUnits + gap);
 
         var keys = new List<KeyBox>();
-        float y = 0;
+        float y = 0, windowTop = 0, windowBottom = 0;
+        if (area is not null)
+        {
+            ScrollMax = MathF.Max(0, areaUnits - area.Visible);
+            Scroll = Math.Clamp(scroll, 0, ScrollMax);
+            ScrollRowHeight = height / totalH;
+        }
         for (int r = 0; r < rows.Count; r++)
         {
             float h = height * rows[r].Height / totalH;
+            if (area is not null && r == area.From)
+            {
+                windowTop = y;
+                windowBottom = y + area.Visible * ScrollRowHeight;
+                ScrollWindow = new Rect(0, windowTop, width, windowBottom - windowTop);
+                y -= Scroll * ScrollRowHeight;
+            }
+            if (area is not null && r == area.From + area.Count) y = windowBottom;
+            bool inArea = area?.Contains(r) == true;
             float units = rows[r].Keys.Sum(k => k.Width), mid = units / 2, u = 0;
             bool split = gap == 0; // the gap is placed
             float x = KeysLeft + (keysW - (units + gap) * Unit) / 2;
@@ -74,12 +101,13 @@ public sealed class Geometry
                 float w = k.Width;
                 if (!split && k.Width >= 2 && u < mid && u + k.Width > mid) (w, split) = (w + gap, true);
                 else if (!split && u + k.Width / 2 > mid) (x, split) = (x + gap * Unit, true);
-                if (!k.IsSpacer) keys.Add(new KeyBox(k, new Rect(x, y, w * Unit, h), r));
+                if (!k.IsSpacer && (!inArea || y + h > windowTop && y < windowBottom)) keys.Add(new KeyBox(k, new Rect(x, y, w * Unit, h), r));
                 x += w * Unit;
                 u += k.Width;
             }
             y += h;
         }
+        if (area is not null && area.From + area.Count == rows.Count) y = windowBottom;
         Keys = keys;
 
         var culture = Words.Culture(layout.Language);
@@ -110,8 +138,10 @@ public sealed class Geometry
         if (KeysRight - KeysLeft < Width && (p.X < KeysLeft || p.X >= KeysRight)) return null;
         KeyBox? best = null;
         float bestD = float.MaxValue;
+        bool inWindow = ScrollWindow is { } win && win.Contains(p);
         foreach (var kb in Keys)
         {
+            if (ScrollWindow is not null && Scrolls(kb) != inWindow) continue; // a half-hidden emoji doesn't take touches above or below the window
             if (kb.Rect.Contains(p)) return kb;
             float d = kb.Rect.DistanceTo(p);
             if (d < bestD) (best, bestD) = (kb, d);

@@ -123,6 +123,18 @@ public sealed class Layer
     /// <summary>In JSON a row may also be a string, one plain text key per grapheme: "qwertyuiop".</summary>
     [JsonConverter(typeof(RowListConverter))]
     public List<Row> Rows { get; set; } = [];
+    /// <summary>Rows that scroll under a fixed window, like the emoji pages' grid. Runtime only, never saved.</summary>
+    [JsonIgnore] public ScrollArea? Scroll { get; set; }
+}
+
+/// <summary>
+/// Rows From..From+Count-1 of a layer scroll: they show through a window Visible rows tall (in Row.Height units), and a
+/// finger dragged up or down on them scrolls them. Sections are where each part starts, in row units from From, and
+/// the tab key that jumps to it (Key.ScrollTo) and is highlighted while that part is at the top.
+/// </summary>
+public sealed record ScrollArea(int From, int Count, float Visible, IReadOnlyList<(float At, Key Tab)> Sections)
+{
+    public bool Contains(int row) => row >= From && row < From + Count;
 }
 
 public sealed class Row
@@ -169,6 +181,8 @@ public sealed class Key
     [JsonIgnore] public string? IconName { get; set; }
     /// <summary>No key background until pressed, like Gboard's emoji grid and tabs. Runtime only.</summary>
     [JsonIgnore] public bool Flat { get; set; }
+    /// <summary>On a layer with a ScrollArea: tapping scrolls to this section (an emoji category tab). Runtime only.</summary>
+    [JsonIgnore] public int? ScrollTo { get; set; }
     /// <summary>What a flick-type gesture types: the specific binding, else the fallbacks documented on each field.</summary>
     public KeyAction Resolve(GestureKind kind, FlickDir dir) => kind switch
     {

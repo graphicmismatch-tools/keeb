@@ -44,8 +44,8 @@ public static class Emoji
         ["Objects"] = "emoji_objects", ["Symbols"] = "emoji_symbols", ["Flags"] = "emoji_flags",
     };
 
-    // The recent page of each expanded layout, so KeyboardState can refill it (only the IME's copies have one).
-    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Layer, object> recentPages = [];
+    // The emoji page of each expanded layout, so KeyboardState can refill its recent part (only the IME's copies have one).
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Layer, Page> recentPages = [];
     public static bool IsRecentPage(Layer layer) => recentPages.TryGetValue(layer, out _);
 
     /// <summary>The first emoticons page; its tab on the bottom bar opens it.</summary>
@@ -53,11 +53,11 @@ public static class Emoji
 
     /// <summary>
     /// A copy of the layout whose "emoji" layer is Gboard's emoji panel, drawn by the keyboard: a row of category tabs
-    /// (search, recent, then Unicode's groups, as outline icons; the open one underlined, and tapping it again turns its
-    /// pages), four rows of emoji with skin tones on long-press, and the bottom bar ABC, emoji, GIF, emoticons and
-    /// backspace. The emoticons have pages of their own the same way, starting at <see cref="EmoticonsId"/>. The first
-    /// page keeps the id "emoji", so keys that open it still do, and holds the recent emoji (or <see cref="Favorites"/>).
-    /// Layouts without an "emoji" layer come back as is.
+    /// (search, recent, then Unicode's groups, as outline icons), every category's emoji one after another in a grid
+    /// that scrolls under the tabs (four rows show; drag it, or tap a tab to jump there, and the tab of the category in
+    /// view is underlined), skin tones on long-press, and the bottom bar ABC, emoji, GIF, emoticons and backspace. The
+    /// emoticons are a scrolling page of their own the same way, <see cref="EmoticonsId"/>. The emoji page starts with
+    /// the recent emoji (or <see cref="Favorites"/>). Layouts without an "emoji" layer come back as is.
     /// </summary>
     public static Layout Expand(Layout layout, Func<string, bool>? canDraw = null, IReadOnlyList<string>? recent = null)
     {
@@ -66,51 +66,65 @@ public static class Emoji
         var baseId = copy.Layers[0].Id;
         var tones = All.Where(e => e.Tones.Length > 0).DistinctBy(e => e.Text).ToDictionary(e => e.Text, e => e.Tones.Where(t => canDraw?.Invoke(t) != false).ToArray());
 
-        var emoji = new List<Group> { new("Recent", "schedule", null, PerRow, [RecentOrFavorites(recent, canDraw)]) };
+        var emoji = new List<Group> { new("Recent", "schedule", null, PerRow, RecentOrFavorites(recent, canDraw)) };
         emoji.AddRange(All.Where(e => canDraw?.Invoke(e.Text) != false).GroupBy(e => e.Group)
-            .Select(g => new Group(g.Key, GroupIcons.GetValueOrDefault(g.Key, "mood"), null, PerRow, [.. g.Select(e => e.Text).Chunk(PerRow * RowsPerPage)])));
-        var emoticons = Emoticons.Select(e => new Group(e.Name, null, e.Tab, e.PerRow, [.. e.Faces.Chunk(e.PerRow * RowsPerPage)])).ToList();
+            .Select(g => new Group(g.Key, GroupIcons.GetValueOrDefault(g.Key, "mood"), null, PerRow, [.. g.Select(e => e.Text)])));
+        var emoticons = Emoticons.Select(e => new Group(e.Name, null, e.Tab, e.PerRow, e.Faces)).ToList();
 
-        string EmojiId(int g, int p) => g == 0 && p == 0 ? "emoji" : $"emoji-{g}-{p}";
-        string EmoticonId(int g, int p) => g == 0 && p == 0 ? EmoticonsId : $"{EmoticonsId}-{g}-{p}";
-
-        var pages = new List<Layer>();
-        pages.AddRange(Pages(emoji, EmojiId, Mode.Emoji, search: true, baseId, tones));
-        pages.AddRange(Pages(emoticons, EmoticonId, Mode.Emoticons, search: false, baseId, tones));
-        recentPages.AddOrUpdate(pages[0], tones);
+        var emojiPage = new Page(emoji, tones, search: true, Bottom(baseId, Mode.Emoji));
+        var emojiLayer = new Layer { Id = "emoji" };
+        emojiPage.Build(emojiLayer);
+        var emoticonLayer = new Layer { Id = EmoticonsId };
+        new Page(emoticons, tones, search: false, Bottom(baseId, Mode.Emoticons)).Build(emoticonLayer);
+        recentPages.AddOrUpdate(emojiLayer, emojiPage);
         int at = copy.Layers.FindIndex(l => l.Id == "emoji");
         copy.Layers.RemoveAt(at);
-        copy.Layers.InsertRange(at, pages);
+        copy.Layers.InsertRange(at, [emojiLayer, emoticonLayer]);
         copy.Landscape?.RemoveAll(l => l.Id == "emoji"); // the pages serve both orientations
         return copy;
     }
 
-    sealed record Group(string Name, string? Icon, string? Tab, int PerRow, List<string[]> Pages);
+    sealed record Group(string Name, string? Icon, string? Tab, int PerRow, string[] Items);
     enum Mode { Emoji, Emoticons }
 
-    static IEnumerable<Layer> Pages(List<Group> groups, Func<int, int, string> id, Mode mode, bool search, string baseId, Dictionary<string, string[]> tones)
+    /// <summary>One scrolling page: its tabs, each group's rows one after another, and the bottom bar.</summary>
+    sealed class Page(List<Group> groups, Dictionary<string, string[]> tones, bool search, Row bottom)
     {
-        for (int g = 0; g < groups.Count; g++)
-            for (int p = 0; p < groups[g].Pages.Count; p++)
+        public void Build(Layer layer)
+        {
+            var tabs = new Row { Height = TabHeight, Keys = [] };
+            if (search) tabs.Keys.Add(new Key { Label = "Search emoji", IconName = "search", Tap = new UtilAction(Util.EmojiSearch), Flat = true });
+            var rows = new List<Row> { tabs };
+            var sections = new List<(float, Key)>();
+            for (int g = 0; g < groups.Count; g++)
             {
-                var tabs = new Row { Height = TabHeight, Keys = [] };
-                if (search) tabs.Keys.Add(new Key { Label = "Search emoji", IconName = "search", Tap = new UtilAction(Util.EmojiSearch), Flat = true });
-                for (int h = 0; h < groups.Count; h++)
-                    tabs.Keys.Add(new Key
-                    {
-                        Label = groups[h].Icon is null ? groups[h].Tab : groups[h].Name, // an icon tab's label is what TalkBack says
-                        IconName = groups[h].Icon,
-                        // The open tab turns its group's pages; the others open their first page.
-                        Tap = new LayerAction(LayerMode.TO, h == g ? id(g, (p + 1) % groups[g].Pages.Count) : id(h, 0)),
-                        Highlight = h == g,
-                        Flat = true,
-                    });
-                foreach (var t in tabs.Keys) t.Width = (float)PerRow / tabs.Keys.Count;
-                var rows = Grid(groups[g].Pages[p], groups[g].PerRow, tones);
-                rows.Insert(0, tabs);
-                rows.Add(Bottom(baseId, mode));
-                yield return new Layer { Id = id(g, p), Rows = rows };
+                var tab = new Key
+                {
+                    Label = groups[g].Icon is null ? groups[g].Tab : groups[g].Name, // an icon tab's label is what TalkBack says
+                    IconName = groups[g].Icon,
+                    Tap = new NoneAction(),
+                    ScrollTo = g,
+                    Highlight = g == 0,
+                    Flat = true,
+                };
+                tabs.Keys.Add(tab);
+                sections.Add((rows.Count - 1, tab));
+                rows.AddRange(Grid(groups[g].Items, groups[g].PerRow, tones));
             }
+            foreach (var t in tabs.Keys) t.Width = (float)PerRow / tabs.Keys.Count;
+            while (rows.Count - 1 < RowsPerPage) rows.Add(new Row { Keys = [] });
+            int count = rows.Count - 1;
+            rows.Add(bottom);
+            layer.Rows = rows;
+            layer.Scroll = new ScrollArea(1, count, RowsPerPage, sections);
+        }
+
+        /// <summary>New recent emoji at the top of the page.</summary>
+        public void Refill(Layer layer, IReadOnlyList<string> recent)
+        {
+            groups[0] = groups[0] with { Items = [.. recent.Take(RecentLimit)] };
+            Build(layer);
+        }
     }
 
     static string[] RecentOrFavorites(IReadOnlyList<string>? recent, Func<string, bool>? canDraw) =>
@@ -119,10 +133,7 @@ public static class Emoji
     /// <summary>The tab row's height, against 1 for a row of emoji.</summary>
     public const float TabHeight = 0.75f;
 
-    /// <summary>
-    /// RowsPerPage rows of emoji, perRow to a row, each key 1/perRow of the page wide (kaomoji are 3 to a row, 3 keys
-    /// wide each); short pages are padded with empty rows so every page's keys are the same size.
-    /// </summary>
+    /// <summary>Rows of emoji, perRow to a row, each key 1/perRow of the page wide (kaomoji are 3 to a row, 3 keys wide each).</summary>
     static List<Row> Grid(IEnumerable<string> texts, int perRow, Dictionary<string, string[]> tones)
     {
         List<Row> rows = [.. texts.Chunk(perRow).Select(chunk => new Row
@@ -136,7 +147,6 @@ public static class Emoji
                 Flat = true,
             })],
         })];
-        while (rows.Count < RowsPerPage) rows.Add(new Row { Keys = [] });
         return rows;
     }
 
@@ -153,11 +163,11 @@ public static class Emoji
         ],
     };
 
-    /// <summary>Puts the recent emoji on an expanded layout's recent page, keeping its tabs and bottom row.</summary>
+    /// <summary>Puts the recent emoji at the top of an expanded layout's emoji page, keeping everything else.</summary>
     public static void FillRecent(Layer page, IReadOnlyList<string> recent)
     {
-        if (!recentPages.TryGetValue(page, out var t) || recent.Count == 0) return;
-        page.Rows = [page.Rows[0], .. Grid(recent.Take(RecentLimit), PerRow, (Dictionary<string, string[]>)t), page.Rows[^1]];
+        if (!recentPages.TryGetValue(page, out var p) || recent.Count == 0) return;
+        p.Refill(page, recent);
     }
 
     /// <summary>Emoji whose name has a word starting with each word of the query: "red heart", "cat fa" 🐱.</summary>

@@ -55,9 +55,25 @@ public sealed class KeyboardDrawable : IDrawable
         canvas.FillRectangle(0, 0, geo.Width, geo.Height);
         if (geo.Layout.Font is { } font) canvas.Font = new Font(font);
 
-        var pressed = Pointers?.Values.Where(p => !p.Swiping).Select(p => p.Box.Key).ToHashSet() ?? [];
+        var pressed = Pointers?.Values.Where(p => !p.Swiping && !p.Scrolling).Select(p => p.Box.Key).ToHashSet() ?? [];
         foreach (var kb in geo.Keys)
-            DrawKey(canvas, theme, kb.Key, kb.Rect, pressed.Contains(kb.Key));
+            if (!geo.Scrolls(kb)) DrawKey(canvas, theme, kb.Key, kb.Rect, pressed.Contains(kb.Key));
+        if (geo.ScrollWindow is { } win)
+        {
+            // The scrolling rows, clipped to their window, and a thin bar showing where in them the window is.
+            canvas.SaveState();
+            canvas.ClipRectangle(win.X, win.Y, win.W, win.H);
+            foreach (var kb in geo.Keys)
+                if (geo.Scrolls(kb)) DrawKey(canvas, theme, kb.Key, kb.Rect, pressed.Contains(kb.Key));
+            canvas.RestoreState();
+            if (geo.ScrollMax > 0 && geo.Layer.Scroll is { } area)
+            {
+                float total = area.Visible + geo.ScrollMax, barH = MathF.Max(win.H * area.Visible / total, 12);
+                float barY = win.Y + (win.H - barH) * (geo.Scroll / geo.ScrollMax);
+                canvas.FillColor = C(theme.HintText).WithAlpha(0.35f);
+                canvas.FillRoundedRectangle(win.X + win.W - 4, barY, 3, barH, 1.5f);
+            }
+        }
 
         if (Dragging is { } drag)
         {
@@ -77,6 +93,7 @@ public sealed class KeyboardDrawable : IDrawable
         if (Pointers is null) return;
         foreach (var p in Pointers.Values)
         {
+            if (p.Scrolling) continue;
             if (p.Swiping) DrawTrail(canvas, theme, p.Path);
             else if (p.PopupOpen) DrawPopup(canvas, theme, geo, p);
             else if (KeyPreview) DrawPreview(canvas, theme, p);

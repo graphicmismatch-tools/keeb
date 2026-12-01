@@ -30,6 +30,8 @@ public sealed record Enter : Effect;
 public sealed record ShowLayout(int LayoutIndex, string LayerId) : Effect;
 /// <summary>Labels changed (shift, modifiers): redraw.</summary>
 public sealed record Redraw : Effect;
+/// <summary>The visible layer's scrolling rows moved (KeyboardState.Scroll): rebuild the Geometry and redraw.</summary>
+public sealed record Scrolled : Effect;
 /// <summary>
 /// The suggestion strip. Highlight is the autocorrect candidate, or -1. Clips: recent copies, which can be many and long;
 /// the first Pinned of them are pinned.
@@ -241,6 +243,11 @@ public sealed class KeyboardState
                 if (selecting && key.Tap is SpaceAction) { selecting = false; if (Shift && !Caps) { Shift = false; fx.Add(new Redraw()); } }
                 Release(g, new NoneAction());
                 break;
+            case GestureKind.Scroll:
+                ScrollRows(-g.Delta / (geometry?.ScrollRowHeight ?? 1));
+                if (g.Final) Release(g, new NoneAction()); // a whole scroll at once (TalkBack's scroll action)
+                break;
+            case GestureKind.Tap when key.ScrollTo is { } section: ScrollToSection(section); Release(g, new NoneAction()); break;
             case GestureKind.Tap: Release(g, ForField(key.Tap)); break;
             case GestureKind.LongPress:
                 var popup = Layout.LongPressFor(key);
@@ -255,6 +262,54 @@ public sealed class KeyboardState
                 break;
         }
         return fx;
+    }
+
+    // ---- Scrolling rows (the emoji grid) ----
+
+    /// <summary>How far the visible layer's ScrollArea is scrolled, in rows. Back to the top whenever the layer changes.</summary>
+    public float Scroll { get; private set; }
+
+    /// <summary>
+    /// Scrolls by finger travel in Geometry units (down is positive, as the content follows the finger), for flings.
+    /// Returns no effects once it can't go further, so a fling knows to stop.
+    /// </summary>
+    public List<Effect> ScrollBy(float delta)
+    {
+        fx = [];
+        ScrollRows(-delta / (geometry?.ScrollRowHeight ?? 1));
+        return fx;
+    }
+
+    void ScrollRows(float rows)
+    {
+        if (Layer.Scroll is not { } area) return;
+        float max = MathF.Max(0, Layer.Rows.Skip(area.From).Take(area.Count).Sum(r => r.Height) - area.Visible);
+        float to = Math.Clamp(Scroll + rows, 0, max);
+        if (to == Scroll) return;
+        Scroll = to;
+        MarkSection(area);
+        fx.Add(new Scrolled());
+    }
+
+    void ScrollToSection(int section)
+    {
+        if (Layer.Scroll is not { } area || section < 0 || section >= area.Sections.Count) return;
+        ScrollRows(area.Sections[section].At - Scroll);
+        MarkSection(area, section); // the last sections can't reach the top: still mark the tapped one
+        fx.Add(new Redraw());
+    }
+
+    /// <summary>Highlights the tab of the section at the top of the window.</summary>
+    void MarkSection(ScrollArea area)
+    {
+        int top = 0;
+        for (int i = 0; i < area.Sections.Count; i++) if (area.Sections[i].At <= Scroll + 0.5f) top = i;
+        MarkSection(area, top);
+    }
+
+    static void MarkSection(ScrollArea area, int section)
+    {
+        for (int i = 0; i < area.Sections.Count; i++) area.Sections[i].Tab.Highlight = i == section;
     }
 
     /// <summary>Runs one action as if its key was tapped.</summary>
@@ -1118,6 +1173,8 @@ public sealed class KeyboardState
         if (Layer.Id == shownLayer) return;
         if (recentStale && Layer.Id == "emoji" && Emoji.IsRecentPage(Layer)) { Emoji.FillRecent(Layer, settings.RecentEmoji); recentStale = false; }
         shownLayer = Layer.Id;
+        Scroll = 0;
+        if (Layer.Scroll is { } area) MarkSection(area);
         fx.Add(new ShowLayout(LayoutIndex, shownLayer));
     }
 

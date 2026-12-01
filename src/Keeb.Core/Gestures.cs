@@ -21,8 +21,10 @@ public enum GestureKind
     SpaceTrackpad,
     /// <summary>Steps is how many words to delete.</summary>
     BackspaceDrag,
-    /// <summary>Finger up with nothing left to do (after a trackpad drag or key repeat).</summary>
+    /// <summary>Finger up with nothing left to do (after a trackpad drag, key repeat or scroll; Velocity for a fling).</summary>
     Release,
+    /// <summary>A drag up or down on a scrolling area (the emoji grid). Delta is the travel since the last event. Not final.</summary>
+    Scroll,
 }
 
 public sealed record Gesture(GestureKind Kind, int Pointer, Key Key, long Ms)
@@ -31,6 +33,10 @@ public sealed record Gesture(GestureKind Kind, int Pointer, Key Key, long Ms)
     public int Choice { get; init; }
     public int Steps { get; init; }
     public IReadOnlyList<Point> Path { get; init; } = [];
+    /// <summary>Scroll: vertical travel since the last event (down is positive).</summary>
+    public float Delta { get; init; }
+    /// <summary>Release after a scroll: the finger's vertical speed as it lifted, in units per ms, for a fling.</summary>
+    public float Velocity { get; init; }
     /// <summary>True for the one event that ends a pointer (everything except Press, Popup, SpaceTrackpad, repeat Taps).</summary>
     public bool Final { get; init; }
 }
@@ -57,8 +63,10 @@ public sealed class Gestures(Geometry geometry, Settings settings)
     public int RepeatMs => Settings.RepeatMs;
     /// <summary>Travel per cursor step on the space bar, and per word on the backspace drag.</summary>
     public float TrackpadStep => Geometry.Unit * Settings.TrackpadStep;
+    /// <summary>Vertical travel on a scrolling area that makes a touch a scroll rather than a tap: a third of a row.</summary>
+    public float ScrollSlop => Geometry.ScrollRowHeight / 3;
 
-    internal enum Mode { Pending, Popup, Repeat, Trackpad, BackspaceDrag, Swipe }
+    internal enum Mode { Pending, Popup, Repeat, Trackpad, BackspaceDrag, Swipe, Scroll }
 
     public sealed class Pointer
     {
@@ -72,11 +80,15 @@ public sealed class Gestures(Geometry geometry, Settings settings)
         public int Choice { get; internal set; }
         public bool PopupOpen => mode == Mode.Popup;
         public bool Swiping => mode == Mode.Swipe;
+        /// <summary>Dragging a scrolling area: the key it started on isn't pressed.</summary>
+        public bool Scrolling => mode == Mode.Scroll;
         /// <summary>On a flick key, what lifting the finger now would be (for the key preview); null = a tap.</summary>
         public (GestureKind Kind, FlickDir Dir)? Flick { get; internal set; }
         internal Mode mode;
         internal float anchorX;
         internal long nextRepeat;
+        internal float lastY;
+        internal readonly Queue<(long Ms, float Y)> recent = new();
     }
 
     readonly Dictionary<int, Pointer> pointers = [];
@@ -94,6 +106,7 @@ public sealed class Gestures(Geometry geometry, Settings settings)
         if (Geometry.HitTest(p) is not { } box) return [];
         var ptr = new Pointer { Box = box, Start = p, DownMs = ms, Current = p };
         ptr.Path.Add(p);
+        ptr.recent.Enqueue((ms, y));
         pointers[id] = ptr;
         return [new(GestureKind.Press, id, box.Key, ms)];
     }
@@ -107,9 +120,19 @@ public sealed class Gestures(Geometry geometry, Settings settings)
         var d = p - ptr.Start;
         if (d.Length > ptr.MaxDist) (ptr.MaxDist, ptr.MaxPoint) = (d.Length, p);
         var key = ptr.Box.Key;
+        ptr.recent.Enqueue((ms, y));
+        while (ptr.recent.Count > 2 && ms - ptr.recent.Peek().Ms > 80) ptr.recent.Dequeue();
 
         switch (ptr.mode)
         {
+            case Mode.Scroll:
+                float dy = y - ptr.lastY;
+                ptr.lastY = y;
+                return dy == 0 ? [] : [new(GestureKind.Scroll, id, key, ms) { Delta = dy }];
+            case Mode.Pending when Geometry.Scrolls(ptr.Box) && MathF.Abs(d.Y) >= ScrollSlop && MathF.Abs(d.Y) > MathF.Abs(d.X):
+                ptr.mode = Mode.Scroll;
+                ptr.lastY = y;
+                return [new(GestureKind.Scroll, id, key, ms) { Delta = d.Y }];
             case Mode.Popup:
                 ptr.Choice = Geometry.PopupChoice(ptr.Box, Geometry.Layout.LongPressFor(key).Count, x);
                 break;
@@ -158,6 +181,15 @@ public sealed class Gestures(Geometry geometry, Settings settings)
         Gesture G(GestureKind kind) => new(kind, id, key, ms) { Final = true };
 
         if (ptr.mode == Mode.Swipe) { ptr.Path.Add(p); return [G(GestureKind.Swipe) with { Path = ptr.Path }]; }
+        if (ptr.mode == Mode.Scroll)
+        {
+            var events = new List<Gesture>();
+            if (y != ptr.lastY) events.Add(new(GestureKind.Scroll, id, key, ms) { Delta = y - ptr.lastY });
+            var (t0, y0) = ptr.recent.Peek();
+            float v = ms - t0 >= 10 && ms - ptr.recent.Last().Ms < 60 ? (y - y0) / (ms - t0) : 0; // a finger that stopped before lifting doesn't fling
+            events.Add(G(GestureKind.Release) with { Velocity = v });
+            return events;
+        }
         if (ptr.mode is Mode.Trackpad or Mode.Repeat) return [G(GestureKind.Release)];
         if (ptr.mode == Mode.BackspaceDrag)
             return [G(GestureKind.BackspaceDrag) with { Steps = Math.Max(1, Steps(-d.X)) }];

@@ -446,26 +446,32 @@ public class KeyboardStateTests
         var expanded = Emoji.Expand(qwerty);
         Assert.NotSame(qwerty, expanded);
         Assert.Equal(before, qwerty.Find("emoji")!.Rows.Sum(r => r.Keys.Count)); // the original is untouched
-        var first = expanded.Find("emoji")!; // the recent page, favorites until something's typed
+        var first = expanded.Find("emoji")!; // recent (favorites until something's typed), then every category, scrolling
         Assert.Equal(Emoji.Favorites[0], ((TextAction)first.Rows[1].Keys[0].Tap).Text); // row 0 is the tabs
         Assert.True(Emoji.IsRecentPage(first));
-        Assert.Equal("😀", ((TextAction)expanded.Layers.First(l => l.Id.StartsWith("emoji-1")).Rows[1].Keys[0].Tap).Text);
-        var panel = expanded.Layers.Where(l => l.Id.StartsWith("emoji") || l.Id.StartsWith(Emoji.EmoticonsId)).ToList();
-        Assert.Contains(panel, l => l.Id == Emoji.EmoticonsId);
+        var smileys = first.Scroll!.Sections[1];
+        Assert.Equal("😀", ((TextAction)first.Rows[first.Scroll.From + (int)smileys.At].Keys[0].Tap).Text);
+        var panel = new[] { first, expanded.Find(Emoji.EmoticonsId)! };
+        Assert.DoesNotContain(expanded.Layers, l => l.Id.StartsWith("emoji-") || l.Id.StartsWith(Emoji.EmoticonsId + "-")); // one page each, no more
         Assert.All(panel, l =>
         {
-            Assert.Equal(Emoji.RowsPerPage + 2, l.Rows.Count); // tabs, the same number of emoji rows on every page, bottom
+            var area = l.Scroll!;
+            Assert.Equal((1, l.Rows.Count - 2, (float)Emoji.RowsPerPage), (area.From, area.Count, area.Visible)); // everything between tabs and bottom scrolls, four rows show
             Assert.Equal(Emoji.PerRow, l.Rows[^1].Keys.Sum(k => k.Width), 3); // the bottom row spans the page
             Assert.Equal(Emoji.PerRow, l.Rows[0].Keys.Sum(k => k.Width), 3); // and so do the tabs
-            Assert.Single(l.Rows[0].Keys, k => k.Highlight); // the open tab
-            Assert.All(l.Rows.Skip(1).SkipLast(1), r => Assert.True(r.Keys.Count == 0 || Math.Abs(r.Keys.Sum(k => k.Width) - Emoji.PerRow) < 0.01 || r == l.Rows.Skip(1).SkipLast(1).Last(x => x.Keys.Count > 0)));
+            Assert.Single(l.Rows[0].Keys, k => k.Highlight); // the first section's tab
+            Assert.Equal(area.Sections.Select(x => x.Tab), l.Rows[0].Keys.Where(k => k.ScrollTo is not null));
+            Assert.Equal(area.Sections.Select(x => x.At).Order(), area.Sections.Select(x => x.At)); // in order
+            // Full rows, except the last of each section.
+            var lastRows = area.Sections.Select(x => (int)x.At - 1).Skip(1).Append(area.Count - 1).Select(i => l.Rows[area.From + i]).ToHashSet();
+            Assert.All(l.Rows.Skip(1).SkipLast(1), r => Assert.True(lastRows.Contains(r) || Math.Abs(r.Keys.Sum(k => k.Width) - Emoji.PerRow) < 0.01));
             // Gboard's bar: ABC, emoji, GIF, emoticons (the open one underlined), backspace.
             Assert.Contains(l.Rows[^1].Keys, k => k.Tap is UtilAction { Util: Util.Gifs });
             Assert.Contains(l.Rows[^1].Keys, k => k.Tap is LayerAction { Target: Emoji.EmoticonsId });
             Assert.Single(l.Rows[^1].Keys, k => k.Highlight);
             Assert.All(l.Rows.Skip(1).SkipLast(1).SelectMany(r => r.Keys), k => Assert.True(k.Flat)); // a bare grid, like Gboard's
-            if (l.Id.StartsWith("emoji")) Assert.Contains(l.Rows[0].Keys, k => k.Tap is UtilAction { Util: Util.EmojiSearch } && k.IconName == "search");
         });
+        Assert.Contains(first.Rows[0].Keys, k => k.Tap is UtilAction { Util: Util.EmojiSearch } && k.IconName == "search");
         Assert.Equal("sentiment_satisfied", first.Rows[0].Keys.First(k => k.Label == "Smileys & Emotion").IconName); // outline category icons
         var all = panel.SelectMany(l => l.Rows.Skip(1).SkipLast(1)).SelectMany(r => r.Keys).ToList();
         Assert.Equal(Emoji.All.Count + Emoji.Favorites.Length + Emoji.Emoticons.Sum(e => e.Faces.Length), all.Count);
@@ -474,9 +480,9 @@ public class KeyboardStateTests
         // Every page link goes to a page that exists.
         Assert.All(expanded.Layers.SelectMany(l => l.Rows).SelectMany(r => r.Keys).Select(k => k.Tap).OfType<LayerAction>(),
             a => Assert.NotNull(expanded.Find(a.Target)));
-        Assert.DoesNotContain(Emoji.Expand(qwerty, e => e != "😀").Layers.First(l => l.Id.StartsWith("emoji-1")).Rows[1].Keys, k => k.Tap is TextAction { Text: "😀" });
+        Assert.DoesNotContain(Emoji.Expand(qwerty, e => e != "😀").Find("emoji")!.Rows.SelectMany(r => r.Keys), k => k.Tap is TextAction { Text: "😀" });
         Assert.All(expanded.Find(Emoji.EmoticonsId)!.Rows[1].Keys, k => Assert.Equal(1.8f, k.Width, 3)); // classic: five to a row
-        var kaomoji = panel.Last().Rows[1].Keys;
+        var kaomoji = panel[1].Rows[^2].Keys;
         Assert.All(kaomoji, k => Assert.Equal(3, k.Width)); // the longer faces: three to a row, a third of the page each
     }
 
