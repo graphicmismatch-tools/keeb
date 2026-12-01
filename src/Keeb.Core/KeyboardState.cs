@@ -611,9 +611,9 @@ public sealed class KeyboardState
         CapsLockAction => "⇪",
         BackspaceAction => "⌫",
         EnterAction => "⏎",
-        SpaceAction => Incognito ? "🕶 " + Layout.Name : Layout.Name, // like Gboard: the space bar says which layout is active
+        SpaceAction => Incognito ? Layout.Name + " · incognito" : Layout.Name, // like Gboard: the space bar says which layout is active
         LayerAction l => l.Target,
-        NextLayoutAction => "🌐",
+        NextLayoutAction => "Lang",
         ToggleFeatureAction f => f.Feature.ToString(),
         ModifierAction m => m.Modifier.ToString(),
         KeyCodeAction k => k.Code switch
@@ -669,9 +669,9 @@ public sealed class KeyboardState
     {
         Util.SelectAll => "All", Util.PastePlain => "Paste txt", Util.WordLeft => "⇤ word", Util.WordRight => "word ⇥",
         Util.DeleteWord => "⌫ word", Util.DeleteWordForward => "word ⌦", Util.CapsWord => "Caps word", Util.ToggleCase => "Aa",
-        Util.Repeat => "Repeat", Util.MacroRecord => "Rec", Util.MacroPlay => "Play", Util.MediaPlayPause => "⏯",
-        Util.MediaNext => "⏭", Util.MediaPrevious => "⏮", Util.VolumeUp => "Vol+", Util.VolumeDown => "Vol−", Util.VolumeMute => "Mute",
-        Util.EmojiSearch => "🔍", Util.Gifs => "GIF", Util.HideKeyboard => "Hide", Util.SwitchKeyboard => "IME", Util.OpenSettings => "Settings", Util.Clipboard => "Clips", Util.Incognito => "🕶", Util.OneHanded => "✋",
+        Util.Repeat => "Repeat", Util.MacroRecord => "Rec", Util.MacroPlay => "Play", Util.MediaPlayPause => "Play/Pause",
+        Util.MediaNext => "Next", Util.MediaPrevious => "Prev", Util.VolumeUp => "Vol+", Util.VolumeDown => "Vol−", Util.VolumeMute => "Mute",
+        Util.EmojiSearch => "Search", Util.Gifs => "GIF", Util.HideKeyboard => "Hide", Util.SwitchKeyboard => "IME", Util.OpenSettings => "Settings", Util.Clipboard => "Clips", Util.Incognito => "Incognito", Util.OneHanded => "One hand",
         _ => u.ToString(),
     };
 

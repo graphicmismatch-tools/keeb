@@ -239,14 +239,19 @@ public sealed partial class KeebService
         {
             // With a folder tab too there's no room for the pill: a search button instead.
             bool compact = folder is not null && string.IsNullOrEmpty(query);
-            var search = Label(compact ? "🔍" : "🔍  " + (string.IsNullOrEmpty(query) ? "Search GIPHY" : query), 15, string.IsNullOrEmpty(query) ? theme.HintText : theme.Text);
-            search.Background = Rounded(theme.Key, 18);
-            search.Gravity = compact ? GravityFlags.Center : GravityFlags.CenterVertical;
-            search.ContentDescription = "Search GIPHY";
-            search.SetPadding(Dp(compact ? 0 : 14), 0, Dp(compact ? 0 : 14), 0);
-            search.SetSingleLine(true);
-            search.Click += (_, _) => { ClosePanel(); Apply(kb.StartGifSearch(query ?? "")); };
-            top.AddView(search, compact ? new LinearLayout.LayoutParams(Dp(44), Dp(36)) { LeftMargin = Dp(8) } : new LinearLayout.LayoutParams(0, Dp(36), 1) { LeftMargin = Dp(8) });
+            void StartSearch() { ClosePanel(); Apply(kb.StartGifSearch(query ?? "")); }
+            if (compact)
+                top.AddView(IconButton("search", "Search GIPHY", StartSearch), new LinearLayout.LayoutParams(Dp(44), Dp(36)) { LeftMargin = Dp(8) });
+            else
+            {
+                var search = Label(string.IsNullOrEmpty(query) ? "Search GIPHY" : query, 15, string.IsNullOrEmpty(query) ? theme.HintText : theme.Text);
+                search.Background = Rounded(theme.Key, 18);
+                search.ContentDescription = "Search GIPHY";
+                search.SetPadding(Dp(14), 0, Dp(14), 0);
+                search.SetSingleLine(true);
+                search.Click += (_, _) => StartSearch();
+                top.AddView(search, new LinearLayout.LayoutParams(0, Dp(36), 1) { LeftMargin = Dp(8) });
+            }
         }
         root.AddView(top);
 

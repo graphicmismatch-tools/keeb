@@ -22,7 +22,7 @@
               "tap": {"type": "nextLayout"},
               "width": 1.5
             },
-            {"label": "☺", "tap": {"type": "layer", "mode": "TO", "target": "emoji"}},
+            {"tap": {"type": "layer", "mode": "TO", "target": "emoji"}},
             ",",
             {"width": 4, "tap": {"type": "space"}},
             ".",

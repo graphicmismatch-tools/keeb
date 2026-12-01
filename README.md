@@ -4,7 +4,7 @@
 
 An on-screen keyboard where the keyboard itself is data, in the spirit of QMK/VIA. Every key, layer, gesture, flick angle, theme and input method is set in a layout file, and you can edit it all visually on the phone. Typing, suggestions and learning happen entirely on the device. The only thing that can go online is GIF search on GIPHY, which is off until you turn it on.
 
-- **Typing styles.** Gboard-style keys with long-press popups (qwerty follows Gboard's arrangement: digits on the top row's long-press, symbols on the others, `?123 , 🌐 space . ⏎` along the bottom in every language, and Gboard's two symbol pages; **qwerty-numbers** adds a number row), flick keys in the Thumbkey/MessagEase/Japanese 12-key style, and swipe typing.
+- **Typing styles.** Gboard-style keys with long-press popups (qwerty follows Gboard's arrangement: digits on the top row's long-press, symbols on the others, `?123`, comma, globe, space, period, enter along the bottom in every language, and Gboard's two symbol pages; **qwerty-numbers** adds a number row), flick keys in the Thumbkey/MessagEase/Japanese 12-key style, and swipe typing.
 - **Suggestions.** A suggestion row with autocomplete, autocorrect and next-word predictions (bundled word pairs for 25 languages, English included). Backspace right after an autocorrect undoes it, **Autocorrect strength** (Mild, Normal, Strong) sets how sure it must be, **Never correct** lists words it leaves alone, and new words and word pairs are learned: a word keeb doesn't know once you've typed it twice (undoing its autocorrect, or tapping it in the suggestion row, counts at once), so a typo made once is never suggested back (up to 4,000 new words and 30,000 pairs; the least used go first, so a typo typed once doesn't stay forever and typing doesn't slow down with age). Text shortcuts (**Settings → Dictionaries → Text shortcuts**) offer a phrase for what you type, like "brb" → "be right back". A phrase can hold `{date}`, `{time}`, `{clipboard}` (your newest copy) and `{cursor}` (where the cursor lands), e.g. "sig" → `Best,{cursor}\n— R`; the same placeholders work in the text of a macro (`@macro:{date}|@enter`), and `{{` types a `{`. Tap at the end of a word, or slide the space bar cursor there, to get its suggestions back and fix it. Long-press a suggestion to forget a word keeb learned by mistake, or remove words under **Settings → Dictionaries → Learned words**.
 - **Sentences.** Capitals at the start of a sentence, wherever the text field asks for them. Double space types ". ", and punctuation after a picked suggestion goes before its space.
 - **QMK behaviors.** Layers (MO/TG/TO/OSL), mod-tap, layer-tap, tap-dance, combos, leader sequences, key overrides, auto shift, macros, Ctrl/Alt/Meta, arrow keys and F-keys.
@@ -59,7 +59,7 @@ dotnet publish src/Keeb.App -f net10.0-android -c Release -p:AndroidPackageForma
 
 Use the Release build. A Debug build installed with plain `adb install` leaves out the app's assemblies, so it won't start.
 
-To start using it, open the **keeb** app and tap **Enable keeb in system settings**. Then tap **Switch keyboard**, and choose which layouts the 🌐 key cycles through: **Layouts** lists them by language (your own layouts too, by their `language`), tap a language for its layouts, and the line on top shows the 🌐 order.
+To start using it, open the **keeb** app and tap **Enable keeb in system settings**. Then tap **Switch keyboard**, and choose which layouts the globe key cycles through: **Layouts** lists them by language (your own layouts too, by their `language`), tap a language for its layouts, and the line on top shows the 🌐 order.
 
 ## Publishing on Google Play
 
@@ -163,7 +163,7 @@ Action types are `text`, `keycode`, `shift`, `capslock`, `backspace`, `enter`, `
 | Write | Means |
 |---|---|
 | `a`, `ß`, `@@x` | type that text (`@@` types a literal `@`) |
-| `@shift` `@caps` `@bksp` `@enter` `@space` `@next` | the special keys; `@next` is the 🌐 key |
+| `@shift` `@caps` `@bksp` `@enter` `@space` `@next` | the special keys; `@next` is the globe key |
 | `@mo:nav` `@tg:sym` `@to:base` `@osl:sym` | switch layers, with QMK meanings |
 | `@key:Left` `@key:Tab` `@key:F5` | send a key |
 | `@mod:Ctrl` | one-shot modifier |
@@ -172,7 +172,7 @@ Action types are `text`, `keycode`, `shift`, `capslock`, `backspace`, `enter`, `
 | `@hex` `@leader` `@convert` `@kana` `@none` | Unicode hex entry, leader key, kanji/hanzi convert, the ゛゜小 key, nothing |
 | `@cut` `@copy` `@paste` `@pasteplain` `@selectall` `@undo` `@redo` `@find` | editing (QMK `KC_CUT`, `KC_COPY`, `KC_PSTE`, `KC_UNDO`, `KC_AGIN`, `KC_FIND`) |
 | `@clipboard` | the clipboard panel, like Gboard's: pinned copies and your last 20 (kept in memory for an hour) as tiles. Tap to paste; long-press to pin or delete; a switch turns history on or off |
-| `@incognito` | nothing is learned and no copies are kept until you tap it again or the keyboard restarts; the space bar shows 🕶 |
+| `@incognito` | nothing is learned and no copies are kept until you tap it again or the keyboard restarts; the space bar says "incognito" |
 | `@gifs` | the GIF panel: your own GIFs, your GIF folder, and GIPHY search once it's turned on |
 | `@emojisearch` | search emoji by name: the letters type into the search, matches show in the suggestion row; backspace on an empty search, or any other key, ends it |
 | `@onehanded` | cycle one-handed mode: off → left → right (saved, like the setting) |

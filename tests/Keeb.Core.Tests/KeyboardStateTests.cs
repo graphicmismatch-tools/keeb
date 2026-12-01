@@ -618,7 +618,7 @@ public class KeyboardStateTests
         var dict = Dictionary.Parse("hello\t10\n", "en");
         var kb = new KeyboardState([Layered], new Settings(), _ => dict, _ => null);
         kb.Do(new UtilAction(Util.Incognito));
-        Assert.StartsWith("🕶", kb.LabelFor(new SpaceAction()));
+        Assert.EndsWith("incognito", kb.LabelFor(new SpaceAction()));
         foreach (var c in "zorblax") kb.Do(new TextAction(c.ToString()));
         kb.Do(new SpaceAction());
         kb.AddClip("secret", 0);

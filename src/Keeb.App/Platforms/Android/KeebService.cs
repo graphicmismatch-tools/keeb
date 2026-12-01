@@ -685,7 +685,7 @@ public sealed partial class KeebService : InputMethodService
         if (s.Query is { } query)
         {
             var label = queryView ??= new TextView(this) { Gravity = GravityFlags.CenterVertical, TextSize = 15 };
-            label.Text = "🔍 " + query + "▏";
+            label.Text = "Search: " + query + "▏";
             label.SetPadding((int)(12 * density), 0, (int)(8 * density), 0);
             label.SetTextColor(AColor.ParseColor(theme.Accent));
             bar.AddView(label, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.MatchParent));
@@ -844,8 +844,9 @@ public sealed partial class KeebService : InputMethodService
                 clipViews.Add(made);
             }
             var tv = clipViews[i];
-            tv.Text = (i < pinned ? "📌 " : "") + clips[i].ReplaceLineEndings(" ").Trim();
-            tv.SetTextColor(AColor.ParseColor(theme.Text));
+            tv.Text = clips[i].ReplaceLineEndings(" ").Trim();
+            tv.SetTextColor(AColor.ParseColor(i < pinned ? theme.Accent : theme.Text)); // pinned ones in the accent color
+            tv.ContentDescription = i < pinned ? "Pinned: " + tv.Text : null;
             row.AddView(tv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.MatchParent));
         }
         clipScroll.ScrollTo(0, 0);

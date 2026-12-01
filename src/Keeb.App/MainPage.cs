@@ -125,7 +125,7 @@ public sealed class MainPage : ContentPage
         var bilingual = new Entry { Placeholder = "e.g. de", Text = settings.BilingualWith, WidthRequest = 90 };
         bilingual.Unfocused += (_, _) => { settings.BilingualWith = string.IsNullOrWhiteSpace(bilingual.Text) ? null : bilingual.Text.Trim(); Save(); };
         var page = Push("Languages & layouts",
-            UI.Muted("Tap a language for its layouts. Checked layouts are in the 🌐 cycle, in the order you check them."),
+            UI.Muted("Tap a language for its layouts. Checked layouts are in the globe key's cycle, in the order you check them."),
             UI.Card(layoutList),
             UI.Header("Add a layout"),
             UI.Card(
@@ -470,12 +470,12 @@ public sealed class MainPage : ContentPage
 #endif
     }
 
-    /// <summary>One row per language (a submenu with its layouts), saying how many of them are in the 🌐 cycle.</summary>
+    /// <summary>One row per language (a submenu with its layouts), saying how many of them are in the globe key's cycle.</summary>
     void RefreshLayouts()
     {
         layoutList.Clear();
         var cycle = settings.EnabledLayouts.Where(Store.LayoutNames.Contains).ToList();
-        layoutList.Add(UI.Muted("🌐 cycle: " + (cycle.Count > 0 ? string.Join(" → ", cycle) : "qwerty (nothing checked yet)")));
+        layoutList.Add(UI.Muted("Globe key cycle: " + (cycle.Count > 0 ? string.Join(" → ", cycle) : "qwerty (nothing checked yet)")));
         layoutList.Add(UI.Divider());
         bool first = true;
         foreach (var (lang, names) in Store.LayoutsByLanguage())
@@ -485,12 +485,12 @@ public sealed class MainPage : ContentPage
             var (native, english) = Store.LanguageName(lang);
             int on = names.Count(settings.EnabledLayouts.Contains);
             var title = native == english ? native : $"{native} · {english}";
-            var subtitle = (names.Count == 1 ? names[0] : $"{names.Count} layouts") + (on > 0 ? $" · {on} in 🌐" : "");
+            var subtitle = (names.Count == 1 ? names[0] : $"{names.Count} layouts") + (on > 0 ? $" · {on} on the globe key" : "");
             layoutList.Add(UI.Nav(on > 0 ? "check_circle" : "language", title, subtitle, () => LanguagePage(lang, title)));
         }
     }
 
-    /// <summary>A language's layouts: check them into the 🌐 cycle, or open their options.</summary>
+    /// <summary>A language's layouts: check them into the globe key's cycle, or open their options.</summary>
     Task LanguagePage(string lang, string title)
     {
         var list = new VerticalStackLayout();
@@ -509,7 +509,7 @@ public sealed class MainPage : ContentPage
         var body = new VerticalStackLayout
         {
             Padding = new(16, 8, 16, 32), Spacing = 8,
-            Children = { UI.Muted("Checked layouts are in the 🌐 cycle, in the order you check them."), UI.Card(list) },
+            Children = { UI.Muted("Checked layouts are in the globe key's cycle, in the order you check them."), UI.Card(list) },
         };
         return Navigation.PushAsync(new ContentPage { Title = title, Content = new ScrollView { Content = body } });
     }
@@ -526,7 +526,7 @@ public sealed class MainPage : ContentPage
         };
         var text = new VerticalStackLayout { VerticalOptions = LayoutOptions.Center, Children = { new Label { Text = name + (Store.IsUserLayout(name) ? "  ✎" : "") } } };
         int at = settings.EnabledLayouts.IndexOf(name);
-        if (at >= 0) text.Add(UI.Muted($"{at + 1}. in the 🌐 cycle"));
+        if (at >= 0) text.Add(UI.Muted($"{at + 1}. on the globe key"));
         UI.Tap(text, () => check.IsChecked = !check.IsChecked);
         var grid = new Grid { ColumnDefinitions = [new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto)], ColumnSpacing = 8 };
         grid.Add(check, 0); grid.Add(text, 1); grid.Add(UI.IconButton("more_vert", $"{name} options", async () => { await LayoutMenu(name); refresh(); }), 2);

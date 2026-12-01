@@ -136,7 +136,7 @@ public sealed class ThemePage : ContentPage
             {
                 double ratio;
                 try { ratio = Themes.Contrast(fg, bg); } catch { continue; }
-                checks.Add(UI.Muted($"{(ratio >= min ? "✓" : "⚠")}  {label}: {ratio:0.0}:1 (aim for {min}:1)"));
+                checks.Add(UI.Muted($"{(ratio >= min ? "✓" : "✗")}  {label}: {ratio:0.0}:1 (aim for {min}:1)"));
             }
         }
         foreach (var prop in typeof(Theme).GetProperties().Where(p => p.PropertyType == typeof(string)))

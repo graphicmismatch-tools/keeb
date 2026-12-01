@@ -315,7 +315,7 @@ public sealed class KeyboardDrawable : IDrawable
     {
         TextAction t => t.Text,
         ShiftAction => "⇧", CapsLockAction => "⇪", BackspaceAction => "⌫", EnterAction => "⏎",
-        SpaceAction => "␣", NextLayoutAction => "🌐", LayerAction l => l.Target,
+        SpaceAction => "␣", NextLayoutAction => "Lang", LayerAction l => l.Target,
         KeyCodeAction k => k.Code.ToString(), ModifierAction m => m.Modifier.ToString(),
         ConvertAction => "変換", KanaCycleAction => "゛゜", _ => "",
     };
