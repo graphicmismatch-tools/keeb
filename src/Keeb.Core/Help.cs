@@ -69,6 +69,9 @@ public static class Help
         ["custom-action"] = new("Type an action", "Anything the palette doesn't list: a word, an emoji, @macro:h|i|@enter, @key:F5. Enter assigns it."),
 
         // ---- The layout ----
+        ["layout-section"] = new("Layout", "What the layout is called, the language it types, its font and input method."),
+        ["layout-look"] = new("Key look", "Spacing and label sizes for every key in the layout. Fold it away once set."),
+        ["typing-extras"] = new("Typing extras", "Accents, shift overrides, flick angles, combos, chords and leader sequences: everything that isn't one key."),
         ["name"] = new("Name", "The layout's name, as it appears in keeb's list of layouts."),
         ["language"] = new("Language", "The language it types (en, de, ja…). It picks the word list for suggestions and autocorrect."),
         ["font"] = new("Font", "A font for the keys. Blank uses the phone's."),
