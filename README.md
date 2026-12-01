@@ -38,6 +38,7 @@ An on-screen keyboard where the keyboard itself is data, in the spirit of QMK/VI
 | `src/Keeb.App` | The MAUI app: settings and the visual editor. It also contains the Android keyboard service, `Platforms/Android/KeebService.cs`, which is plain Android code, runs in its own process, and doesn't use MAUI's UI. |
 | `tests/Keeb.Core.Tests` | xUnit tests for everything in Core. |
 | `tools/build-dicts.cs` | Rebuilds the bundled dictionaries from their sources. |
+| `tools/render` | Draws keyboard pages to PNGs with the phone's own renderer, for checking layouts or making screenshots without a phone: `dotnet run --project tools/render -- out/ qwerty:base "qwerty:emoji:dark:Noto Color Emoji"` |
 
 ## Build
 
