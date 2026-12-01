@@ -21,6 +21,7 @@ foreach (var spec in args.Skip(1))
     var kb = new KeyboardState([layout], new Settings(), _ => null, _ => null);
     var d = new KeyboardDrawable { Geometry = geo, Theme = theme, KeyLabel = kb.LabelFor, ActionLabel = kb.LabelFor };
     d.Icon = a => Icons.For(a);
+    if (Environment.GetEnvironmentVariable("KEEB_INCOGNITO") == "1") d.SpaceIcon = () => "domino_mask"; // the incognito space bar
     using var ctx = new SkiaBitmapExportContext((int)(w * 2), (int)(h * 2), 2);
     var canvas = ctx.Canvas;
     canvas.Scale(2, 2);

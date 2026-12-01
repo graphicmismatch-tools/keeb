@@ -172,7 +172,7 @@ Action types are `text`, `keycode`, `shift`, `capslock`, `backspace`, `enter`, `
 | `@hex` `@leader` `@convert` `@kana` `@none` | Unicode hex entry, leader key, kanji/hanzi convert, the ゛゜小 key, nothing |
 | `@cut` `@copy` `@paste` `@pasteplain` `@selectall` `@undo` `@redo` `@find` | editing (QMK `KC_CUT`, `KC_COPY`, `KC_PSTE`, `KC_UNDO`, `KC_AGIN`, `KC_FIND`) |
 | `@clipboard` | the clipboard panel, like Gboard's: pinned copies and your last 20 (kept in memory for an hour) as tiles. Tap to paste; long-press to pin or delete; a switch turns history on or off |
-| `@incognito` | nothing is learned and no copies are kept until you tap it again or the keyboard restarts; the space bar says "incognito" |
+| `@incognito` | nothing is learned and no copies are kept until you tap it again or the keyboard restarts; the space bar shows a mask icon |
 | `@gifs` | the GIF panel: your own GIFs, your GIF folder, and GIPHY search once it's turned on |
 | `@emojisearch` | search emoji by name: the letters type into the search, matches show in the suggestion row; backspace on an empty search, or any other key, ends it |
 | `@onehanded` | cycle one-handed mode: off → left → right (saved, like the setting) |

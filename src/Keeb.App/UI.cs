@@ -48,6 +48,18 @@ public static class UI
 
     public static Label Header(string text) => new() { Text = text.ToUpperInvariant(), StyleClass = ["header"] };
     public static Label Muted(string text) => new() { Text = text, StyleClass = ["muted"] };
+    /// <summary>A muted line led by an icon, where the icon says what the line is about (the globe key, a check).</summary>
+    public static Grid IconLine(string icon, string text, string colorKey = "MutedText")
+    {
+        var g = new Grid { ColumnDefinitions = [new(GridLength.Auto), new(GridLength.Star)], ColumnSpacing = 8 };
+        var i = Icon(icon, 18, colorKey);
+        i.VerticalOptions = LayoutOptions.Start;
+        i.Margin = new(0, 1, 0, 0);
+        g.Add(i, 0);
+        g.Add(Muted(text), 1);
+        return g;
+    }
+
     public static BoxView Divider() => new() { StyleClass = ["divider"], Margin = new(0, 4) };
 
     /// <summary>Title with an optional explanation under it, and a control on the right.</summary>

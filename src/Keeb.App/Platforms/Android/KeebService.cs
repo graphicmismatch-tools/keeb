@@ -78,6 +78,7 @@ public sealed partial class KeebService : InputMethodService
         if (layouts.FindIndex(l => l.Name == current) is var keep and > 0) kb.SelectLayout(keep); // stay on the layout in use
         drawable.KeyLabel = kb.LabelFor;
         drawable.ActionLabel = kb.LabelFor;
+        drawable.SpaceIcon = () => kb.Incognito ? "domino_mask" : null;
         drawable.Icon = a => Icons.For(a, kb.Shift, kb.Caps, EnterIcon(), kb.Recording, kb.CapsWord);
     }
 
@@ -685,7 +686,10 @@ public sealed partial class KeebService : InputMethodService
         if (s.Query is { } query)
         {
             var label = queryView ??= new TextView(this) { Gravity = GravityFlags.CenterVertical, TextSize = 15 };
-            label.Text = "Search: " + query + "▏";
+            label.Text = query + "▏";
+            label.ContentDescription = "Search: " + query;
+            label.SetCompoundDrawablesRelative(new IconDrawable("search", Argb(theme.Accent), (int)(18 * density)), null, null, null);
+            label.CompoundDrawablePadding = (int)(6 * density);
             label.SetPadding((int)(12 * density), 0, (int)(8 * density), 0);
             label.SetTextColor(AColor.ParseColor(theme.Accent));
             bar.AddView(label, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.MatchParent));
@@ -847,6 +851,8 @@ public sealed partial class KeebService : InputMethodService
             tv.Text = clips[i].ReplaceLineEndings(" ").Trim();
             tv.SetTextColor(AColor.ParseColor(i < pinned ? theme.Accent : theme.Text)); // pinned ones in the accent color
             tv.ContentDescription = i < pinned ? "Pinned: " + tv.Text : null;
+            tv.SetCompoundDrawablesRelative(i < pinned ? new IconDrawable("keep", Argb(theme.Accent), (int)(16 * density)) : null, null, null, null);
+            tv.CompoundDrawablePadding = (int)(4 * density);
             row.AddView(tv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.MatchParent));
         }
         clipScroll.ScrollTo(0, 0);

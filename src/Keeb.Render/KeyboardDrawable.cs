@@ -13,6 +13,9 @@ namespace Keeb.Render;
 public sealed class KeyboardDrawable : IDrawable
 {
     public Geometry? Geometry { get; set; }
+    /// <summary>An icon drawn before the space bar's label, or null: incognito's mask.</summary>
+    public Func<string?>? SpaceIcon { get; set; }
+    IFont labelFont = Microsoft.Maui.Graphics.Font.Default;
     /// <summary>Label for a key's tap (shift-aware when backed by KeyboardState.LabelFor).</summary>
     public Func<Key, string> KeyLabel { get; set; }
     public Func<KeyAction, string> ActionLabel { get; set; } = DefaultLabel;
@@ -53,7 +56,8 @@ public sealed class KeyboardDrawable : IDrawable
         var theme = Theme ?? geo.Layout.Theme ?? new Theme();
         canvas.FillColor = C(theme.Background);
         canvas.FillRectangle(0, 0, geo.Width, geo.Height);
-        if (geo.Layout.Font is { } font) canvas.Font = new Font(font);
+        labelFont = geo.Layout.Font is { } font ? new Font(font) : Microsoft.Maui.Graphics.Font.Default;
+        if (geo.Layout.Font is not null) canvas.Font = labelFont;
 
         var pressed = Pointers?.Values.Where(p => !p.Swiping && !p.Scrolling).Select(p => p.Box.Key).ToHashSet() ?? [];
         foreach (var kb in geo.Keys)
@@ -191,8 +195,19 @@ public sealed class KeyboardDrawable : IDrawable
             // The space bar's label (the layout name) is a quiet hint, not a key legend.
             bool quiet = key.Tap is SpaceAction && key.Label is null;
             canvas.FontColor = C(key.Highlight ? theme.Accent : quiet || key.Flat && key.Tap is LayerAction ? theme.HintText : theme.Text);
-            canvas.FontSize = FitSize(label, rect.Width, rect.Height * (quiet ? 0.3f : 0.42f)) * Scale(key, s => s.Label);
-            canvas.DrawString(label, rect, HorizontalAlignment.Center, VerticalAlignment.Center);
+            float fontSize = FitSize(label, rect.Width, rect.Height * (quiet ? 0.3f : 0.42f)) * Scale(key, s => s.Label);
+            canvas.FontSize = fontSize;
+            if (key.Tap is SpaceAction && SpaceIcon?.Invoke() is { } mark)
+            {
+                // An icon before the layout name (incognito's mask), the pair centred.
+                float iconSize = fontSize * 1.25f, gap = fontSize * 0.35f;
+                float textW = canvas.GetStringSize(label, labelFont, fontSize).Width;
+                float x = rect.Center.X - (iconSize + gap + textW) / 2;
+                canvas.FillColor = C(theme.HintText);
+                Icons.Draw(canvas, mark, new RectF(x, rect.Center.Y - iconSize / 2, iconSize, iconSize), iconSize);
+                canvas.DrawString(label, new RectF(x + iconSize + gap, rect.Y, textW + 2, rect.Height), HorizontalAlignment.Left, VerticalAlignment.Center);
+            }
+            else canvas.DrawString(label, rect, HorizontalAlignment.Center, VerticalAlignment.Center);
         }
 
         canvas.FontColor = C(theme.HintText);

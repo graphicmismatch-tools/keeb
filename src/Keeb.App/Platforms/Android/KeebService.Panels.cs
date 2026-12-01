@@ -248,6 +248,8 @@ public sealed partial class KeebService
                 search.Background = Rounded(theme.Key, 18);
                 search.ContentDescription = "Search GIPHY";
                 search.SetPadding(Dp(14), 0, Dp(14), 0);
+                search.SetCompoundDrawablesRelative(new IconDrawable("search", Argb(theme.HintText), Dp(18)), null, null, null);
+                search.CompoundDrawablePadding = Dp(8);
                 search.SetSingleLine(true);
                 search.Click += (_, _) => StartSearch();
                 top.AddView(search, new LinearLayout.LayoutParams(0, Dp(36), 1) { LeftMargin = Dp(8) });

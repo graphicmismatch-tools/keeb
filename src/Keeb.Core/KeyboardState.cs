@@ -611,7 +611,7 @@ public sealed class KeyboardState
         CapsLockAction => "⇪",
         BackspaceAction => "⌫",
         EnterAction => "⏎",
-        SpaceAction => Incognito ? Layout.Name + " · incognito" : Layout.Name, // like Gboard: the space bar says which layout is active
+        SpaceAction => Layout.Name, // incognito adds an icon (KeyboardDrawable.SpaceIcon), not text // like Gboard: the space bar says which layout is active
         LayerAction l => l.Target,
         NextLayoutAction => "Lang",
         ToggleFeatureAction f => f.Feature.ToString(),
