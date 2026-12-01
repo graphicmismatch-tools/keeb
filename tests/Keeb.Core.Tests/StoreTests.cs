@@ -150,3 +150,23 @@ public class GiphyTests
         Assert.Empty(Giphy.Parse(System.Text.Json.JsonDocument.Parse("{}").RootElement));
     }
 }
+
+public class GiphyKeyTests
+{
+    const string Key = "aBcD1234eFgH5678iJkL9012mNoP3456"; // 32 letters and digits, like GIPHY's (not a real key)
+
+    [Theory]
+    [InlineData(Key)]
+    [InlineData("  " + Key + "\n")]
+    [InlineData("\"" + Key + "\"")]
+    [InlineData("https://api.giphy.com/v1/gifs/trending?api_key=" + Key + "&limit=25")]
+    public void PastedKeysAreCleaned(string pasted) => Assert.Equal(Key, Giphy.CleanKey(pasted));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("hello")]
+    [InlineData("not a key at all, just some text I had copied")]
+    [InlineData("aBcD1234eFgH5678iJkL9012mNoP345!")]
+    public void OtherTextIsRefused(string? pasted) => Assert.Null(Giphy.CleanKey(pasted));
+}

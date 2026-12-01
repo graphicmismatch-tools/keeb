@@ -246,9 +246,17 @@ public sealed partial class KeebService
         if (!onlineGifs)
         {
             var mine = store.Gifs();
-            if (mine.Count == 0) Note(canSearch ? "No GIFs of your own yet. Long-press one on GIPHY to keep it, or add some in the keeb app (Emoji & GIFs)."
-                : "Add your own GIFs in the keeb app (Emoji & GIFs). Online GIF search is off; you can turn it on there.");
-            else Fill(grid, [.. mine.Select(p => (Preview: p, Send: (Func<CancellationToken, Task<string>>)(_ => Task.FromResult(p)), Link: (string?)null, Mine: true))]);
+            bool needsKey = kb.Settings.OnlineGifs && string.IsNullOrWhiteSpace(kb.Settings.GiphyKey);
+            if (mine.Count > 0) Fill(grid, [.. mine.Select(p => (Preview: p, Send: (Func<CancellationToken, Task<string>>)(_ => Task.FromResult(p)), Link: (string?)null, Mine: true))]);
+            else Note(canSearch ? "No GIFs of your own yet. Long-press one on GIPHY to keep it, or add some in the keeb app (Emoji & GIFs)."
+                : needsKey ? "You can add your own GIFs in the keeb app (Emoji & GIFs)." : "Add your own GIFs in the keeb app (Emoji & GIFs). Online GIF search is off; you can turn it on there.");
+            if (needsKey) // search is on, but there's no key yet: say where it goes, above the GIFs
+            {
+                var n = Label("To search GIPHY, paste your own GIPHY API key in the keeb app: Emoji & GIFs → Your GIPHY API key.", 14, theme.Accent);
+                n.SetPadding(Dp(10), Dp(12), Dp(10), Dp(8));
+                n.Click += (_, _) => Apply(kb.Do(new UtilAction(Util.OpenSettings)));
+                grid.AddView(n, 0);
+            }
             return;
         }
 

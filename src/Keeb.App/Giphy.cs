@@ -13,6 +13,23 @@ public static class Giphy
 
     static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(15) };
 
+    /// <summary>Where to get a key: GIPHY's developer dashboard (a free account, then Create an API Key).</summary>
+    public const string KeyPage = "https://developers.giphy.com/dashboard/";
+
+    /// <summary>
+    /// A pasted key, cleaned up: spaces, quotes and line breaks dropped, and the key taken out of a pasted
+    /// "api_key=…" URL. Null when what's left doesn't look like a GIPHY key (letters and digits, 20 to 64 of them;
+    /// GIPHY's are 32). keeb never ships or fetches a key of its own: each user pastes theirs.
+    /// </summary>
+    public static string? CleanKey(string? pasted)
+    {
+        if (pasted is null) return null;
+        var s = pasted.Trim().Trim('"', '\'', '`');
+        if (System.Text.RegularExpressions.Regex.Match(s, @"api_key=([A-Za-z0-9]+)") is { Success: true } m) s = m.Groups[1].Value;
+        s = string.Concat(s.Where(c => !char.IsWhiteSpace(c)));
+        return s.Length is >= 20 and <= 64 && s.All(char.IsAsciiLetterOrDigit) ? s : null;
+    }
+
     /// <summary>Trending GIFs for an empty query, else search results.</summary>
     public static async Task<List<Gif>> Find(string key, string query, CancellationToken ct = default)
     {

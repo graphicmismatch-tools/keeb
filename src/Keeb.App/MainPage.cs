@@ -267,8 +267,49 @@ public sealed class MainPage : ContentPage
             }
         }
         Fill();
-        var key = new Entry { Placeholder = "GIPHY API key", Text = settings.GiphyKey, IsPassword = true, WidthRequest = 180 };
-        key.Unfocused += (_, _) => { settings.GiphyKey = string.IsNullOrWhiteSpace(key.Text) ? null : key.Text.Trim(); Save(); };
+        // Your own GIPHY key, pasted in: keeb ships none, and never fetches one.
+        var key = new Entry
+        {
+            Placeholder = "Paste your GIPHY API key", Text = settings.GiphyKey, IsPassword = true, HorizontalOptions = LayoutOptions.Fill,
+            IsSpellCheckEnabled = false, IsTextPredictionEnabled = false, Keyboard = Keyboard.Plain,
+        };
+        var status = UI.Muted("");
+        void ShowStatus() => status.Text = settings.GiphyKey is { Length: > 4 } k
+            ? $"Key saved (ends in {k[^4..]}).{(settings.OnlineGifs ? " GIPHY is in the keyboard's GIF tab." : " Turn on Search GIPHY to use it.")}"
+            : "No key yet. Get a free one from GIPHY, copy it, and tap Paste.";
+        async Task<bool> SetKey(string? text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) { settings.GiphyKey = null; Save(); key.Text = ""; ShowStatus(); return true; }
+            if (Giphy.CleanKey(text) is not { } clean)
+            {
+                await DisplayAlertAsync("That doesn't look like a GIPHY key", "A GIPHY API key is a run of letters and digits (usually 32). Copy it from your GIPHY dashboard and tap Paste.", "OK");
+                key.Text = settings.GiphyKey;
+                return false;
+            }
+            settings.GiphyKey = clean;
+            Save();
+            key.Text = clean;
+            ShowStatus();
+            return true;
+        }
+        key.Unfocused += async (_, _) => { if ((key.Text ?? "") != (settings.GiphyKey ?? "")) await SetKey(key.Text); };
+        ShowStatus();
+        var keyButtons = new HorizontalStackLayout
+        {
+            Spacing = 8,
+            Children =
+            {
+                UI.Flat("Paste", async () =>
+                {
+                    var text = Clipboard.Default.HasText ? await Clipboard.Default.GetTextAsync() : null;
+                    if (string.IsNullOrWhiteSpace(text)) { await DisplayAlertAsync("Nothing to paste", "Copy your GIPHY key first, then tap Paste.", "OK"); return; }
+                    await SetKey(text);
+                }),
+                UI.Flat("Show", () => key.IsPassword = !key.IsPassword),
+                UI.Flat("Remove", () => SetKey(null)),
+                UI.Flat("Get a key", () => Launcher.Default.OpenAsync(Giphy.KeyPage)),
+            },
+        };
         return Push("Emoji & GIFs",
             UI.Header("Your GIFs"),
             UI.Card(
@@ -293,8 +334,20 @@ public sealed class MainPage : ContentPage
             grid,
             UI.Header("Online GIF search"),
             UI.Card(
-                UI.Toggle("Search GIPHY", "Search and trending GIFs from GIPHY in the GIF tab. Off by default", settings.OnlineGifs, on => { settings.OnlineGifs = on; Save(); }, "gif_box"),
-                UI.Row("API key", "Your own free key, from developers.giphy.com", key, "tune"),
+                UI.Toggle("Search GIPHY", "Search and trending GIFs from GIPHY in the GIF tab. Off by default", settings.OnlineGifs, on =>
+                {
+                    settings.OnlineGifs = on;
+                    Save();
+                    ShowStatus();
+                    if (on && settings.GiphyKey is null) key.Focus(); // it needs your key: paste it below
+                }, "gif_box"),
+                UI.Divider(),
+                new Label { Text = "Your GIPHY API key" },
+                UI.Muted("keeb doesn't come with one. Get your own free key at developers.giphy.com (sign in, then Create an API Key), copy it, and paste it here."),
+                key,
+                keyButtons,
+                status,
+                UI.Divider(),
                 UI.Muted("This is the only part of keeb that goes online. When it's on, what you search for, and your key, go to GIPHY (api.giphy.com), and the GIFs come from there. Never in password fields or incognito. Everything else stays on this phone.")),
             UI.Header("Emoji"),
             UI.Card(UI.Row("Emoji, emoticons and GIFs", "Long-press the comma key to open them; the bar along the bottom switches between the three", new ContentView(), "mood")));
