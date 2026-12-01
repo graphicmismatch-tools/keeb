@@ -92,14 +92,16 @@ public sealed class Dictionary
     readonly Dictionary<string, long> freq = new(StringComparer.Ordinal);   // lower-case word -> base frequency
     readonly Dictionary<string, string> spelling = new(StringComparer.Ordinal); // lower-case -> as listed
     readonly Dictionary<string, int> user = new(StringComparer.Ordinal);    // lower-case -> times learned
+    readonly Dictionary<string, long> lastUse = new(StringComparer.Ordinal); // lower-case -> when last learned (useClock)
+    long useClock;
     readonly Dictionary<string, string> folded = new(StringComparer.Ordinal);  // lower-case -> Fold(word), for swipe
     readonly Dictionary<string, Dictionary<string, long>> pairs = new(StringComparer.Ordinal);     // lower prev -> lower next -> weight
     readonly Dictionary<string, Dictionary<string, int>> userPairs = new(StringComparer.Ordinal);  // lower prev -> lower next -> times
     long total;
     Dictionary? learnInto; // a bilingual merge also learns into the main language's own list, which is the one that gets saved
 
-    /// <summary>Bumped on every change, so callers can cache query results.</summary>
-    internal int Version { get; private set; }
+    /// <summary>Bumped on every change, so callers can cache query results (and know when there's something to save).</summary>
+    public int Version { get; private set; }
 
     public string Language { get; }
     public int Count => spelling.Count;
@@ -286,6 +288,7 @@ public sealed class Dictionary
         var lower = Words.Lower(word, Language);
         if (!spelling.ContainsKey(lower)) Add(word, 0);
         user[lower] = user.GetValueOrDefault(lower) + times;
+        lastUse[lower] = ++useClock;
         Version++;
         learnInto?.Learn(word, times);
     }
@@ -304,6 +307,7 @@ public sealed class Dictionary
         learnInto?.Forget(word);
         var lower = Words.Lower(word, Language);
         if (!user.Remove(lower)) return false;
+        lastUse.Remove(lower);
         userPairs.Remove(lower);
         foreach (var next in userPairs.Values) next.Remove(lower);
         if (freq.GetValueOrDefault(lower) == 0 && !pairs.Values.Any(p => p.ContainsKey(lower)))
@@ -378,7 +382,78 @@ public sealed class Dictionary
     public bool HasUserPairs => userPairs.Count > 0;
 
     /// <summary>User words as "word&lt;TAB&gt;count" lines, for the app to persist.</summary>
-    public string ExportUserWords() => string.Join('\n', user.Select(kv => $"{spelling[kv.Key]}\t{kv.Value}"));
+    /// <remarks>Least recently used first, so importing them in order keeps which were used last.</remarks>
+    public string ExportUserWords() => string.Join('\n', user.OrderBy(kv => lastUse.GetValueOrDefault(kv.Key)).Select(kv => $"{spelling[kv.Key]}\t{kv.Value}"));
+
+    // ---- Keeping learning bounded: every word typed that isn't listed (names, slang, and typos nobody fixed) is
+    // learned, and every pair of words typed; left alone they'd grow for as long as the keyboard is used, and with
+    // them the trie every keystroke searches, the predictions after common words, and the files saved on each close. ----
+
+    /// <summary>Most learned words that aren't in the list; past it, the least used (then least recent) go.</summary>
+    public const int MaxNewWords = 6000;
+    /// <summary>Most learned word pairs in all, and after any one word.</summary>
+    public const int MaxPairs = 30_000, MaxPairsPerWord = 100;
+
+    /// <summary>
+    /// Drops the weakest learned words and pairs once there are more than the limits: down to 90% of them, so this
+    /// runs now and then rather than on every save. Returns whether anything went.
+    /// </summary>
+    public bool TrimLearned(int maxNewWords = MaxNewWords, int maxPairs = MaxPairs, int maxPerWord = MaxPairsPerWord)
+    {
+        bool trimmed = false;
+        // Words: only ones the list doesn't have; a listed word's count is one number either way.
+        var unlisted = user.Keys.Where(w => freq.GetValueOrDefault(w) == 0).ToList();
+        HashSet<string> gone = [];
+        if (unlisted.Count > maxNewWords)
+        {
+            foreach (var w in unlisted.OrderBy(w => user[w]).ThenBy(w => lastUse.GetValueOrDefault(w)).Take(unlisted.Count - maxNewWords * 9 / 10))
+                gone.Add(w);
+            HashSet<string> listedNext = [.. pairs.Values.SelectMany(p => p.Keys)];
+            foreach (var w in gone)
+            {
+                user.Remove(w);
+                lastUse.Remove(w);
+                userPairs.Remove(w);
+                if (listedNext.Contains(w)) continue;
+                var node = root;
+                foreach (char c in folded[w]) node = node.Kids![c];
+                node.Words!.Remove(w);
+                spelling.Remove(w);
+                folded.Remove(w);
+                freq.Remove(w);
+            }
+            trimmed = true;
+        }
+        // Pairs: none that lead to a dropped word; then the most-typed after each word; then the most-typed overall.
+        foreach (var (prev, next) in userPairs.ToList())
+        {
+            if (gone.Count > 0) foreach (var w in next.Keys.Where(gone.Contains).ToList()) next.Remove(w);
+            if (next.Count > maxPerWord)
+            {
+                foreach (var w in next.OrderBy(kv => kv.Value).Take(next.Count - maxPerWord).Select(kv => kv.Key).ToList()) next.Remove(w);
+                trimmed = true;
+            }
+            if (next.Count == 0) userPairs.Remove(prev);
+        }
+        int count = userPairs.Values.Sum(n => n.Count);
+        if (count > maxPairs)
+        {
+            // Dictionary order is roughly insertion order, so among equal counts the oldest pairs go first.
+            var weakest = userPairs.SelectMany(p => p.Value.Select(n => (Prev: p.Key, Next: n.Key, n.Value))).OrderBy(x => x.Value).Take(count - maxPairs * 9 / 10).ToList();
+            foreach (var (prev, next, _) in weakest)
+            {
+                var m = userPairs[prev];
+                m.Remove(next);
+                if (m.Count == 0) userPairs.Remove(prev);
+            }
+            trimmed = true;
+        }
+        if (trimmed) Version++;
+        return trimmed;
+    }
+
+    /// <summary>How many learned pairs there are, in all.</summary>
+    public int UserPairCount => userPairs.Values.Sum(n => n.Count);
 
     public void ImportUserWords(string text)
     {

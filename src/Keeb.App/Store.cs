@@ -118,7 +118,8 @@ public sealed class Store(string dir)
         if (d is null) return null;
         if (File.Exists(P("learned", lang + ".txt"))) d.ImportUserWords(File.ReadAllText(P("learned", lang + ".txt")));
         if (File.Exists(P("learned", lang + ".pairs.txt"))) d.ImportPairs(File.ReadAllText(P("learned", lang + ".pairs.txt")), learned: true);
-        lock (loaded) loaded.Add(d);
+        d.TrimLearned(); // files from before there were limits
+        lock (loaded) { loaded.Add(d); savedVersion.AddOrUpdate(d, d.Version); }
         return d;
     }
 
@@ -133,16 +134,35 @@ public sealed class Store(string dir)
         Write(P("dict", Words.PrimaryTag(lang) + ".txt"), text);
     }
 
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<Dictionary, object> savedVersion = [];
+    public string LearnedDir => P("learned");
+    static readonly object writing = new();
+    static Task pending = Task.CompletedTask;
+
+    /// <summary>
+    /// Saves the learned words of every dictionary that learned (or forgot) something since it was loaded or last saved,
+    /// trimmed to the limits first. The text is taken here; the files are written in the background, in order, so
+    /// closing the keyboard doesn't wait on storage.
+    /// </summary>
     public void SaveLearned()
     {
+        var writes = new List<(string Path, string Text)>();
         lock (loaded)
-            // Also when the last word was forgotten (long-press on a suggestion): the old file must not bring it back.
-            foreach (var d in loaded.Where(d => d.UserWords.Count > 0 || File.Exists(P("learned", d.Language + ".txt"))))
+            foreach (var d in loaded)
             {
-                Write(P("learned", d.Language + ".txt"), d.ExportUserWords());
-                Write(P("learned", d.Language + ".pairs.txt"), d.ExportUserPairs());
+                // Also when the last word was forgotten (long-press on a suggestion): the old file must not bring it back.
+                if (savedVersion.TryGetValue(d, out var v) && (int)v == d.Version) continue;
+                d.TrimLearned();
+                writes.Add((P("learned", d.Language + ".txt"), d.ExportUserWords()));
+                writes.Add((P("learned", d.Language + ".pairs.txt"), d.ExportUserPairs()));
+                savedVersion.AddOrUpdate(d, d.Version);
             }
+        if (writes.Count == 0) return;
+        lock (writing) pending = pending.ContinueWith(_ => { lock (writing) foreach (var (path, text) in writes) Write(path, text); }, TaskScheduler.Default);
     }
+
+    /// <summary>Waits for learned words being written in the background (tests, and before reading them back).</summary>
+    public static void Flush() { Task t; lock (writing) t = pending; t.Wait(); }
 
     /// <summary>Languages with learned words on disk.</summary>
     public IEnumerable<string> LearnedLanguages =>
@@ -171,6 +191,7 @@ public sealed class Store(string dir)
 
     public void ForgetLearned()
     {
+        Flush();
         if (Directory.Exists(P("learned"))) Directory.Delete(P("learned"), true);
         lock (loaded) loaded.Clear();
         Save(LoadSettings()); // bumps Stamp so the IME (another process) rebuilds instead of saving its in-memory words back
@@ -251,6 +272,7 @@ public sealed class Store(string dir)
     /// <summary>Everything above, zipped: settings, the user's layouts, imported lists, learned words and pinned clips.</summary>
     public void Backup(string zipPath)
     {
+        Flush();
         File.Delete(zipPath);
         using var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create);
         // Always there, even if no setting was ever changed: it's what marks the file as a keeb backup.

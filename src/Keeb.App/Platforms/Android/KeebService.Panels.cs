@@ -330,6 +330,7 @@ public sealed partial class KeebService
         {
             try
             {
+                Giphy.Prune(cache);
                 var found = await Giphy.Find(key, query ?? "", work.Token);
                 var tiles = new List<GifTile>();
                 foreach (var g in found)

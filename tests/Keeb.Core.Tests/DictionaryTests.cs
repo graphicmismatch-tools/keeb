@@ -336,3 +336,57 @@ public class EnglishPredictionTests
         Assert.Contains("can", en.Next("you"));
     }
 }
+
+public class LearningLimitTests
+{
+    [Fact]
+    public void OldOneOffWordsGoFirst()
+    {
+        var d = Json.BuiltinDictionary("en")!;
+        int listed = d.Count;
+        d.Learn("keebword", 5); // used a lot
+        for (int i = 0; i < 120; i++) d.Learn($"zz{i:D3}x"); // one-offs, oldest first
+        d.LearnPair("the", "zz000x");
+        Assert.True(d.TrimLearned(maxNewWords: 100));
+        Assert.True(d.IsLearned("keebword"));
+        Assert.False(d.IsLearned("zz000x")); // the oldest one-off
+        Assert.False(d.Contains("zz000x"));
+        Assert.Empty(d.Complete("zz000")); // out of the trie too
+        Assert.DoesNotContain("zz000x", d.Next("the", 200));
+        Assert.True(d.IsLearned("zz119x")); // the newest stay
+        Assert.Equal(listed + 90, d.Count); // down to 90%, so it doesn't trim on every save
+        Assert.True(d.Contains("the")); // listed words are never touched
+        Assert.False(d.TrimLearned(maxNewWords: 100)); // under the limit now
+    }
+
+    [Fact]
+    public void PairsAreCappedPerWordAndInAll()
+    {
+        var d = Json.BuiltinDictionary("en")!;
+        for (int i = 0; i < 300; i++) d.LearnPair("the", $"w{i}");
+        d.LearnPair("the", "w7", 10);
+        d.TrimLearned(maxPerWord: 50);
+        var next = d.Next("the", 1000);
+        Assert.Equal("w7", next[0]);
+        Assert.True(d.UserPairCount <= 50);
+        for (int i = 0; i < 300; i++) d.LearnPair($"p{i}", "the");
+        d.TrimLearned(maxPairs: 100);
+        Assert.Equal(90, d.UserPairCount);
+        Assert.Equal("w7", d.Next("the", 1)[0]); // the strongest pair is kept
+    }
+
+    [Fact]
+    public void RecencySurvivesASaveAndLoad()
+    {
+        var d = Json.BuiltinDictionary("en")!;
+        foreach (var w in new[] { "zzc", "zza", "zzb" }) d.Learn(w);
+        d.Learn("zzc"); // zzc again: count 2, and the most recent
+        d.Learn("zzb"); // and zzb: both now at 2, zzb the latest
+        var copy = Json.BuiltinDictionary("en")!;
+        copy.ImportUserWords(d.ExportUserWords());
+        copy.TrimLearned(maxNewWords: 2); // keeps one: of the two used twice, the more recent
+        Assert.True(copy.IsLearned("zzb"));
+        Assert.False(copy.IsLearned("zzc"));
+        Assert.False(copy.IsLearned("zza"));
+    }
+}

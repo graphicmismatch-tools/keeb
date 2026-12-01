@@ -91,6 +91,7 @@ public sealed partial class KeebService : InputMethodService
     {
         var root = new LinearLayout(this) { Orientation = Orientation.Vertical };
         bar = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        ForgetBarViews(); // they belonged to the old row
         root.AddView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, (int)(40 * density)));
         view = new KeyboardView(this, this) { Drawable = drawable };
         view.Access = new KeyAccess(view, this);
@@ -683,7 +684,8 @@ public sealed partial class KeebService : InputMethodService
         bar.LayoutDirection = Words.Culture(kb!.Layout.Language).TextInfo.IsRightToLeft ? Android.Views.LayoutDirection.Rtl : Android.Views.LayoutDirection.Ltr;
         if (s.Query is { } query)
         {
-            var label = new TextView(this) { Text = "🔍 " + query + "▏", Gravity = GravityFlags.CenterVertical, TextSize = 15 };
+            var label = queryView ??= new TextView(this) { Gravity = GravityFlags.CenterVertical, TextSize = 15 };
+            label.Text = "🔍 " + query + "▏";
             label.SetPadding((int)(12 * density), 0, (int)(8 * density), 0);
             label.SetTextColor(AColor.ParseColor(theme.Accent));
             bar.AddView(label, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.MatchParent));
@@ -693,37 +695,65 @@ public sealed partial class KeebService : InputMethodService
         if (kb.Composer is not null && s.Words.Count > 3) { ShowClips([.. s.Words.Take(50)], 0, theme); return; } // 50 views at most per keystroke
         if (s.Words.Count == 0 && kb.Settings.Toolbar) { ShowToolbar(theme); return; }
         // Like Gboard: with three suggestions the first (the likeliest) sits in the middle, the others either side.
+        // The same three views every time (made once per keyboard view): new ones on each keystroke would pile up as
+        // Java objects until .NET's next collection.
         int count = Math.Min(3, s.Words.Count);
         int[] slots = count == 3 ? [1, 0, 2] : [.. Enumerable.Range(0, count)];
         for (int slot = 0; slot < count; slot++)
         {
-            int i = slots[slot], index = i;
-            if (slot > 0) bar.AddView(Divider(theme), new LinearLayout.LayoutParams((int)Math.Max(1, density), (int)(20 * density)) { Gravity = GravityFlags.CenterVertical });
-            var tv = new TextView(this)
+            int i = slots[slot];
+            if (slot > 0)
             {
-                Text = s.Words[i],
-                Gravity = GravityFlags.Center,
-                TextSize = 16,
-                Ellipsize = TextUtils.TruncateAt.End,
-            };
-            tv.SetSingleLine(true);
-            tv.SetPadding((int)(6 * density), 0, (int)(6 * density), 0);
-            Ripple(tv);
+                var line = dividers[slot - 1] ??= Divider(theme);
+                var c = AColor.ParseColor(theme.HintText);
+                line.SetBackgroundColor(AColor.Argb(70, c.R, c.G, c.B));
+                bar.AddView(line, new LinearLayout.LayoutParams((int)Math.Max(1, density), (int)(20 * density)) { Gravity = GravityFlags.CenterVertical });
+            }
+            var tv = suggestionViews[slot] ??= SuggestionView(slot);
+            slotIndex[slot] = i;
+            tv.Text = s.Words[i];
             tv.SetTextColor(AColor.ParseColor(i == s.Highlight ? theme.Accent : theme.Text));
-            if (i == s.Highlight) tv.SetTypeface(null, Android.Graphics.TypefaceStyle.Bold);
-            tv.Click += (_, _) => Apply(kb.PickSuggestion(index));
-            tv.LongClick += (_, _) => // forget a word keeb learned by mistake
-            {
-                var (fx, gone) = kb.ForgetSuggestion(index);
-                if (gone is null) return;
-                view?.PerformHapticFeedback(FeedbackConstants.LongPress);
-                Toast.MakeText(this, $"Forgot “{gone}”", ToastLength.Short)?.Show();
-                Apply(fx);
-            };
+            tv.SetTypeface(null, i == s.Highlight ? Android.Graphics.TypefaceStyle.Bold : Android.Graphics.TypefaceStyle.Normal);
             bar.AddView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MatchParent, 1));
         }
     }
 
+    // The suggestion row's reusable views; OnCreateInputView makes a new row, and these go with the old one.
+    readonly TextView?[] suggestionViews = new TextView?[3];
+    readonly AView?[] dividers = new AView?[2];
+    readonly int[] slotIndex = new int[3]; // which suggestion each slot shows
+    readonly PlatformGraphicsView?[] toolbarButtons = new PlatformGraphicsView?[ToolbarItems.Length];
+    readonly List<TextView> clipViews = [];
+    HorizontalScrollView? clipScroll;
+    TextView? queryView;
+
+    void ForgetBarViews()
+    {
+        Array.Clear(suggestionViews);
+        Array.Clear(dividers);
+        Array.Clear(toolbarButtons);
+        clipViews.Clear();
+        clipScroll = null;
+        queryView = null;
+    }
+
+    TextView SuggestionView(int slot)
+    {
+        var tv = new TextView(this) { Gravity = GravityFlags.Center, TextSize = 16, Ellipsize = TextUtils.TruncateAt.End };
+        tv.SetSingleLine(true);
+        tv.SetPadding((int)(6 * density), 0, (int)(6 * density), 0);
+        Ripple(tv);
+        tv.Click += (_, _) => Apply(kb!.PickSuggestion(slotIndex[slot]));
+        tv.LongClick += (_, _) => // forget a word keeb learned by mistake
+        {
+            var (fx, gone) = kb!.ForgetSuggestion(slotIndex[slot]);
+            if (gone is null) return;
+            view?.PerformHapticFeedback(FeedbackConstants.LongPress);
+            Toast.MakeText(this, $"Forgot “{gone}”", ToastLength.Short)?.Show();
+            Apply(fx);
+        };
+        return tv;
+    }
 
     /// <summary>A thin line between suggestions, in the theme's hint color, faded.</summary>
     AView Divider(Theme theme)
@@ -751,24 +781,33 @@ public sealed partial class KeebService : InputMethodService
     /// </summary>
     void ShowToolbar(Theme theme)
     {
-        foreach (var (icon, util, name) in ToolbarItems)
+        for (int b = 0; b < ToolbarItems.Length; b++)
         {
+            var (icon, util, name) = ToolbarItems[b];
             bool on = util == Util.Incognito && kb!.Incognito;
-            var button = new PlatformGraphicsView(this) { Drawable = new ToolbarIcon(icon, on ? theme.Accent : theme.HintText), Clickable = true, Focusable = true };
-            Ripple(button);
+            var button = toolbarButtons[b] ??= ToolbarButton(util);
+            button.Drawable = new ToolbarIcon(icon, on ? theme.Accent : theme.HintText);
             button.ContentDescription = on ? $"{name}, on" : name;
-            button.Click += (_, _) =>
-            {
-                button.PerformHapticFeedback(FeedbackConstants.KeyboardTap);
-                Apply(kb!.Do(new UtilAction(util)));
-                if (util == Util.Incognito)
-                {
-                    Toast.MakeText(this, kb.Incognito ? "Incognito: nothing is learned or kept" : "Incognito off", ToastLength.Short)?.Show();
-                    ShowSuggestions(new Suggestions([])); // redraw the toolbar with the new state
-                }
-            };
+            button.Invalidate();
             bar!.AddView(button, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MatchParent, 1));
         }
+    }
+
+    PlatformGraphicsView ToolbarButton(Util util)
+    {
+        var button = new PlatformGraphicsView(this) { Clickable = true, Focusable = true };
+        Ripple(button);
+        button.Click += (_, _) =>
+        {
+            button.PerformHapticFeedback(FeedbackConstants.KeyboardTap);
+            Apply(kb!.Do(new UtilAction(util)));
+            if (util == Util.Incognito)
+            {
+                Toast.MakeText(this, kb.Incognito ? "Incognito: nothing is learned or kept" : "Incognito off", ToastLength.Short)?.Show();
+                ShowSuggestions(new Suggestions([])); // redraw the toolbar with the new state
+            }
+        };
+        return button;
     }
 
     sealed class ToolbarIcon(string name, string color) : Microsoft.Maui.Graphics.IDrawable
@@ -783,27 +822,34 @@ public sealed partial class KeebService : InputMethodService
     /// <summary>A row of one-line choices that scrolls sideways: emoji search results and conversion candidates.</summary>
     void ShowClips(IReadOnlyList<string> clips, int pinned, Theme theme)
     {
-        var row = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        // Emoji search results and candidates change on every keystroke: the same views, refilled.
+        if (clipScroll is null)
+        {
+            clipScroll = new HorizontalScrollView(this) { HorizontalScrollBarEnabled = false };
+            clipScroll.AddView(new LinearLayout(this) { Orientation = Orientation.Horizontal },
+                new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.MatchParent));
+        }
+        var row = (LinearLayout)clipScroll.GetChildAt(0)!;
+        row.RemoveAllViews();
         for (int i = 0; i < clips.Count; i++)
         {
-            int index = i;
-            var tv = new TextView(this)
+            if (i == clipViews.Count)
             {
-                Text = (i < pinned ? "📌 " : "") + clips[i].ReplaceLineEndings(" ").Trim(),
-                Gravity = GravityFlags.Center,
-                TextSize = 15,
-                Ellipsize = TextUtils.TruncateAt.End,
-            };
-            tv.SetSingleLine(true);
-            tv.SetMaxWidth((int)(180 * density));
-            tv.SetPadding((int)(12 * density), 0, (int)(12 * density), 0);
+                int index = i;
+                var made = new TextView(this) { Gravity = GravityFlags.Center, TextSize = 15, Ellipsize = TextUtils.TruncateAt.End };
+                made.SetSingleLine(true);
+                made.SetMaxWidth((int)(180 * density));
+                made.SetPadding((int)(12 * density), 0, (int)(12 * density), 0);
+                made.Click += (_, _) => Apply(kb!.PickSuggestion(index));
+                clipViews.Add(made);
+            }
+            var tv = clipViews[i];
+            tv.Text = (i < pinned ? "📌 " : "") + clips[i].ReplaceLineEndings(" ").Trim();
             tv.SetTextColor(AColor.ParseColor(theme.Text));
-            tv.Click += (_, _) => Apply(kb!.PickSuggestion(index));
             row.AddView(tv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.MatchParent));
         }
-        var scroll = new HorizontalScrollView(this) { HorizontalScrollBarEnabled = false };
-        scroll.AddView(row, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.MatchParent));
-        bar!.AddView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
+        clipScroll.ScrollTo(0, 0);
+        bar!.AddView(clipScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
     }
 
     sealed class NavBarPadding : Java.Lang.Object, AView.IOnApplyWindowInsetsListener

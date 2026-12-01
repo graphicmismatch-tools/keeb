@@ -15,6 +15,7 @@ public class StoreTests
         var en = a.Dictionary("en")!;
         en.Learn("zorblax");
         a.SaveLearned();
+        Store.Flush();
         a.SavePinned(["line one\nline two"]);
         var zip = Path.Combine(TempDir(), "backup.zip");
         a.Backup(zip);
@@ -80,12 +81,29 @@ public class DictionaryStampTests
         Thread.Sleep(20);
         store.Dictionary("en")!.Learn("zorblax");
         store.SaveLearned();
+        Store.Flush();
         Assert.NotEqual(before, store.DictionaryStamp);
         var mid = store.DictionaryStamp;
         Thread.Sleep(20);
         store.Dictionary("en")!.Learn("quibbet");
         store.SaveLearned();
+        Store.Flush();
         Assert.NotEqual(mid, store.DictionaryStamp); // a rewrite, not only the first file
+    }
+
+    [Fact]
+    public void OnlyChangedWordsAreSaved()
+    {
+        var store = new Store(Directory.CreateTempSubdirectory("keeb-").FullName);
+        store.Dictionary("en")!.Learn("zorblax");
+        store.SaveLearned();
+        Store.Flush();
+        var file = Path.Combine(store.LearnedDir, "en.txt");
+        var first = File.GetLastWriteTimeUtc(file);
+        Thread.Sleep(20);
+        store.SaveLearned(); // nothing new: no write
+        Store.Flush();
+        Assert.Equal(first, File.GetLastWriteTimeUtc(file));
     }
 }
 
@@ -141,6 +159,23 @@ public class GifStoreTests
 
 public class GiphyTests
 {
+    [Fact]
+    public void CacheKeepsTheNewestUnderTheLimit()
+    {
+        var dir = Directory.CreateTempSubdirectory("keeb-").FullName;
+        Directory.CreateDirectory(Path.Combine(dir, "folder"));
+        File.WriteAllBytes(Path.Combine(dir, "folder", "copy.gif"), new byte[500]); // the GIF folder's copies aren't this cache's
+        for (int i = 0; i < 5; i++)
+        {
+            var f = Path.Combine(dir, $"{i}.gif");
+            File.WriteAllBytes(f, new byte[100]);
+            File.SetLastWriteTimeUtc(f, DateTime.UtcNow.AddMinutes(i - 10)); // 4 is the newest
+        }
+        Giphy.Prune(dir, 250);
+        Assert.Equal(["3.gif", "4.gif"], Directory.GetFiles(dir).Select(Path.GetFileName).Order());
+        Assert.True(File.Exists(Path.Combine(dir, "folder", "copy.gif")));
+    }
+
     [Fact]
     public void ReadsTheResponse()
     {

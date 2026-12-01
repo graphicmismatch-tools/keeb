@@ -61,13 +61,33 @@ public static class Giphy
         return list;
     }
 
-    /// <summary>Downloads one file (a preview or a GIF) into the cache, once.</summary>
+    /// <summary>Most the GIPHY cache keeps; past it, the least recently used files go (each search adds 30 previews).</summary>
+    public const long CacheLimit = 40_000_000;
+
+    /// <summary>
+    /// Trims the cache to <paramref name="limit"/> bytes, least recently used first. Only its own files: the GIF folder's
+    /// copies live in a subfolder with their own clean-up.
+    /// </summary>
+    public static void Prune(string cacheDir, long limit = CacheLimit)
+    {
+        if (!Directory.Exists(cacheDir)) return;
+        var files = new DirectoryInfo(cacheDir).EnumerateFiles().OrderByDescending(f => f.LastWriteTimeUtc).ToList();
+        long kept = 0;
+        foreach (var f in files)
+        {
+            kept += f.Length;
+            bool stale = f.Name.EndsWith(".part") && f.LastWriteTimeUtc < DateTime.UtcNow.AddMinutes(-1); // a download that died
+            if (kept > limit || stale) try { f.Delete(); } catch (IOException) { }
+        }
+    }
+
+    /// <summary>Downloads one file (a preview or a GIF) into the cache, once; a cached one counts as just used.</summary>
     public static async Task<string> Download(string url, string cacheDir, CancellationToken ct = default)
     {
         Directory.CreateDirectory(cacheDir);
         var name = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(url)))[..16] + ".gif";
         var path = Path.Combine(cacheDir, name);
-        if (File.Exists(path)) return path;
+        if (File.Exists(path)) { try { File.SetLastWriteTimeUtc(path, DateTime.UtcNow); } catch (IOException) { } return path; }
         var bytes = await http.GetByteArrayAsync(url, ct);
         await File.WriteAllBytesAsync(path + ".part", bytes, ct);
         File.Move(path + ".part", path, true);
