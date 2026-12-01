@@ -8,6 +8,8 @@ keeb is an on-screen keyboard for Android. It is built so that what you type sta
 
 **Your GIFs:** GIFs you add in **Emoji & GIFs**, or keep from GIPHY, are copied into keeb's private storage and left out of cloud backup. When you insert one, the app you're typing in gets read access to that one file.
 
+**Your GIF folder (optional):** if you choose a folder in **Emoji & GIFs → GIF folder**, Android gives keeb read access to that folder (and its subfolders) only. keeb reads it to show its GIFs in the keyboard's GIF tab and their count in settings, and never changes, moves or uploads anything there. When you insert one, keeb copies that GIF into its own cache (cleared after a day) and the app you're typing in gets read access to the copy, not to your folder. **Stop using this folder** hands the access back. The folder's address is kept in keeb's settings (so it's in your backups), but a restore onto another phone doesn't carry the access: you choose the folder again there.
+
 **What keeb stores on your phone**, in the app's private storage, which other apps can't read:
 - Your settings, themes and layouts.
 - Word lists and dictionaries you import.

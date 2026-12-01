@@ -80,6 +80,11 @@ public sealed class Settings
     public bool OnlineGifs { get; set; }
     /// <summary>The user's own GIPHY API key (developers.giphy.com); online search needs one.</summary>
     public string? GiphyKey { get; set; }
+    /// <summary>
+    /// A folder on the phone the user picked (an Android document-tree URI) whose GIFs get their own tab in the GIF
+    /// panel. keeb only reads it, and only while that panel is open.
+    /// </summary>
+    public string? GifFolder { get; set; }
     /// <summary>Gboard-style toolbar: settings, clipboard and incognito buttons in the suggestion row while it has nothing else to show.</summary>
     public bool Toolbar { get; set; } = true;
     /// <summary>A row of digits above the letters on every layout that has none (NumberRow.Add).</summary>

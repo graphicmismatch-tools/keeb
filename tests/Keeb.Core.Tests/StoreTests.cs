@@ -127,6 +127,16 @@ public class GifStoreTests
         store.DeleteGif(path);
         Assert.Empty(store.Gifs());
     }
+
+    [Fact]
+    public void RemembersTheGifFolder()
+    {
+        var store = new Store(Directory.CreateTempSubdirectory("keeb-").FullName);
+        const string tree = "content://com.android.externalstorage.documents/tree/primary%3APictures%2FGIFs";
+        Assert.Null(store.LoadSettings().GifFolder);
+        store.Save(new Settings { GifFolder = tree });
+        Assert.Equal(tree, store.LoadSettings().GifFolder);
+    }
 }
 
 public class GiphyTests

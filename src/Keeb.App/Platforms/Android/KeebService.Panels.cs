@@ -189,41 +189,64 @@ public sealed partial class KeebService
         }
     }
 
-    // ---- GIFs: your own, and GIPHY when it's switched on ----
+    // ---- GIFs: your own, your GIF folder, and GIPHY when it's switched on ----
 
-    bool onlineGifs; // the panel shows GIPHY, not your GIFs
+    enum GifSource { Mine, Folder, Giphy }
+    GifSource gifSource; // the GIF panel's open tab
+    readonly record struct GifTile(string Preview, Func<CancellationToken, Task<string>> Send, string? Link, GifSource From);
+    /// <summary>Tiles shown at a time; "More GIFs" shows the next ones, so a big folder doesn't decode all at once.</summary>
+    const int GifPage = 30;
 
     /// <summary>Opens the GIF panel; a query (from the search typed on the keys) searches GIPHY.</summary>
     void OpenGifs(string? query = null)
     {
         var theme = KeyTheme;
         bool canSearch = kb!.CanSearchGifs;
-        if (query is not null) onlineGifs = canSearch;
-        else if (!canSearch) onlineGifs = false;
-        else if (store.Gifs().Count == 0) onlineGifs = true;
+        var folder = kb.Settings.GifFolder;
+        if (query is not null && canSearch) gifSource = GifSource.Giphy;
+        if (gifSource == GifSource.Giphy && !canSearch) gifSource = GifSource.Mine;
+        if (gifSource == GifSource.Folder && folder is null) gifSource = GifSource.Mine;
+        if (query is null && gifSource == GifSource.Mine && store.Gifs().Count == 0)
+            gifSource = folder is not null ? GifSource.Folder : canSearch ? GifSource.Giphy : GifSource.Mine;
 
         var root = new LinearLayout(this) { Orientation = Orientation.Vertical };
         var top = new LinearLayout(this) { Orientation = Orientation.Horizontal };
         top.SetGravity(GravityFlags.CenterVertical);
         top.SetPadding(Dp(8), Dp(6), Dp(8), Dp(6));
-        AView Tab(string title, bool on, Action pick)
+        AView Tab(string title, GifSource source)
         {
+            bool on = gifSource == source;
             var t = Label(title, 14, on ? theme.Accent : theme.HintText, bold: on);
             t.SetPadding(Dp(12), 0, Dp(12), 0);
+            t.SetSingleLine(true);
+            t.Ellipsize = TextUtils.TruncateAt.End;
+            t.SetMaxWidth(Dp(130));
             Ripple(t);
-            t.Click += (_, _) => pick();
+            t.Click += (_, _) => { gifSource = source; OpenGifs(); };
             return t;
         }
-        top.AddView(Tab("Your GIFs", !onlineGifs, () => { onlineGifs = false; OpenGifs(); }), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, Dp(36)));
+        var tabs = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        tabs.SetGravity(GravityFlags.CenterVertical);
+        tabs.AddView(Tab("Your GIFs", GifSource.Mine), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, Dp(36)));
+        if (folder is not null)
+            tabs.AddView(Tab(folderName ?? "Folder", GifSource.Folder), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, Dp(36)));
+        if (canSearch)
+            tabs.AddView(Tab("GIPHY", GifSource.Giphy), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, Dp(36)));
+        var tabScroll = new HorizontalScrollView(this) { HorizontalScrollBarEnabled = false };
+        tabScroll.AddView(tabs);
+        top.AddView(tabScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, Dp(36), 0));
         if (canSearch)
         {
-            top.AddView(Tab("GIPHY", onlineGifs, () => { onlineGifs = true; OpenGifs(); }), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, Dp(36)));
-            var search = Label("🔍  " + (string.IsNullOrEmpty(query) ? "Search GIPHY" : query), 15, string.IsNullOrEmpty(query) ? theme.HintText : theme.Text);
+            // With a folder tab too there's no room for the pill: a search button instead.
+            bool compact = folder is not null && string.IsNullOrEmpty(query);
+            var search = Label(compact ? "🔍" : "🔍  " + (string.IsNullOrEmpty(query) ? "Search GIPHY" : query), 15, string.IsNullOrEmpty(query) ? theme.HintText : theme.Text);
             search.Background = Rounded(theme.Key, 18);
-            search.SetPadding(Dp(14), 0, Dp(14), 0);
+            search.Gravity = compact ? GravityFlags.Center : GravityFlags.CenterVertical;
+            search.ContentDescription = "Search GIPHY";
+            search.SetPadding(Dp(compact ? 0 : 14), 0, Dp(compact ? 0 : 14), 0);
             search.SetSingleLine(true);
             search.Click += (_, _) => { ClosePanel(); Apply(kb.StartGifSearch(query ?? "")); };
-            top.AddView(search, new LinearLayout.LayoutParams(0, Dp(36), 1) { LeftMargin = Dp(8) });
+            top.AddView(search, compact ? new LinearLayout.LayoutParams(Dp(44), Dp(36)) { LeftMargin = Dp(8) } : new LinearLayout.LayoutParams(0, Dp(36), 1) { LeftMargin = Dp(8) });
         }
         root.AddView(top);
 
@@ -232,7 +255,7 @@ public sealed partial class KeebService
         var scroll = new ScrollView(this);
         scroll.AddView(grid);
         root.AddView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1));
-        if (onlineGifs)
+        if (gifSource == GifSource.Giphy)
         {
             var credit = Label("Powered by GIPHY", 11, theme.HintText);
             credit.Gravity = GravityFlags.Center;
@@ -241,55 +264,106 @@ public sealed partial class KeebService
         root.AddView(BottomBar(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, Dp(48)));
         ShowPanel(root);
 
-        void Note(string text) { grid.RemoveAllViews(); var n = Label(text, 14, theme.HintText); n.SetPadding(Dp(10), Dp(16), Dp(10), Dp(16)); grid.AddView(n); }
-
-        if (!onlineGifs)
+        void Note(string text, bool add = false)
         {
-            var mine = store.Gifs();
-            bool needsKey = kb.Settings.OnlineGifs && string.IsNullOrWhiteSpace(kb.Settings.GiphyKey);
-            if (mine.Count > 0) Fill(grid, [.. mine.Select(p => (Preview: p, Send: (Func<CancellationToken, Task<string>>)(_ => Task.FromResult(p)), Link: (string?)null, Mine: true))]);
-            else Note(canSearch ? "No GIFs of your own yet. Long-press one on GIPHY to keep it, or add some in the keeb app (Emoji & GIFs)."
-                : needsKey ? "You can add your own GIFs in the keeb app (Emoji & GIFs)." : "Add your own GIFs in the keeb app (Emoji & GIFs). Online GIF search is off; you can turn it on there.");
-            if (needsKey) // search is on, but there's no key yet: say where it goes, above the GIFs
+            if (!add) grid.RemoveAllViews();
+            var n = Label(text, 14, theme.HintText);
+            n.SetPadding(Dp(10), Dp(16), Dp(10), Dp(16));
+            grid.AddView(n);
+        }
+
+        switch (gifSource)
+        {
+            case GifSource.Mine:
             {
-                var n = Label("To search GIPHY, paste your own GIPHY API key in the keeb app: Emoji & GIFs → Your GIPHY API key.", 14, theme.Accent);
-                n.SetPadding(Dp(10), Dp(12), Dp(10), Dp(8));
-                n.Click += (_, _) => Apply(kb.Do(new UtilAction(Util.OpenSettings)));
-                grid.AddView(n, 0);
+                var mine = store.Gifs();
+                bool needsKey = kb.Settings.OnlineGifs && string.IsNullOrWhiteSpace(kb.Settings.GiphyKey);
+                if (mine.Count > 0) Fill(grid, [.. mine.Select(p => new GifTile(p, _ => Task.FromResult(p), null, GifSource.Mine))]);
+                else Note(canSearch ? "No GIFs of your own yet. Long-press one on GIPHY to keep it, or add some in the keeb app (Emoji & GIFs)."
+                    : folder is not null ? "No GIFs of your own yet. Long-press one in your folder's tab to keep it here, or add some in the keeb app (Emoji & GIFs)."
+                    : needsKey ? "You can add your own GIFs, or choose a GIF folder, in the keeb app (Emoji & GIFs)."
+                    : "Add your own GIFs, or choose a folder of them, in the keeb app (Emoji & GIFs). Online GIF search is off; you can turn it on there.");
+                if (needsKey) // search is on, but there's no key yet: say where it goes, above the GIFs
+                {
+                    var n = Label("To search GIPHY, paste your own GIPHY API key in the keeb app: Emoji & GIFs → Your GIPHY API key.", 14, theme.Accent);
+                    n.SetPadding(Dp(10), Dp(12), Dp(10), Dp(8));
+                    n.Click += (_, _) => Apply(kb.Do(new UtilAction(Util.OpenSettings)));
+                    grid.AddView(n, 0);
+                }
+                return;
             }
-            return;
+            case GifSource.Folder:
+            {
+                Note("Loading…");
+                var cts = gifWork = new CancellationTokenSource();
+                var tree = folder!;
+                Task.Run(() =>
+                {
+                    string? error = null;
+                    List<GifFolder.Gif> found = [];
+                    string? name = null;
+                    if (!GifFolder.CanRead(this, tree)) error = "keeb can't open your GIF folder any more. Choose it again in the keeb app (Emoji & GIFs → GIF folder).";
+                    else
+                    {
+                        name = GifFolder.Name(this, tree);
+                        try { found = GifFolder.List(this, tree); }
+                        catch (Exception) { error = "Couldn't read your GIF folder. Choose it again in the keeb app (Emoji & GIFs → GIF folder)."; }
+                    }
+                    handler.Post(() =>
+                    {
+                        if (cts.IsCancellationRequested) return;
+                        if (name is not null && name != folderName) { folderName = name; OpenGifs(); return; } // put its name on the tab
+                        if (error is not null) Note(error);
+                        else if (found.Count == 0) Note($"No GIFs in {name ?? "your folder"} yet. Save some there and they show up here.");
+                        else Fill(grid, [.. found.Select(g => new GifTile(g.Uri.ToString(), _ => Task.Run(() => GifFolder.CopyToCache(this, g)), null, GifSource.Folder))]);
+                    });
+                });
+                return;
+            }
         }
 
         Note("Loading…");
-        var cts = gifWork = new CancellationTokenSource();
+        var work = gifWork = new CancellationTokenSource();
         var key = kb.Settings.GiphyKey!;
         var cache = Path.Combine(CacheDir!.AbsolutePath, "gifs");
         Task.Run(async () =>
         {
             try
             {
-                var found = await Giphy.Find(key, query ?? "", cts.Token);
-                var tiles = new List<(string Preview, Func<CancellationToken, Task<string>> Send, string? Link, bool Mine)>();
+                var found = await Giphy.Find(key, query ?? "", work.Token);
+                var tiles = new List<GifTile>();
                 foreach (var g in found)
-                    tiles.Add((await Giphy.Download(g.PreviewUrl, cache, cts.Token), t => Giphy.Download(g.GifUrl, cache, t), g.PageUrl, false));
-                handler.Post(() => { if (!cts.IsCancellationRequested) { if (tiles.Count == 0) Note("No GIFs found."); else Fill(grid, tiles); } });
+                    tiles.Add(new(await Giphy.Download(g.PreviewUrl, cache, work.Token), t => Giphy.Download(g.GifUrl, cache, t), g.PageUrl, GifSource.Giphy));
+                handler.Post(() => { if (!work.IsCancellationRequested) { if (tiles.Count == 0) Note("No GIFs found."); else Fill(grid, tiles); } });
             }
             catch (System.OperationCanceledException) { }
-            catch (Exception e) { handler.Post(() => { if (!cts.IsCancellationRequested) Note(e is InvalidOperationException ? e.Message : "Couldn't reach GIPHY. Check your connection."); }); }
+            catch (Exception e) { handler.Post(() => { if (!work.IsCancellationRequested) Note(e is InvalidOperationException ? e.Message : "Couldn't reach GIPHY. Check your connection."); }); }
         });
     }
 
-    /// <summary>GIF tiles, three to a row, animated where Android can (9+). Tap sends one; long-press keeps or deletes it.</summary>
-    void Fill(LinearLayout grid, List<(string Preview, Func<CancellationToken, Task<string>> Send, string? Link, bool Mine)> tiles)
+    /// <summary>The GIF folder's name for its tab, learned the first time the tab opens.</summary>
+    string? folderName;
+
+    /// <summary>
+    /// GIF tiles, three to a row, animated where Android can (9+), a page at a time. Tap sends one; long-press keeps it
+    /// in your GIFs, or deletes one of yours.
+    /// </summary>
+    void Fill(LinearLayout grid, List<GifTile> tiles, int from = 0)
     {
-        grid.RemoveAllViews();
+        if (from == 0) grid.RemoveAllViews();
+        else grid.RemoveViewAt(grid.ChildCount - 1); // the More button
         int size = (Resources!.DisplayMetrics!.WidthPixels - Dp(12)) / 3 - Dp(6);
-        for (int i = 0; i < tiles.Count; i += 3)
+        int to = Math.Min(tiles.Count, from + GifPage);
+        for (int i = from; i < to; i += 3)
         {
             var row = new LinearLayout(this) { Orientation = Orientation.Horizontal };
-            foreach (var tile in tiles.Skip(i).Take(3))
+            foreach (var tile in tiles.Skip(i).Take(Math.Min(3, to - i)))
             {
-                var image = new ImageView(this) { Clickable = true, LongClickable = true, ContentDescription = tile.Mine ? "Your GIF" : "GIF from GIPHY" };
+                var image = new ImageView(this)
+                {
+                    Clickable = true, LongClickable = true,
+                    ContentDescription = tile.From switch { GifSource.Mine => "Your GIF", GifSource.Folder => "GIF from your folder", _ => "GIF from GIPHY" },
+                };
                 image.SetScaleType(ImageView.ScaleType.CenterCrop);
                 image.Background = Rounded(KeyTheme.Key, 8);
                 image.ClipToOutline = true;
@@ -303,7 +377,7 @@ public sealed partial class KeebService
                 image.LongClick += (_, _) =>
                 {
                     image.PerformHapticFeedback(FeedbackConstants.LongPress);
-                    if (tile.Mine) Menu(image, ("Delete", () => { store.DeleteGif(tile.Preview); OpenGifs(); }));
+                    if (tile.From == GifSource.Mine) Menu(image, ("Delete", () => { store.DeleteGif(tile.Preview); OpenGifs(); }));
                     else Menu(image, ("Keep in your GIFs", async () =>
                     {
                         try { using var f = File.OpenRead(await tile.Send(CancellationToken.None)); store.AddGif(f); Toast.MakeText(this, "Kept in your GIFs", ToastLength.Short)?.Show(); }
@@ -314,25 +388,43 @@ public sealed partial class KeebService
             }
             grid.AddView(row);
         }
+        if (to < tiles.Count)
+        {
+            var more = Label($"More GIFs ({tiles.Count - to} left)", 14, KeyTheme.Accent, bold: true);
+            more.Gravity = GravityFlags.Center;
+            Ripple(more);
+            more.Click += (_, _) => Fill(grid, tiles, to);
+            grid.AddView(more, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, Dp(48)));
+        }
     }
 
-    /// <summary>Loads a GIF into a tile, scaled to it, off the main thread; animated on Android 9+, its first frame before.</summary>
-    void Show(ImageView image, string path, int size)
+    /// <summary>
+    /// Loads a GIF into a tile (a file path, or a content:// URI from the GIF folder), scaled to it, off the main thread;
+    /// animated on Android 9+, its first frame before.
+    /// </summary>
+    void Show(ImageView image, string source, int size)
     {
+        bool isUri = source.StartsWith("content://", StringComparison.Ordinal);
         Task.Run(() =>
         {
             try
             {
                 Drawable? d;
                 if (OperatingSystem.IsAndroidVersionAtLeast(28))
-                    d = Android.Graphics.ImageDecoder.DecodeDrawable(Android.Graphics.ImageDecoder.CreateSource(new Java.IO.File(path)), new FitTo(size));
+                {
+                    var src = isUri ? Android.Graphics.ImageDecoder.CreateSource(ContentResolver!, Android.Net.Uri.Parse(source)!)
+                        : Android.Graphics.ImageDecoder.CreateSource(new Java.IO.File(source));
+                    d = Android.Graphics.ImageDecoder.DecodeDrawable(src, new FitTo(size));
+                }
                 else
                 {
+                    Stream Open() => isUri ? ContentResolver!.OpenInputStream(Android.Net.Uri.Parse(source)!)! : File.OpenRead(source);
                     var bounds = new Android.Graphics.BitmapFactory.Options { InJustDecodeBounds = true };
-                    Android.Graphics.BitmapFactory.DecodeFile(path, bounds);
+                    using (var s = Open()) Android.Graphics.BitmapFactory.DecodeStream(s, null, bounds);
                     int sample = 1;
                     while (bounds.OutWidth / (sample * 2) >= size) sample *= 2;
-                    d = Android.Graphics.BitmapFactory.DecodeFile(path, new Android.Graphics.BitmapFactory.Options { InSampleSize = sample }) is { } bmp ? new BitmapDrawable(Resources, bmp) : null;
+                    using var s2 = Open();
+                    d = Android.Graphics.BitmapFactory.DecodeStream(s2, null, new Android.Graphics.BitmapFactory.Options { InSampleSize = sample }) is { } bmp ? new BitmapDrawable(Resources, bmp) : null;
                 }
                 handler.Post(() =>
                 {

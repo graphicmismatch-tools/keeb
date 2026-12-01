@@ -83,7 +83,7 @@ public sealed class MainPage : ContentPage
             UI.Divider(),
             UI.Nav("vibration", "Sound & vibration", $"Vibration {OnOff(s.Haptics)} · sound {OnOff(s.Sound)}", FeedbackPage),
             UI.Divider(),
-            UI.Nav("mood", "Emoji & GIFs", $"{Store.Gifs().Count} GIFs of your own · online search {OnOff(s.OnlineGifs)}", GifsPage),
+            UI.Nav("mood", "Emoji & GIFs", $"{Store.Gifs().Count} GIFs of your own{(s.GifFolder is null ? "" : " · a GIF folder")} · online search {OnOff(s.OnlineGifs)}", GifsPage),
             UI.Divider(),
             UI.Nav("content_paste", "Clipboard & privacy", $"Clipboard history {OnOff(s.Clipboard)}", PrivacyPage),
             UI.Divider(),
@@ -267,6 +267,53 @@ public sealed class MainPage : ContentPage
             }
         }
         Fill();
+        // A folder of GIFs on the phone, read in place: its own tab in the GIF panel.
+        var folderCard = new VerticalStackLayout();
+        async void FillFolder()
+        {
+            folderCard.Clear();
+#if ANDROID
+            var context = Platform.AppContext;
+            if (settings.GifFolder is not { } tree)
+            {
+                folderCard.Add(UI.Nav("folder", "Choose a GIF folder", "Its GIFs get their own tab in the keyboard, and new ones show up as you save them", PickFolder));
+                return;
+            }
+            folderCard.Add(UI.Muted("Looking in the folder…"));
+            var (name, subtitle) = await Task.Run(() =>
+            {
+                bool readable = GifFolder.CanRead(context, tree);
+                var name = (readable ? GifFolder.Name(context, tree) : null) ?? "Your folder";
+                if (!readable) return (name, "keeb can't open it any more (after a restore, or its access was removed). Tap to choose it again");
+                int n;
+                try { n = GifFolder.List(context, tree).Count; } catch (Exception) { return (name, "Couldn't read it. Tap to choose it again"); }
+                return (name, $"{(n >= GifFolder.Limit ? $"{n}+" : n.ToString())} GIF{(n == 1 ? "" : "s")}, subfolders included. Tap to choose another");
+            });
+            if (settings.GifFolder != tree) return; // changed meanwhile
+            folderCard.Clear();
+            folderCard.Add(UI.Nav("folder", name, subtitle, PickFolder));
+            folderCard.Add(UI.Divider());
+            folderCard.Add(UI.Flat("Stop using this folder", () =>
+            {
+                GifFolder.Release(context, tree);
+                settings.GifFolder = null;
+                Save();
+                FillFolder();
+            }));
+#endif
+        }
+#if ANDROID
+        async Task PickFolder()
+        {
+            if (await MainActivity.PickFolder() is not { } picked) return;
+            try { GifFolder.Keep(Platform.AppContext, picked, settings.GifFolder); }
+            catch (Java.Lang.SecurityException) { await DisplayAlertAsync("Couldn't use that folder", "Android didn't let keeb keep access to it. Try a folder in your phone's storage.", "OK"); return; }
+            settings.GifFolder = picked.ToString();
+            Save();
+            FillFolder();
+        }
+#endif
+        FillFolder();
         // Your own GIPHY key, pasted in: keeb ships none, and never fetches one.
         var key = new Entry
         {
@@ -332,6 +379,9 @@ public sealed class MainPage : ContentPage
                 }),
                 count),
             grid,
+            UI.Header("GIF folder"),
+            UI.Card(folderCard),
+            UI.Muted("keeb only reads the folder you pick, and only to show its GIFs in the keyboard; it never changes or uploads anything in it."),
             UI.Header("Online GIF search"),
             UI.Card(
                 UI.Toggle("Search GIPHY", "Search and trending GIFs from GIPHY in the GIF tab. Off by default", settings.OnlineGifs, on =>
