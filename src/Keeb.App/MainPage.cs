@@ -83,6 +83,8 @@ public sealed class MainPage : ContentPage
             UI.Divider(),
             UI.Nav("vibration", "Sound & vibration", $"Vibration {OnOff(s.Haptics)} · sound {OnOff(s.Sound)}", FeedbackPage),
             UI.Divider(),
+            UI.Nav("mood", "Emoji & GIFs", $"{Store.Gifs().Count} GIFs of your own · online search {OnOff(s.OnlineGifs)}", GifsPage),
+            UI.Divider(),
             UI.Nav("content_paste", "Clipboard & privacy", $"Clipboard history {OnOff(s.Clipboard)}", PrivacyPage),
             UI.Divider(),
             UI.Nav("accessibility_new", "Accessibility", s.Scanning ? "Switch scanning on" : s.Echo != Echo.Off ? $"Spoken echo: {s.Echo.ToString().ToLowerInvariant()}" : "Spoken echo, switch scanning, large print", AccessibilityPage)));
@@ -221,7 +223,7 @@ public sealed class MainPage : ContentPage
         UI.Muted("Long-press a copy in the clipboard row to pin it; pins stay until you unpin them. The incognito button (the mask, in the toolbar) stops learning and clipboard history until you tap it again."),
         UI.Header("Privacy"),
         UI.Card(
-            UI.Row("No internet", "keeb has no internet permission: nothing you type can leave this phone", UI.Icon("check_circle", 24, "AccentText"), "shield"),
+            UI.Row("Offline", "Nothing you type leaves this phone. The one exception, GIF search on GIPHY, is off unless you turn it on (Emoji & GIFs)", UI.Icon("check_circle", 24, "AccentText"), "shield"),
             UI.Row("Password fields", "No suggestions, learning, clipboard history or spoken echo there, whatever is set", UI.Icon("check_circle", 24, "AccentText"), "shield"),
             UI.Divider(),
             UI.Nav("visibility", "Privacy policy", "What keeb stores, and where", () => ShowText("Privacy", "PRIVACY.md"))));
@@ -239,6 +241,63 @@ public sealed class MainPage : ContentPage
                 UI.Divider(),
                 UI.Nav("palette", "High-contrast themes", "high-contrast and high-contrast-light", async () => await Navigation.PushAsync(new ThemePage()))),
             UI.Muted("With TalkBack on, every key is read by name, and a key's accents and flicks are in TalkBack's actions menu."));
+    }
+
+    Task GifsPage()
+    {
+        var grid = new Grid { ColumnSpacing = 8, RowSpacing = 8, ColumnDefinitions = [new(GridLength.Star), new(GridLength.Star), new(GridLength.Star)] };
+        var count = UI.Muted("");
+        void Fill()
+        {
+            grid.Clear();
+            grid.RowDefinitions.Clear();
+            var gifs = Store.Gifs();
+            count.Text = gifs.Count == 0 ? "None yet. They show in the keyboard's GIF tab (on the emoji page)." : $"{gifs.Count} GIF{(gifs.Count == 1 ? "" : "s")}. Tap one to remove it.";
+            for (int i = 0; i < gifs.Count; i++)
+            {
+                if (i % 3 == 0) grid.RowDefinitions.Add(new(GridLength.Auto));
+                var path = gifs[i];
+                var image = new Image { Source = ImageSource.FromFile(path), Aspect = Aspect.AspectFill, HeightRequest = 100, IsAnimationPlaying = true };
+                SemanticProperties.SetDescription(image, "Your GIF");
+                UI.Tap(image, async () =>
+                {
+                    if (await DisplayAlertAsync("Remove this GIF?", null, "Remove", "Cancel")) { Store.DeleteGif(path); Fill(); }
+                });
+                grid.Add(new Border { StyleClass = ["card"], Padding = 0, Content = image }, i % 3, i / 3);
+            }
+        }
+        Fill();
+        var key = new Entry { Placeholder = "GIPHY API key", Text = settings.GiphyKey, IsPassword = true, WidthRequest = 180 };
+        key.Unfocused += (_, _) => { settings.GiphyKey = string.IsNullOrWhiteSpace(key.Text) ? null : key.Text.Trim(); Save(); };
+        return Push("Emoji & GIFs",
+            UI.Header("Your GIFs"),
+            UI.Card(
+                UI.Nav("add", "Add GIFs", "From your files. They stay on this phone, in keeb's own storage", async () =>
+                {
+                    var picked = await FilePicker.Default.PickMultipleAsync(new PickOptions
+                    {
+                        PickerTitle = "GIFs",
+                        FileTypes = new FilePickerFileType(new Dictionary<DevicePlatform, IEnumerable<string>> { [DevicePlatform.Android] = ["image/gif"] }),
+                    });
+                    int added = 0, refused = 0;
+                    foreach (var f in picked ?? [])
+                    {
+                        if (f is null) continue;
+                        try { using var st = await f.OpenReadAsync(); Store.AddGif(st); added++; }
+                        catch (InvalidDataException) { refused++; }
+                    }
+                    if (refused > 0) await DisplayAlertAsync("Some weren't added", $"{refused} file{(refused == 1 ? " wasn't a GIF or was" : "s weren't GIFs or were")} over 20 MB.", "OK");
+                    if (added > 0) Fill();
+                }),
+                count),
+            grid,
+            UI.Header("Online GIF search"),
+            UI.Card(
+                UI.Toggle("Search GIPHY", "Search and trending GIFs from GIPHY in the GIF tab. Off by default", settings.OnlineGifs, on => { settings.OnlineGifs = on; Save(); }, "gif_box"),
+                UI.Row("API key", "Your own free key, from developers.giphy.com", key, "tune"),
+                UI.Muted("This is the only part of keeb that goes online. When it's on, what you search for, and your key, go to GIPHY (api.giphy.com), and the GIFs come from there. Never in password fields or incognito. Everything else stays on this phone.")),
+            UI.Header("Emoji"),
+            UI.Card(UI.Row("Emoji, emoticons and GIFs", "Long-press the comma key to open them; the bar along the bottom switches between the three", new ContentView(), "mood")));
     }
 
     Task DictionariesPage() => Push("Dictionaries",

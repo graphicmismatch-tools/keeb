@@ -1,0 +1,59 @@
+using System.Text.Json;
+
+namespace Keeb.App;
+
+/// <summary>
+/// GIF search on GIPHY, for the GIF panel. Only used when online GIFs are switched on (Settings.OnlineGifs) with the
+/// user's own API key, never in password fields or incognito (KeyboardState.CanSearchGifs). It sends the search words
+/// and the key to api.giphy.com, and nothing else; results are rated G.
+/// </summary>
+public static class Giphy
+{
+    public sealed record Gif(string Id, string Title, string PreviewUrl, string GifUrl, string PageUrl);
+
+    static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(15) };
+
+    /// <summary>Trending GIFs for an empty query, else search results.</summary>
+    public static async Task<List<Gif>> Find(string key, string query, CancellationToken ct = default)
+    {
+        var url = query.Length == 0
+            ? $"https://api.giphy.com/v1/gifs/trending?api_key={Uri.EscapeDataString(key)}&limit=30&rating=g"
+            : $"https://api.giphy.com/v1/gifs/search?api_key={Uri.EscapeDataString(key)}&q={Uri.EscapeDataString(query)}&limit=30&rating=g&lang=en";
+        using var res = await http.GetAsync(url, ct);
+        if ((int)res.StatusCode is 401 or 403) throw new InvalidOperationException("GIPHY refused the API key. Check it in keeb → Emoji & GIFs.");
+        res.EnsureSuccessStatusCode();
+        using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
+        return Parse(doc.RootElement);
+    }
+
+    /// <summary>The GIFs in a GIPHY response: a small preview to show, the full GIF to send, and its GIPHY page.</summary>
+    public static List<Gif> Parse(JsonElement root)
+    {
+        var list = new List<Gif>();
+        if (!root.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array) return list;
+        foreach (var g in data.EnumerateArray())
+        {
+            if (!g.TryGetProperty("images", out var images)) continue;
+            string? Url(string kind) => images.TryGetProperty(kind, out var i) && i.TryGetProperty("url", out var u) ? u.GetString() : null;
+            var preview = Url("fixed_width_small") ?? Url("fixed_width") ?? Url("downsized");
+            var gif = Url("fixed_width") ?? Url("downsized") ?? Url("original");
+            if (preview is null || gif is null) continue;
+            list.Add(new Gif(g.TryGetProperty("id", out var id) ? id.GetString() ?? "" : "", g.TryGetProperty("title", out var t) ? t.GetString() ?? "" : "",
+                preview, gif, g.TryGetProperty("url", out var page) ? page.GetString() ?? gif : gif));
+        }
+        return list;
+    }
+
+    /// <summary>Downloads one file (a preview or a GIF) into the cache, once.</summary>
+    public static async Task<string> Download(string url, string cacheDir, CancellationToken ct = default)
+    {
+        Directory.CreateDirectory(cacheDir);
+        var name = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(url)))[..16] + ".gif";
+        var path = Path.Combine(cacheDir, name);
+        if (File.Exists(path)) return path;
+        var bytes = await http.GetByteArrayAsync(url, ct);
+        await File.WriteAllBytesAsync(path + ".part", bytes, ct);
+        File.Move(path + ".part", path, true);
+        return path;
+    }
+}

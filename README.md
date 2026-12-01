@@ -2,16 +2,17 @@
 
 <img src="src/Keeb.App/Platforms/Android/Resources/mipmap-xxxhdpi/appicon.png" width="128" alt="The keeb icon: an old IBM Model M keyboard with a red pencil across it">
 
-An on-screen keyboard where the keyboard itself is data, in the spirit of QMK/VIA. Every key, layer, gesture, flick angle, theme and input method is set in a layout file, and you can edit it all visually on the phone. Typing, suggestions and learning happen entirely on the device, and the app does not have the internet permission.
+An on-screen keyboard where the keyboard itself is data, in the spirit of QMK/VIA. Every key, layer, gesture, flick angle, theme and input method is set in a layout file, and you can edit it all visually on the phone. Typing, suggestions and learning happen entirely on the device. The only thing that can go online is GIF search on GIPHY, which is off until you turn it on.
 
 - **Typing styles.** Gboard-style keys with long-press popups (qwerty follows Gboard's arrangement: digits on the top row's long-press, symbols on the others, `?123 , 🌐 space . ⏎` along the bottom in every language, and Gboard's two symbol pages; **qwerty-numbers** adds a number row), flick keys in the Thumbkey/MessagEase/Japanese 12-key style, and swipe typing.
 - **Suggestions.** A suggestion row with autocomplete, autocorrect and next-word predictions (bundled word pairs for 25 languages, English included). Backspace right after an autocorrect undoes it, **Autocorrect strength** (Mild, Normal, Strong) sets how sure it must be, **Never correct** lists words it leaves alone, and new words and word pairs are learned. Text shortcuts (**Settings → Dictionaries → Text shortcuts**) offer a phrase for what you type, like "brb" → "be right back". A phrase can hold `{date}`, `{time}`, `{clipboard}` (your newest copy) and `{cursor}` (where the cursor lands), e.g. "sig" → `Best,{cursor}\n— R`; the same placeholders work in the text of a macro (`@macro:{date}|@enter`), and `{{` types a `{`. Tap at the end of a word, or slide the space bar cursor there, to get its suggestions back and fix it. Long-press a suggestion to forget a word keeb learned by mistake, or remove words under **Settings → Dictionaries → Learned words**.
 - **Sentences.** Capitals at the start of a sentence, wherever the text field asks for them. Double space types ". ", and punctuation after a picked suggestion goes before its space.
 - **QMK behaviors.** Layers (MO/TG/TO/OSL), mod-tap, layer-tap, tap-dance, combos, leader sequences, key overrides, auto shift, macros, Ctrl/Alt/Meta, arrow keys and F-keys.
-- **Emoji.** Every emoji your phone can draw, a category at a time, with skin tones on long-press, plus a page of kaomoji (¯\\_(ツ)_/¯). The first page (🕘) holds the ones you used last. 🔍 searches by name: type on the letters ("red heart", "pizz") and pick from the row. Open it by long-pressing the comma key, as on Gboard (on the 12-key and flick layouts, from 🌐 or the enter key's flicks). In English, a word that names an emoji offers it in the suggestion row ("pizza" gives 🍕).
+- **Emoji, emoticons and GIFs.** Gboard's panel: long-press the comma key, and the bar along the bottom switches between emoji, GIFs and text emoticons (:-) and kaomoji, by mood). Emoji come a category at a time under outline tabs, recent ones first, with skin tones on long-press; the search tab finds them by name (type "red heart", "pizz" on the letters). GIFs are your own (add them in the app, or keep ones from GIPHY), inserted into apps that take GIFs; GIF search on GIPHY is there too once you turn it on and add your free GIPHY key (**Emoji & GIFs**). In English, a word that names an emoji offers it in the suggestion row ("pizza" gives 🍕).
 - **Per-app settings.** Give an app its own layout and switches, like Colemak and no autocorrect in Termux (**Settings → Typing → Per-app settings**). keeb switches to that layout in the app and back when you leave it.
 - **Email and web fields.** The comma key types `@` in email fields and `/` in web address fields, and autocorrect, smart punctuation and predictions stay off there.
 - **Settings app.** A short main menu (Languages & layouts, Theme, Look & feel, Text correction, Gestures & swiping, Sound & vibration, Clipboard & privacy, Accessibility, Dictionaries, Advanced, Backup & restore, About), each row with a summary of what's set, and a page per topic.
+- **Clipboard.** Gboard's clipboard panel, from the toolbar's clipboard button: your copies as tiles, pinned ones first. Tap to paste, long-press to pin or delete.
 - **Toolbar.** Like Gboard's: while there are no suggestions, the row above the keys has buttons for settings, clipboard (your copies and pins) and incognito, which turns the mask icon to the accent color while it's on. Off under **Settings → Look → Toolbar**.
 - **Number row.** Digits above the letters on any layout, on or off under **Settings → Look**.
 - **One-handed and split.** Shrink the keys to one side for a thumb, or split them into two halves (always, or only sideways). **Settings → Look**.
@@ -77,7 +78,7 @@ The app already meets Play's technical requirements: it targets API 36, ships 64
 
 In Play Console:
 - **Privacy policy**: link to [`PRIVACY.md`](PRIVACY.md). The app also shows it under **About**.
-- **Data safety**: answer that no data is collected and no data is shared. keeb has no internet permission. Learned words stay on the device and are left out of cloud backup.
+- **Data safety**: nothing is collected. keeb has the internet permission only for GIF search on GIPHY, which is off by default; when a user turns it on, their GIF search words go to GIPHY at their request (declare that as shared with a third party, optional, user-initiated, if Play asks). Learned words stay on the device and are left out of cloud backup.
 - **App access**: nothing is restricted and there is no login.
 - **Ads**: none.
 - **Category**: Tools. Screenshots should show the keyboard in use and the settings app.
@@ -169,8 +170,9 @@ Action types are `text`, `keycode`, `shift`, `capslock`, `backspace`, `enter`, `
 | `@macro:h\|i\|@enter` | run a sequence of actions |
 | `@hex` `@leader` `@convert` `@kana` `@none` | Unicode hex entry, leader key, kanji/hanzi convert, the ゛゜小 key, nothing |
 | `@cut` `@copy` `@paste` `@pasteplain` `@selectall` `@undo` `@redo` `@find` | editing (QMK `KC_CUT`, `KC_COPY`, `KC_PSTE`, `KC_UNDO`, `KC_AGIN`, `KC_FIND`) |
-| `@clipboard` | clipboard history: your last 20 copies in the suggestion row, kept in memory for an hour. Long-press a copy to pin it (📌): pinned ones stay, come first, and show even with history off. Long-press again to unpin |
+| `@clipboard` | the clipboard panel, like Gboard's: pinned copies and your last 20 (kept in memory for an hour) as tiles. Tap to paste; long-press to pin or delete; a switch turns history on or off |
 | `@incognito` | nothing is learned and no copies are kept until you tap it again or the keyboard restarts; the space bar shows 🕶 |
+| `@gifs` | the GIF panel: your own GIFs, and GIPHY search once it's turned on |
 | `@emojisearch` | search emoji by name: the letters type into the search, matches show in the suggestion row; backspace on an empty search, or any other key, ends it |
 | `@onehanded` | cycle one-handed mode: off → left → right (saved, like the setting) |
 | `@wordleft` `@wordright` `@deleteword` `@deletewordforward` | move or delete by word |

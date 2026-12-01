@@ -420,24 +420,22 @@ public class KeyboardStateTests
         kb.AddClip("first", 0);
         kb.AddClip("second", 10);
         kb.AddClip("first", 20); // copied again: moves to the front
-        var fx = kb.Do(new UtilAction(Util.Clipboard));
-        Assert.Equal(["first", "second"], Assert.Single(fx.OfType<Suggestions>(), s => s.Clips).Words);
-        Assert.Equal("second", Committed(kb.PickSuggestion(1))); // pasted as is: no space, not learned
-        Assert.Empty(kb.CurrentSuggestions);
+        Assert.Equal(["first", "second"], kb.ClipItems().Select(c => c.Text));
+        Assert.Equal("second", Committed(kb.PasteClip("second"))); // pasted as is: no space, not learned
 
         kb.Tick(KeyboardState.ClipMs + 30); // an hour later
-        Assert.DoesNotContain(kb.Do(new UtilAction(Util.Clipboard)), e => e is Suggestions { Words.Count: > 0 });
+        Assert.Empty(kb.ClipItems());
 
         var password = New();
         password.AddClip("secret", 0);
         password.StartInput(inputIsSensitive: true);
-        Assert.DoesNotContain(password.Do(new UtilAction(Util.Clipboard)), e => e is Suggestions { Words.Count: > 0 });
+        Assert.Empty(password.ClipItems());
 
         var off = New();
         off.Settings = new Settings { Clipboard = false };
         off.AddClip("nope", 0);
         off.Settings = new Settings();
-        Assert.DoesNotContain(off.Do(new UtilAction(Util.Clipboard)), e => e is Suggestions { Words.Count: > 0 }); // never kept
+        Assert.Empty(off.ClipItems()); // never kept
     }
 
     [Fact]
@@ -449,23 +447,37 @@ public class KeyboardStateTests
         Assert.NotSame(qwerty, expanded);
         Assert.Equal(before, qwerty.Find("emoji")!.Rows.Sum(r => r.Keys.Count)); // the original is untouched
         var first = expanded.Find("emoji")!; // the recent page, favorites until something's typed
-        Assert.Equal(Emoji.Favorites[0], ((TextAction)first.Rows[0].Keys[0].Tap).Text);
+        Assert.Equal(Emoji.Favorites[0], ((TextAction)first.Rows[1].Keys[0].Tap).Text); // row 0 is the tabs
         Assert.True(Emoji.IsRecentPage(first));
-        Assert.Equal("😀", ((TextAction)expanded.Layers.First(l => l.Id.StartsWith("emoji-1")).Rows[0].Keys[0].Tap).Text);
-        Assert.All(expanded.Layers.Where(l => l.Id.StartsWith("emoji")), l =>
+        Assert.Equal("😀", ((TextAction)expanded.Layers.First(l => l.Id.StartsWith("emoji-1")).Rows[1].Keys[0].Tap).Text);
+        var panel = expanded.Layers.Where(l => l.Id.StartsWith("emoji") || l.Id.StartsWith(Emoji.EmoticonsId)).ToList();
+        Assert.Contains(panel, l => l.Id == Emoji.EmoticonsId);
+        Assert.All(panel, l =>
         {
+            Assert.Equal(Emoji.RowsPerPage + 2, l.Rows.Count); // tabs, the same number of emoji rows on every page, bottom
             Assert.Equal(Emoji.PerRow, l.Rows[^1].Keys.Sum(k => k.Width), 3); // the bottom row spans the page
-            Assert.All(l.Rows.SkipLast(1), r => Assert.InRange(r.Keys.Count, 1, Emoji.PerRow));
-            Assert.Contains(l.Rows[^1].Keys, k => k.Tap is UtilAction { Util: Util.EmojiSearch });
+            Assert.Equal(Emoji.PerRow, l.Rows[0].Keys.Sum(k => k.Width), 3); // and so do the tabs
+            Assert.Single(l.Rows[0].Keys, k => k.Highlight); // the open tab
+            Assert.All(l.Rows.Skip(1).SkipLast(1), r => Assert.True(r.Keys.Count == 0 || Math.Abs(r.Keys.Sum(k => k.Width) - Emoji.PerRow) < 0.01 || r == l.Rows.Skip(1).SkipLast(1).Last(x => x.Keys.Count > 0)));
+            // Gboard's bar: ABC, emoji, GIF, emoticons (the open one underlined), backspace.
+            Assert.Contains(l.Rows[^1].Keys, k => k.Tap is UtilAction { Util: Util.Gifs });
+            Assert.Contains(l.Rows[^1].Keys, k => k.Tap is LayerAction { Target: Emoji.EmoticonsId });
+            Assert.Single(l.Rows[^1].Keys, k => k.Highlight);
+            Assert.All(l.Rows.Skip(1).SkipLast(1).SelectMany(r => r.Keys), k => Assert.True(k.Flat)); // a bare grid, like Gboard's
+            if (l.Id.StartsWith("emoji")) Assert.Contains(l.Rows[0].Keys, k => k.Tap is UtilAction { Util: Util.EmojiSearch } && k.IconName == "search");
         });
-        var all = expanded.Layers.Where(l => l.Id.StartsWith("emoji")).SelectMany(l => l.Rows.SkipLast(1)).SelectMany(r => r.Keys).ToList();
-        Assert.Equal(Emoji.All.Count + Emoji.Favorites.Length + Emoji.Kaomoji.Length, all.Count);
+        Assert.Equal("sentiment_satisfied", first.Rows[0].Keys.First(k => k.Label == "Smileys & Emotion").IconName); // outline category icons
+        var all = panel.SelectMany(l => l.Rows.Skip(1).SkipLast(1)).SelectMany(r => r.Keys).ToList();
+        Assert.Equal(Emoji.All.Count + Emoji.Favorites.Length + Emoji.Emoticons.Sum(e => e.Faces.Length), all.Count);
         Assert.Contains(all, k => k.Tap is TextAction { Text: "¯\\_(ツ)_/¯" });
         Assert.Equal(5, all.First(k => k.Tap is TextAction { Text: "👍" }).LongPress.Count); // skin tones
         // Every page link goes to a page that exists.
         Assert.All(expanded.Layers.SelectMany(l => l.Rows).SelectMany(r => r.Keys).Select(k => k.Tap).OfType<LayerAction>(),
             a => Assert.NotNull(expanded.Find(a.Target)));
-        Assert.DoesNotContain(Emoji.Expand(qwerty, e => e != "😀").Layers.First(l => l.Id.StartsWith("emoji-1")).Rows[0].Keys, k => k.Tap is TextAction { Text: "😀" });
+        Assert.DoesNotContain(Emoji.Expand(qwerty, e => e != "😀").Layers.First(l => l.Id.StartsWith("emoji-1")).Rows[1].Keys, k => k.Tap is TextAction { Text: "😀" });
+        Assert.All(expanded.Find(Emoji.EmoticonsId)!.Rows[1].Keys, k => Assert.Equal(1.8f, k.Width, 3)); // classic: five to a row
+        var kaomoji = panel.Last().Rows[1].Keys;
+        Assert.All(kaomoji, k => Assert.Equal(3, k.Width)); // the longer faces: three to a row, a third of the page each
     }
 
     [Fact]
@@ -580,7 +592,7 @@ public class KeyboardStateTests
         kb.Do(new SpaceAction());
         kb.AddClip("secret", 0);
         Assert.False(dict.Contains("zorblax"));
-        Assert.DoesNotContain(kb.Do(new UtilAction(Util.Clipboard)), e => e is Suggestions { Words.Count: > 0 });
+        Assert.Empty(kb.ClipItems());
         kb.StartInput(false); // a new field: still incognito
         Assert.False(kb.Effective.Learning);
         kb.Do(new UtilAction(Util.Incognito));

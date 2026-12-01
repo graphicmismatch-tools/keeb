@@ -46,6 +46,9 @@ public enum FieldKind { Text, Email, Url }
 /// <summary>Say this with text-to-speech (Settings.Echo). Language: the layout's.</summary>
 public sealed record Speak(string Text, string Language) : Effect;
 
+/// <summary>Search GIFs online for this (typed on the keys from the GIF panel's search box, then enter).</summary>
+public sealed record GifSearch(string Query) : Effect;
+
 /// <summary>A utility only the platform can do: clipboard, undo, media, hiding or switching the keyboard, case of the selection.</summary>
 public sealed record Utility(Util Util) : Effect;
 
@@ -80,7 +83,8 @@ public sealed class KeyboardState
     bool predicted;                     // the strip shows next-word predictions
     bool showingClips;                  // the strip shows clipboard history
     bool selecting;                     // Shift + space drag: the cursor drag extends the selection
-    string? search;                     // emoji search query, while searching
+    string? search;                     // emoji (or GIF) search query, while searching
+    bool gifSearch;                     // the search is for GIFs: enter sends it to the GIF panel
     HashSet<string>? drawable;          // the emoji on this layout's pages: search shows only what the phone can draw
     bool recentStale;                   // the recent page doesn't show the latest emoji yet
     /// <summary>RecentEmoji changed since the shell last saved the settings.</summary>
@@ -191,7 +195,7 @@ public sealed class KeyboardState
         fx.Clear(); // the field starts fresh below either way
         Composer?.Flush();
         (word, hex, oneShot, held, Shift, Caps, swiped, lastCommitted) = ("", null, Mods.None, Mods.None, false, false, false, "");
-        (autoShift, autoSpace, tail, prevWord, predicted, search) = (false, false, "", "", false, null);
+        (autoShift, autoSpace, tail, prevWord, predicted, search, gifSearch) = (false, false, "", "", false, null, false);
         stack.Clear();
         behaviors = new Behaviors(Layout) { Enabled = Effective.Behaviors };
         shownLayer = "";
@@ -366,22 +370,64 @@ public sealed class KeyboardState
         if (clips.Count > ClipLimit) clips.RemoveRange(ClipLimit, clips.Count - ClipLimit);
     }
 
+    // ---- The clipboard panel (Gboard's): pinned copies, then recent ones, as tiles the shell draws ----
+
     /// <summary>
-    /// Long-press on a clip in the strip: pin it, or unpin it if it's pinned. Returns whether the pins changed (save
-    /// Pinned then). Pinning works even incognito: it's an explicit choice.
+    /// What the clipboard panel shows: pinned copies first (never in password fields), then the recent ones while history
+    /// is on, newest first, each once.
     /// </summary>
-    public (List<Effect> Effects, bool Changed) PinClip(int index)
+    public List<(string Text, bool Pinned)> ClipItems()
+    {
+        clips.RemoveAll(c => now - c.Ms >= ClipMs);
+        List<string> pinned = sensitive ? [] : Pinned;
+        var recent = Effective.Clipboard ? clips.Select(c => c.Text).Where(t => !pinned.Contains(t)) : [];
+        return [.. pinned.Select(t => (t, true)), .. recent.Select(t => (t, false))];
+    }
+
+    /// <summary>Pins a copy, or unpins it. Save Pinned after. Works even incognito: pinning is an explicit choice.</summary>
+    public void TogglePin(string text)
+    {
+        if (Pinned.Remove(text)) return;
+        Pinned.Insert(0, text);
+        if (Pinned.Count > PinLimit) Pinned.RemoveRange(PinLimit, Pinned.Count - PinLimit);
+    }
+
+    /// <summary>Removes a copy from the pins and the history. Returns whether a pin went (save Pinned then).</summary>
+    public bool DeleteClip(string text)
+    {
+        clips.RemoveAll(c => c.Text == text);
+        return Pinned.Remove(text);
+    }
+
+    /// <summary>Empties the recent copies; pins stay.</summary>
+    public void ClearClips() => clips.Clear();
+
+    /// <summary>Types a copy from the panel.</summary>
+    public List<Effect> PasteClip(string text)
     {
         fx = [];
-        if (!showingClips || search is not null || index >= suggestions.Count) return (fx, false);
-        var text = suggestions[index];
-        if (!Pinned.Remove(text))
-        {
-            Pinned.Insert(0, text);
-            if (Pinned.Count > PinLimit) Pinned.RemoveRange(PinLimit, Pinned.Count - PinLimit);
-        }
-        ShowClips();
-        return (fx, true);
+        FinishAll();
+        CommitText(text);
+        (autoSpace, tail) = (false, "");
+        return fx;
+    }
+
+    /// <summary>
+    /// Online GIF search is allowed here: switched on, with a key, and not in a password field or incognito.
+    /// </summary>
+    public bool CanSearchGifs => settings.OnlineGifs && !string.IsNullOrWhiteSpace(settings.GiphyKey) && !sensitive && !Incognito;
+
+    /// <summary>The GIF panel's search box: the letters type the search (shown in the strip), enter sends it.</summary>
+    public List<Effect> StartGifSearch(string query = "")
+    {
+        fx = [];
+        if (!CanSearchGifs) return fx;
+        FinishAll();
+        (search, gifSearch) = (query, true);
+        stack.Clear(); // the letters, to type the search with
+        EmitLayer();
+        ShowSearch();
+        return fx;
     }
 
     /// <summary>
@@ -396,13 +442,19 @@ public sealed class KeyboardState
             case SpaceAction: search += " "; ShowSearch(); return true;
             case BackspaceAction when search!.Length > 0: search = search[..^1]; ShowSearch(); return true;
             case BackspaceAction: search = null; SetSuggestions([]); return true;
+            case EnterAction when gifSearch:
+                fx.Add(new GifSearch(search!.Trim()));
+                (search, gifSearch) = (null, false);
+                SetSuggestions([]);
+                return true;
             case ShiftAction or CapsLockAction or NoneAction or LayerAction { Target: not "emoji" }: return false;
-            default: search = null; SetSuggestions([]); return false;
+            default: (search, gifSearch) = (null, false); SetSuggestions([]); return false;
         }
     }
 
     void ShowSearch()
     {
+        if (gifSearch) { suggestions = []; fx.Add(new Suggestions([], -1, Clips: true) { Query = search }); return; } // enter searches
         drawable ??= [.. Layout.Layers.Where(l => l.Id.StartsWith("emoji")).SelectMany(l => l.Rows).SelectMany(r => r.Keys)
             .Select(k => k.Tap).OfType<TextAction>().Select(t => t.Text)];
         suggestions = [.. Emoji.Search(search!).Where(drawable.Contains).Take(60)];
@@ -419,17 +471,6 @@ public sealed class KeyboardState
         recent.Insert(0, text);
         if (recent.Count > Emoji.RecentLimit) recent.RemoveRange(Emoji.RecentLimit, recent.Count - Emoji.RecentLimit);
         (RecentChanged, recentStale) = (true, true);
-    }
-
-    void ShowClips()
-    {
-        clips.RemoveAll(c => now - c.Ms >= ClipMs);
-        List<string> pinned = sensitive ? [] : Pinned;
-        List<string> recent = Effective.Clipboard ? [.. clips.Select(c => c.Text).Where(t => !pinned.Contains(t))] : [];
-        if (pinned.Count + recent.Count == 0) { SetSuggestions([]); return; }
-        suggestions = [.. pinned, .. recent];
-        showingClips = true;
-        fx.Add(new Suggestions(suggestions, -1, Clips: true, Pinned: pinned.Count));
     }
 
     /// <summary>Switch to Layouts[index] (e.g. the numpad for number fields).</summary>
@@ -575,7 +616,7 @@ public sealed class KeyboardState
         Util.DeleteWord => "⌫ word", Util.DeleteWordForward => "word ⌦", Util.CapsWord => "Caps word", Util.ToggleCase => "Aa",
         Util.Repeat => "Repeat", Util.MacroRecord => "Rec", Util.MacroPlay => "Play", Util.MediaPlayPause => "⏯",
         Util.MediaNext => "⏭", Util.MediaPrevious => "⏮", Util.VolumeUp => "Vol+", Util.VolumeDown => "Vol−", Util.VolumeMute => "Mute",
-        Util.EmojiSearch => "🔍", Util.HideKeyboard => "Hide", Util.SwitchKeyboard => "IME", Util.OpenSettings => "Settings", Util.Clipboard => "Clips", Util.Incognito => "🕶", Util.OneHanded => "✋",
+        Util.EmojiSearch => "🔍", Util.Gifs => "GIF", Util.HideKeyboard => "Hide", Util.SwitchKeyboard => "IME", Util.OpenSettings => "Settings", Util.Clipboard => "Clips", Util.Incognito => "🕶", Util.OneHanded => "✋",
         _ => u.ToString(),
     };
 
@@ -781,7 +822,7 @@ public sealed class KeyboardState
                 fx.Add(new SendKey(u == Util.WordLeft ? "Left" : "Right", Mods | Mods.Ctrl));
                 break;
             case Util.DeleteWord: FinishAll(); fx.Add(new DeleteWordsBackward(1)); break;
-            case Util.Clipboard: FinishAll(); ShowClips(); break;
+            case Util.Clipboard: FinishAll(); fx.Add(new Utility(Util.Clipboard)); break; // the shell opens the clipboard panel
             case Util.EmojiSearch:
                 FinishAll();
                 search = "";

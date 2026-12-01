@@ -113,3 +113,40 @@ public class LayoutGroupTests
         Assert.Equal("ქართული", Store.LanguageName("ka").Native); // Georgian isn't capitalized
     }
 }
+
+public class GifStoreTests
+{
+    [Fact]
+    public void KeepsOnlyGifs()
+    {
+        var store = new Store(Directory.CreateTempSubdirectory("keeb-").FullName);
+        var path = store.AddGif(new MemoryStream([.. "GIF89a"u8, 1, 2, 3]));
+        Assert.Equal([path], store.Gifs());
+        Assert.Throws<InvalidDataException>(() => store.AddGif(new MemoryStream("<html>"u8.ToArray())));
+        store.DeleteGif("/etc/passwd"); // outside gifs/: ignored
+        store.DeleteGif(path);
+        Assert.Empty(store.Gifs());
+    }
+}
+
+public class GiphyTests
+{
+    [Fact]
+    public void ReadsTheResponse()
+    {
+        // The shape of a GIPHY search response, trimmed to what keeb reads.
+        using var doc = System.Text.Json.JsonDocument.Parse("""
+            {"data":[
+              {"id":"a1","title":"Cat","url":"https://giphy.com/gifs/a1","images":{
+                "fixed_width_small":{"url":"https://media.giphy.com/a1/100w.gif"},
+                "fixed_width":{"url":"https://media.giphy.com/a1/200w.gif"}}},
+              {"id":"broken","images":{}}
+            ],"meta":{"status":200}}
+            """);
+        var gifs = Giphy.Parse(doc.RootElement);
+        var g = Assert.Single(gifs);
+        Assert.Equal(("a1", "Cat", "https://media.giphy.com/a1/100w.gif", "https://media.giphy.com/a1/200w.gif", "https://giphy.com/gifs/a1"),
+            (g.Id, g.Title, g.PreviewUrl, g.GifUrl, g.PageUrl));
+        Assert.Empty(Giphy.Parse(System.Text.Json.JsonDocument.Parse("{}").RootElement));
+    }
+}

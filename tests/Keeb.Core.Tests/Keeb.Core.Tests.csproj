@@ -22,6 +22,7 @@
     <Using Include="Xunit" />
     <!-- The app's file store is plain .NET: test it here without the MAUI app. -->
     <Compile Include="..\..\src\Keeb.App\Store.cs" Link="Store.cs" />
+    <Compile Include="..\..\src\Keeb.App\Giphy.cs" Link="Giphy.cs" />
   </ItemGroup>
 
   <ItemGroup>

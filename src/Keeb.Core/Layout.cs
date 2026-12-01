@@ -163,6 +163,12 @@ public sealed class Key
     public LabelScale? LabelScale { get; set; }
 
     [JsonIgnore] public string Name => Id ?? Label ?? (Tap as TextAction)?.Text ?? Tap.GetType().Name;
+    /// <summary>Drawn as selected (an accent bar), like the open tab of the emoji pages. Set at runtime only, never saved.</summary>
+    [JsonIgnore] public bool Highlight { get; set; }
+    /// <summary>A Material Symbols icon to draw instead of the label (the label is still what TalkBack says). Runtime only.</summary>
+    [JsonIgnore] public string? IconName { get; set; }
+    /// <summary>No key background until pressed, like Gboard's emoji grid and tabs. Runtime only.</summary>
+    [JsonIgnore] public bool Flat { get; set; }
     /// <summary>What a flick-type gesture types: the specific binding, else the fallbacks documented on each field.</summary>
     public KeyAction Resolve(GestureKind kind, FlickDir dir) => kind switch
     {
@@ -313,7 +319,7 @@ public enum Util
     MediaPlayPause, MediaNext, MediaPrevious, VolumeUp, VolumeDown, VolumeMute,
     // The keyboard itself
     HideKeyboard, SwitchKeyboard, OpenSettings,
-    // Recent copies in the suggestion strip
+    // The clipboard panel: pinned and recent copies as tiles, like Gboard's
     Clipboard,
     // No learning and no clipboard history until toggled off
     Incognito,
@@ -321,6 +327,8 @@ public enum Util
     OneHanded,
     // Search emoji by name: the letters type into the search, the strip shows what matches
     EmojiSearch,
+    // The GIF panel (your own GIFs, and online search when it's turned on)
+    Gifs,
 }
 
 /// <summary>QMK semantics. MO: active while held. TG: toggle. TO: switch, clearing the stack. OSL: for the next key only.</summary>

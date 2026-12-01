@@ -216,6 +216,32 @@ public sealed class Store(string dir)
     public void SaveStats(Stats stats) => Write(StatsPath, Json.Save(stats));
     public void ResetStats() { SaveStats(new Stats()); Save(LoadSettings()); }
 
+    // ---- Your GIFs: files in gifs/, newest first. Not in cloud backup (they can be big), not in Stamp. ----
+
+    public string GifsDir => P("gifs");
+
+    public List<string> Gifs() =>
+        Directory.Exists(GifsDir) ? [.. new DirectoryInfo(GifsDir).EnumerateFiles("*.gif").OrderByDescending(f => f.LastWriteTimeUtc).Select(f => f.FullName)] : [];
+
+    /// <summary>Keeps a GIF; refuses anything that isn't one (by its GIF87a/GIF89a header) or is over 20 MB.</summary>
+    public string AddGif(Stream gif)
+    {
+        using var ms = new MemoryStream();
+        gif.CopyTo(ms);
+        var bytes = ms.ToArray();
+        if (bytes.Length < 6 || System.Text.Encoding.ASCII.GetString(bytes, 0, 6) is not ("GIF87a" or "GIF89a")) throw new InvalidDataException("That isn't a GIF.");
+        if (bytes.Length > 20_000_000) throw new InvalidDataException("That GIF is over 20 MB.");
+        Directory.CreateDirectory(GifsDir);
+        var path = Path.Combine(GifsDir, Guid.NewGuid().ToString("N")[..12] + ".gif");
+        File.WriteAllBytes(path, bytes);
+        return path;
+    }
+
+    public void DeleteGif(string path)
+    {
+        if (Path.GetDirectoryName(Path.GetFullPath(path)) == Path.GetFullPath(GifsDir)) File.Delete(path);
+    }
+
     // ---- Pinned clips: what the user chose to keep. Not in Stamp (only the IME writes them), not in cloud backup. ----
 
     string PinnedPath => P("clips", "pinned.json");

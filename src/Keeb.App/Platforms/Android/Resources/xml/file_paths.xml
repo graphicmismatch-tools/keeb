@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What keeb's FileProvider can hand to apps: only GIFs, when you insert one. -->
+<paths>
+    <files-path name="gifs" path="gifs/" />
+    <cache-path name="online-gifs" path="gifs/" />
+</paths>

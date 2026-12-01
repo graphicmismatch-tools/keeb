@@ -6,5 +6,6 @@
         <exclude domain="file" path="clips/" />
         <exclude domain="file" path="apps.json" />
         <exclude domain="file" path="stats.json" />
+        <exclude domain="file" path="gifs/" />
     </cloud-backup>
 </data-extraction-rules>

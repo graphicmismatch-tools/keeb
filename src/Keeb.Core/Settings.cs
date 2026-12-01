@@ -73,6 +73,13 @@ public sealed class Settings
     public bool ShowTouches { get; set; }
     /// <summary>Holding a letter types its capital (AutoShift.Add).</summary>
     public bool AutoShift { get; set; }
+    /// <summary>
+    /// GIF search on GIPHY from the GIF panel. Off by default: it's the one feature that goes online, and it sends the
+    /// search words to GIPHY. Never in password fields or incognito.
+    /// </summary>
+    public bool OnlineGifs { get; set; }
+    /// <summary>The user's own GIPHY API key (developers.giphy.com); online search needs one.</summary>
+    public string? GiphyKey { get; set; }
     /// <summary>Gboard-style toolbar: settings, clipboard and incognito buttons in the suggestion row while it has nothing else to show.</summary>
     public bool Toolbar { get; set; } = true;
     /// <summary>A row of digits above the letters on every layout that has none (NumberRow.Add).</summary>

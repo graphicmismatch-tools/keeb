@@ -28,7 +28,7 @@ namespace Keeb.App;
 [Service(Name = "com.graphicmismatch.keeb.KeebService", Label = "keeb", Process = ":ime", Permission = "android.permission.BIND_INPUT_METHOD", Exported = true)]
 [IntentFilter(["android.view.InputMethod"])]
 [MetaData("android.view.im", Resource = "@xml/method")]
-public sealed class KeebService : InputMethodService
+public sealed partial class KeebService : InputMethodService
 {
     Store store = null!;
     DateTime stamp;
@@ -95,7 +95,9 @@ public sealed class KeebService : InputMethodService
         view = new KeyboardView(this, this) { Drawable = drawable };
         view.Access = new KeyAccess(view, this);
         ViewCompat.SetAccessibilityDelegate(view, view.Access);
-        root.AddView(view, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, KeyboardHeight));
+        keys = new FrameLayout(this); // the keys, with the clipboard or GIF panel over them while one is open
+        keys.AddView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
+        root.AddView(keys, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, KeyboardHeight));
         // Android 15 draws the IME edge-to-edge: keep the bottom row clear of the navigation bar.
         root.SetOnApplyWindowInsetsListener(new NavBarPadding());
         this.root = root;
@@ -122,7 +124,8 @@ public sealed class KeebService : InputMethodService
     {
         base.OnStartInputView(info, restarting);
         if (store.Stamp != stamp) Build(); // the settings app changed something
-        if (view?.LayoutParameters is { } lp && lp.Height != KeyboardHeight) { lp.Height = KeyboardHeight; view.LayoutParameters = lp; }
+        if (keys?.LayoutParameters is { } lp && lp.Height != KeyboardHeight) { lp.Height = KeyboardHeight; keys.LayoutParameters = lp; }
+        ClosePanel(); // a new field starts on the keys
         editor = info;
         var type = info?.InputType ?? InputTypes.Null;
         var cls = type & InputTypes.MaskClass;
@@ -150,6 +153,7 @@ public sealed class KeebService : InputMethodService
     {
         base.OnFinishInputView(finishingInput);
         handler.RemoveCallbacksAndMessages(null);
+        ClosePanel();
         // Something changed on disk (e.g. "Forget learned words"): don't write this build's words back over it.
         if (!sensitive && store.Stamp == stamp) { store.SaveLearned(); stamp = store.Stamp; }
         if (kb is not null && store.Stamp == stamp) store.SaveStats(kb.Stats); // a reset in the settings app changes Stamp first
@@ -363,7 +367,8 @@ public sealed class KeebService : InputMethodService
                 case MoveCursor m: MoveCursorBy(ic, m.Dx, m.Select); break;
                 case MarkComposing m: ic?.SetComposingRegion(cursor - m.Length, cursor); break;
                 case Enter: DoEnter(ic); edited = true; break;
-                case ShowLayout: if (view is { Width: > 0 } v) Relayout(v.Width, v.Height); break;
+                case ShowLayout: ClosePanel(); if (view is { Width: > 0 } v) Relayout(v.Width, v.Height); break;
+                case GifSearch g: OpenGifs(g.Query); break;
                 case Redraw: view?.Invalidate(); view?.Access?.InvalidateRoot(); break; // shift state is in the descriptions
                 case Suggestions s: ShowSuggestions(s); break;
                 case Utility u: DoUtility(ic, u.Util); edited = true; break;
@@ -437,6 +442,8 @@ public sealed class KeebService : InputMethodService
                 if (!SwitchToPreviousInputMethod())
                     (GetSystemService(InputMethodService) as InputMethodManager)?.ShowInputMethodPicker();
                 break;
+            case Util.Clipboard: OpenClipboard(); break;
+            case Util.Gifs: OpenGifs(); break;
             case Util.OpenSettings:
                 StartActivity(new Intent(this, typeof(MainActivity)).AddFlags(ActivityFlags.NewTask));
                 break;
@@ -718,10 +725,7 @@ public sealed class KeebService : InputMethodService
             button.Click += (_, _) =>
             {
                 button.PerformHapticFeedback(FeedbackConstants.KeyboardTap);
-                var fx = kb!.Do(new UtilAction(util));
-                if (util == Util.Clipboard && !fx.OfType<Suggestions>().Any(x => x.Words.Count > 0))
-                    Toast.MakeText(this, kb.Effective.Clipboard ? "Nothing copied yet" : "Clipboard history is off", ToastLength.Short)?.Show();
-                Apply(fx);
+                Apply(kb!.Do(new UtilAction(util)));
                 if (util == Util.Incognito)
                 {
                     Toast.MakeText(this, kb.Incognito ? "Incognito: nothing is learned or kept" : "Incognito off", ToastLength.Short)?.Show();
@@ -741,7 +745,7 @@ public sealed class KeebService : InputMethodService
         }
     }
 
-    /// <summary>Pinned clips (📌), then clipboard history, one line each, in a row that scrolls sideways. Long-press pins or unpins.</summary>
+    /// <summary>A row of one-line choices that scrolls sideways: emoji search results and conversion candidates.</summary>
     void ShowClips(IReadOnlyList<string> clips, int pinned, Theme theme)
     {
         var row = new LinearLayout(this) { Orientation = Orientation.Horizontal };
@@ -760,14 +764,6 @@ public sealed class KeebService : InputMethodService
             tv.SetPadding((int)(12 * density), 0, (int)(12 * density), 0);
             tv.SetTextColor(AColor.ParseColor(theme.Text));
             tv.Click += (_, _) => Apply(kb!.PickSuggestion(index));
-            tv.LongClick += (_, _) =>
-            {
-                var (fx, changed) = kb!.PinClip(index);
-                if (!changed) return;
-                view?.PerformHapticFeedback(FeedbackConstants.LongPress);
-                store.SavePinned(kb.Pinned);
-                Apply(fx);
-            };
             row.AddView(tv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.MatchParent));
         }
         var scroll = new HorizontalScrollView(this) { HorizontalScrollBarEnabled = false };

@@ -50,11 +50,12 @@ public class EmojiTests
     {
         var kb = new KeyboardState([Emoji.Expand(Json.BuiltinLayout("qwerty"))], new Settings(), _ => null, _ => null);
         kb.Do(new LayerAction(LayerMode.TO, "emoji-1-0"));
-        Tap(kb, kb.Layer.Rows[0].Keys[1]); // 😃
+        Tap(kb, kb.Layer.Rows[1].Keys[1]); // 😃 (row 0 is the tabs)
         Assert.True(kb.RecentChanged);
         kb.Do(new LayerAction(LayerMode.TO, "emoji"));
-        Assert.Equal("😃", ((TextAction)kb.Layer.Rows[0].Keys[0].Tap).Text);
-        Assert.Single(kb.Layer.Rows.SkipLast(1).SelectMany(r => r.Keys));
+        Assert.Equal("😃", ((TextAction)kb.Layer.Rows[1].Keys[0].Tap).Text);
+        Assert.Single(kb.Layer.Rows.Skip(1).SkipLast(1).SelectMany(r => r.Keys));
+        Assert.Equal(Emoji.RowsPerPage + 2, kb.Layer.Rows.Count); // still padded to the full size
     }
 
     [Fact]
@@ -63,7 +64,39 @@ public class EmojiTests
         var kb = new KeyboardState([Expanded], new Settings(), _ => null, _ => null);
         kb.StartInput(inputIsSensitive: true);
         kb.Do(new LayerAction(LayerMode.TO, "emoji-1-0"));
-        Tap(kb, kb.Layer.Rows[0].Keys[0]);
+        Tap(kb, kb.Layer.Rows[1].Keys[0]);
         Assert.Empty(kb.Settings.RecentEmoji);
+    }
+}
+
+public class GifSearchTests
+{
+    static readonly Layout Q = Json.BuiltinLayout("qwerty");
+    static Key K(string t) => Q.Layers[0].Rows.SelectMany(r => r.Keys).First(k => k.Tap is TextAction a && a.Text == t);
+
+    [Fact]
+    public void TypedOnTheKeysAndSentWithEnter()
+    {
+        var kb = new KeyboardState([Q], new Settings { OnlineGifs = true, GiphyKey = "k" }, _ => null, _ => null);
+        Assert.True(kb.CanSearchGifs);
+        kb.StartGifSearch();
+        foreach (var c in "cat") Assert.DoesNotContain(kb.Handle(new(GestureKind.Tap, 1, K(c.ToString()), 0) { Final = true }), e => e is Commit or SetComposing);
+        var fx = kb.Do(new EnterAction());
+        Assert.Contains(new GifSearch("cat"), fx);
+        Assert.DoesNotContain(fx, e => e is Enter);
+    }
+
+    [Fact]
+    public void OffByDefaultAndNeverPrivate()
+    {
+        Assert.False(new KeyboardState([Q], new Settings(), _ => null, _ => null).CanSearchGifs);
+        Assert.False(new KeyboardState([Q], new Settings { OnlineGifs = true }, _ => null, _ => null).CanSearchGifs); // no key
+        var kb = new KeyboardState([Q], new Settings { OnlineGifs = true, GiphyKey = "k" }, _ => null, _ => null);
+        kb.StartInput(inputIsSensitive: true);
+        Assert.False(kb.CanSearchGifs);
+        Assert.Empty(kb.StartGifSearch());
+        kb.StartInput(false);
+        kb.Incognito = true;
+        Assert.False(kb.CanSearchGifs);
     }
 }

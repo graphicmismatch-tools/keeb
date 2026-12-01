@@ -80,7 +80,10 @@ public class UtilityTests
 public class PinnedClipTests
 {
     static KeyboardState New(Settings? s = null) => new([Json.BuiltinLayout("qwerty")], s ?? new Settings(), _ => null, _ => null);
-    static readonly UtilAction Clips = new(Util.Clipboard);
+
+    [Fact]
+    public void TheClipboardKeyOpensThePanel() =>
+        Assert.Contains(new Utility(Util.Clipboard), New().Do(new UtilAction(Util.Clipboard)));
 
     [Fact]
     public void PinnedClipsComeFirstAndOutliveTheHistory()
@@ -88,20 +91,35 @@ public class PinnedClipTests
         var kb = New();
         kb.AddClip("one", 0);
         kb.AddClip("two", 1);
-        kb.Do(Clips);
-        Assert.Equal(["two", "one"], kb.CurrentSuggestions);
-        var (fx, changed) = kb.PinClip(1);
-        Assert.True(changed);
+        Assert.Equal([("two", false), ("one", false)], kb.ClipItems());
+        kb.TogglePin("one");
         Assert.Equal(["one"], kb.Pinned);
-        Assert.Contains(new Suggestions(["one", "two"], -1, Clips: true, Pinned: 1), fx, new SuggestionsEq());
+        Assert.Equal([("one", true), ("two", false)], kb.ClipItems());
+        Assert.Contains(new Commit("two"), kb.PasteClip("two"));
 
         // History off (or empty): pins still show.
         var later = New(new Settings { Clipboard = false });
         later.Pinned = ["one"];
-        later.Do(Clips);
-        Assert.Equal(["one"], later.CurrentSuggestions);
-        Assert.True(later.PinClip(0).Changed); // unpin
+        later.AddClip("ignored", 0);
+        Assert.Equal([("one", true)], later.ClipItems());
+        later.TogglePin("one"); // unpin
         Assert.Empty(later.Pinned);
+    }
+
+    [Fact]
+    public void DeleteAndClear()
+    {
+        var kb = New();
+        kb.AddClip("a", 0);
+        kb.AddClip("b", 1);
+        kb.TogglePin("b");
+        Assert.True(kb.DeleteClip("b")); // a pin went: save
+        Assert.False(kb.DeleteClip("a"));
+        Assert.Empty(kb.ClipItems());
+        kb.AddClip("c", 2);
+        kb.TogglePin("c");
+        kb.ClearClips();
+        Assert.Equal([("c", true)], kb.ClipItems()); // pins stay
     }
 
     [Fact]
@@ -110,13 +128,6 @@ public class PinnedClipTests
         var kb = New();
         kb.Pinned = ["secret"];
         kb.StartInput(inputIsSensitive: true);
-        Assert.DoesNotContain(kb.Do(Clips).OfType<Suggestions>(), s => s.Words.Count > 0);
-    }
-
-    sealed class SuggestionsEq : IEqualityComparer<Effect>
-    {
-        public bool Equals(Effect? a, Effect? b) => a is Suggestions x && b is Suggestions y
-            ? x.Words.SequenceEqual(y.Words) && x.Clips == y.Clips && x.Pinned == y.Pinned : Equals(a, b);
-        public int GetHashCode(Effect e) => 0;
+        Assert.Empty(kb.ClipItems());
     }
 }

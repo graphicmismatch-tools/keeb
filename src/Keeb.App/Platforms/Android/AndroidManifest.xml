@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-	<!-- No INTERNET permission on purpose: everything is on-device. -->
-	<application android:allowBackup="true" android:fullBackupContent="@xml/backup_rules" android:dataExtractionRules="@xml/data_extraction_rules" android:icon="@mipmap/appicon" android:roundIcon="@mipmap/appicon_round" android:supportsRtl="true"></application>
+	<application android:allowBackup="true" android:fullBackupContent="@xml/backup_rules" android:dataExtractionRules="@xml/data_extraction_rules" android:icon="@mipmap/appicon" android:roundIcon="@mipmap/appicon_round" android:supportsRtl="true">
+		<!-- Hands a GIF you insert to the app you're typing in (read-only, for that one file). -->
+		<provider android:name="androidx.core.content.FileProvider" android:authorities="com.graphicmismatch.keeb.files" android:exported="false" android:grantUriPermissions="true">
+			<meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
+		</provider>
+	</application>
+	<!-- Only for GIF search on GIPHY, which is off until you turn it on. Nothing else in keeb goes online. -->
+	<uses-permission android:name="android.permission.INTERNET" /> 
 	<uses-permission android:name="android.permission.VIBRATE" />
 	<!-- Android 11+: lets spoken echo find the phone's text-to-speech engine. No permission, and it reaches nothing else. -->
 	<queries>

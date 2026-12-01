@@ -143,7 +143,13 @@ public sealed class KeyboardDrawable : IDrawable
         var rect = Inset(new RectF(r.X, r.Y, r.W, r.H), layout.MarginFor(key, Margin));
         bool mod = key.Tap is not (TextAction or SpaceAction);
         canvas.FillColor = C(pressed ? theme.KeyPressed : mod ? theme.ModKey : theme.Key);
-        canvas.FillRoundedRectangle(rect, Radius);
+        if (!key.Flat || pressed) canvas.FillRoundedRectangle(rect, Radius); // flat keys (emoji grid, tabs) show only when pressed
+        if (key.Highlight) // the open tab: an accent bar along the bottom, like Gboard's emoji categories
+        {
+            canvas.FillColor = C(theme.Accent);
+            float w = MathF.Min(rect.Width * 0.6f, 24), h = 3;
+            canvas.FillRoundedRectangle(rect.Center.X - w / 2, rect.Bottom - h - 2, w, h, h / 2);
+        }
         if (key == Selected)
         {
             canvas.StrokeColor = C(theme.Accent);
@@ -156,9 +162,10 @@ public sealed class KeyboardDrawable : IDrawable
         rect = Inset(rect, layout.PaddingFor(key, Padding)); // label, icon and hints sit inside the padding
 
         float size = MathF.Min(rect.Height * 0.42f, rect.Width * 0.5f); // hints scale with the key, not the label
-        if (key.Label is null && Icon(key.Tap) is { } icon)
+        if ((key.IconName ?? (key.Label is null ? Icon(key.Tap) : null)) is { } icon)
         {
-            canvas.FillColor = C(theme.Text);
+            // Tab and bar icons are quiet, in the hint color, and accent-colored when they're the open one.
+            canvas.FillColor = C(key.Highlight ? theme.Accent : key.IconName is not null ? theme.HintText : theme.Text);
             Icons.Draw(canvas, icon, rect, MathF.Min(rect.Height * 0.5f, rect.Width * 0.6f) * Scale(key, s => s.Label));
         }
         else
@@ -166,7 +173,7 @@ public sealed class KeyboardDrawable : IDrawable
             var label = KeyLabel(key);
             // The space bar's label (the layout name) is a quiet hint, not a key legend.
             bool quiet = key.Tap is SpaceAction && key.Label is null;
-            canvas.FontColor = C(quiet ? theme.HintText : theme.Text);
+            canvas.FontColor = C(key.Highlight ? theme.Accent : quiet || key.Flat && key.Tap is LayerAction ? theme.HintText : theme.Text);
             canvas.FontSize = FitSize(label, rect.Width, rect.Height * (quiet ? 0.3f : 0.42f)) * Scale(key, s => s.Label);
             canvas.DrawString(label, rect, HorizontalAlignment.Center, VerticalAlignment.Center);
         }
