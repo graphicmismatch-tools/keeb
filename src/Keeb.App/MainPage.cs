@@ -8,10 +8,10 @@ public sealed class MainPage : ContentPage
 {
     public static readonly Store Store = new(FileSystem.AppDataDirectory);
     Settings settings = Store.LoadSettings();
-    readonly VerticalStackLayout layoutList = [];
+    VerticalStackLayout layoutList = []; // the open Languages page's list, refreshed when layouts change
     readonly VerticalStackLayout setup = [];
-    readonly ContentView theme = new();
-    readonly ContentView gestures = new();
+    readonly VerticalStackLayout menu = [];
+    ContentView gestures = new();
 
     static readonly Dictionary<Feature, (string Title, string? Help, string Icon)> FeatureText = new()
     {
@@ -35,87 +35,16 @@ public sealed class MainPage : ContentPage
     public MainPage()
     {
         Title = "keeb";
-        var features = new List<View>();
-        foreach (var f in Enum.GetValues<Feature>())
-        {
-            var (title, help, icon) = FeatureText[f];
-            features.Add(UI.Toggle(title, help, settings[f], on => { settings[f] = on; Save(); }, icon));
-            if (f == Feature.Autocorrect)
-            {
-                features.Add(UI.Row("Autocorrect strength", "Mild fixes only clear typos; Strong also fixes less certain ones", Choice(settings.AutocorrectStrength, v => settings.AutocorrectStrength = v), "spellcheck"));
-                var never = new Entry { Placeholder = "e.g. keeb, gonna", Text = string.Join(", ", settings.NeverCorrect), WidthRequest = 160 };
-                never.Unfocused += (_, _) => { settings.NeverCorrect = [.. (never.Text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)]; Save(); };
-                features.Add(UI.Row("Never correct", "Words autocorrect leaves as typed, separated by commas", never, "spellcheck"));
-            }
-            if (f == Feature.Haptics)
-                features.Add(UI.Row("Vibration length", "In ms. 0 uses the system's keyboard tap", Number(settings.VibrationMs, 0, 100, v => settings.VibrationMs = (int)v), "vibration"));
-            if (f == Feature.Sound)
-                features.Add(UI.Row("Click volume", "0.05 to 1. 0 uses the system's level", Number(settings.SoundVolume, 0, 1, v => settings.SoundVolume = v), "volume_up"));
-            if (f == Feature.LongPress)
-                features.Add(UI.Toggle("Hold for capitals", "Holding a letter types its capital; letters with accents show it first in their popup", settings.AutoShift, on => { settings.AutoShift = on; Save(); }, "match_case"));
-            if (f == Feature.Sound)
-                features.Add(UI.Row("Spoken echo", "Say each character, or each word when it's done, with the phone's text-to-speech. Never in password fields", Choice(settings.Echo, v => settings.Echo = v), "volume_up"));
-            if (f == Feature.KeyPreview)
-                features.Add(UI.Toggle("Preview on the key", "Show it over the key you're pressing, not above it", settings.KeyPreviewOnKey, on => { settings.KeyPreviewOnKey = on; Save(); }, "visibility"));
-        }
-        var bilingual = new Entry { Placeholder = "e.g. de", Text = settings.BilingualWith, WidthRequest = 90 };
-        bilingual.Unfocused += (_, _) => { settings.BilingualWith = string.IsNullOrWhiteSpace(bilingual.Text) ? null : bilingual.Text.Trim(); Save(); };
-        features.Add(UI.Row("Second language", "Also suggest words from this language", bilingual, "translate"));
-        features.Add(UI.Nav("tune", "Per-app settings", "A layout and switches for one app, like no autocorrect in a terminal", AppProfiles));
-
-        gestures.Content = GestureCard();
         Content = new ScrollView
         {
             Content = new VerticalStackLayout
             {
-                Padding = new(16, 8, 16, 32), Spacing = 8,
+                Padding = new(16, 4, 16, 32), Spacing = 8,
                 Children =
                 {
-                    UI.Header("Get started"), setup,
-                    UI.Header("Look"),
-                    theme,
-                    UI.Card(
-                        UI.Row("Keyboard height", "1 is normal. Smaller leaves more room for the app, larger gives bigger keys", Number(settings.Height, 0.6f, 1.6f, v => settings.Height = v), "keyboard"),
-                        UI.Toggle("Toolbar", "Settings, clipboard and incognito buttons above the keys while there are no suggestions", settings.Toolbar, on => { settings.Toolbar = on; Save(); }, "tune"),
-                        UI.Toggle("Number row", "Digits above the letters, on every layout without them", settings.NumberRow, on => { settings.NumberRow = on; Save(); }, "keyboard"),
-                        UI.Row("One-handed", "Narrower keys on one side, for your thumb", Choice(settings.OneHanded, v => settings.OneHanded = v), "keyboard"),
-                        UI.Row("One-handed width", "Share of the screen the keys take, 0.5 to 1", Number(settings.OneHandedWidth, 0.5f, 1, v => settings.OneHandedWidth = v), "keyboard"),
-                        UI.Row("Split keyboard", "Two halves with a gap, for two thumbs", Choice(settings.Split, v => settings.Split = v), "keyboard"),
-                        UI.Row("Split gap", "Between the halves, in key widths", Number(settings.SplitGap, 0, 10, v => settings.SplitGap = v), "keyboard"),
-                        UI.Row("Key margin", "Space around each key, in dp. Layouts and keys can override it", Number(settings.KeyMargin, 0, 40, v => settings.KeyMargin = v), "open_with"),
-                        UI.Row("Key padding", "Space inside each key around its label, in dp", Number(settings.KeyPadding, 0, 40, v => settings.KeyPadding = v), "open_with"),
-                        UI.Toggle("Switch scanning", "For one switch: a highlight steps through the rows, then the keys. Tap anywhere on the keys, or press a switch (space, enter, a gamepad button), to pick", settings.Scanning, on => { settings.Scanning = on; Save(); }, "visibility"),
-                        UI.Row("Scanning speed", "Milliseconds on each row or key, 250 to 5000", Number(settings.ScanMs, 250, 5000, v => settings.ScanMs = (int)v), "visibility"),
-                        UI.Nav("match_case", "Label sizes", "Legends, flick characters, hints, popups and preview", LabelSizes)),
-                    UI.Header("Typing"), UI.Card([.. features]),
-                    UI.Header("Gestures"),
-                    UI.Muted("Distances are in key widths: 1 is one letter key."),
-                    gestures,
-                    UI.Header("Layouts"),
-                    UI.Muted("Tap a language for its layouts. Checked layouts are in the 🌐 cycle, in the order you check them."),
-                    UI.Card(layoutList),
-                    new HorizontalStackLayout { Spacing = 8, Children = { UI.Flat("New layout", () => NewLayout()), UI.Flat("Import…", ImportLayout), UI.Flat("From QR pictures…", ImportQr) } },
-                    UI.Header("Dictionaries"),
-                    UI.Card(
-                        UI.Nav("upload_file", "Import word list", "word<TAB>frequency, or AOSP .combined", ImportWordList),
-                        UI.Nav("upload_file", "Import SKK dictionary", "Japanese kana → kanji", () => ImportConversion("ja", "skk")),
-                        UI.Nav("upload_file", "Import CC-CEDICT", "Chinese pinyin", () => ImportConversion("zh-pinyin", "cedict")),
-                        UI.Nav("edit", "Text shortcuts", "Type “brb” and get “be right back” in the suggestions", Shortcuts),
-                        UI.Nav("save", "Learned words", "See or remove the words keeb learned. Long-press a suggestion to remove it too", LearnedWords),
-                        UI.Nav("delete", "Forget learned words", "Can't be undone", async () =>
-                        {
-                            if (await DisplayAlertAsync("Forget learned words?", "This can't be undone.", "Forget", "Cancel")) Store.ForgetLearned();
-                        })),
-                    UI.Header("Statistics"),
-                    UI.Card(UI.Nav("info", "Typing statistics", "Speed, words, and what suggestions saved you. Counts only, never what you typed", TypingStats)),
-                    UI.Header("Backup"),
-                    UI.Card(
-                        UI.Nav("ios_share", "Back up", "Settings, your layouts, imported lists and learned words, as one file you choose where to keep", Backup),
-                        UI.Nav("upload_file", "Restore", "Replace everything with a backup", Restore)),
-                    UI.Header("About"),
-                    UI.Card(
-                        UI.Nav("visibility", "Privacy policy", "Nothing leaves your phone", () => ShowText("Privacy", "PRIVACY.md")),
-                        UI.Nav("info", "License and notices", "MIT © graphicmismatch, plus bundled data", () => ShowText("Notices", "LICENSE", "THIRD_PARTY_NOTICES.md"))),
+                    new Label { Text = "Your keyboard, your layout. Everything stays on this phone.", StyleClass = ["muted"], Margin = new(4, 0, 4, 8) },
+                    setup,
+                    menu,
                 },
             },
         };
@@ -126,23 +55,240 @@ public sealed class MainPage : ContentPage
         base.OnAppearing();
         settings = Store.LoadSettings();
         Look.Apply(settings); // also repaints the system bars once the activity exists
-        theme.Content = UI.Card(UI.Nav("palette", "Theme", ThemePage.DisplayName(settings.ThemeName), async () => await Navigation.PushAsync(new ThemePage())));
         RefreshSetup();
-        RefreshLayouts();
+        RefreshMenu();
     }
 
-    /// <summary>Two steps, each shown done or as a button, plus fields to try it.</summary>
+    // ---- The main menu: one row per topic, each with a summary of what's set ----
+
+    static string OnOff(bool on) => on ? "on" : "off";
+
+    void RefreshMenu()
+    {
+        var s = settings;
+        var cycle = s.EnabledLayouts.Where(Store.LayoutNames.Contains).ToList();
+        menu.Clear();
+        menu.Add(UI.Header("Keyboard"));
+        menu.Add(UI.Card(
+            UI.Nav("language", "Languages & layouts", cycle.Count > 0 ? string.Join(", ", cycle) : "qwerty", LanguagesPage),
+            UI.Divider(),
+            UI.Nav("palette", "Theme", ThemePage.DisplayName(s.ThemeName), async () => await Navigation.PushAsync(new ThemePage())),
+            UI.Divider(),
+            UI.Nav("keyboard", "Look & feel", $"Height {s.Height:0.##} · toolbar {OnOff(s.Toolbar)} · number row {OnOff(s.NumberRow)}", LookPage)));
+        menu.Add(UI.Header("Typing"));
+        menu.Add(UI.Card(
+            UI.Nav("spellcheck", "Text correction", s.Autocorrect ? $"Autocorrect: {s.AutocorrectStrength.ToString().ToLowerInvariant()} · predictions {OnOff(s.Predictions)}" : "Autocorrect off", CorrectionPage),
+            UI.Divider(),
+            UI.Nav("gesture", "Gestures & swiping", $"Swipe {OnOff(s.Swipe)} · space bar cursor {OnOff(s.SpaceTrackpad)}", GesturesPage),
+            UI.Divider(),
+            UI.Nav("vibration", "Sound & vibration", $"Vibration {OnOff(s.Haptics)} · sound {OnOff(s.Sound)}", FeedbackPage),
+            UI.Divider(),
+            UI.Nav("content_paste", "Clipboard & privacy", $"Clipboard history {OnOff(s.Clipboard)}", PrivacyPage),
+            UI.Divider(),
+            UI.Nav("accessibility_new", "Accessibility", s.Scanning ? "Switch scanning on" : s.Echo != Echo.Off ? $"Spoken echo: {s.Echo.ToString().ToLowerInvariant()}" : "Spoken echo, switch scanning, large print", AccessibilityPage)));
+        menu.Add(UI.Header("More"));
+        menu.Add(UI.Card(
+            UI.Nav("library_books", "Dictionaries", "Import word lists and conversion dictionaries", DictionariesPage),
+            UI.Divider(),
+            UI.Nav("tune", "Advanced", "Key behaviors, per-app settings, statistics", AdvancedPage),
+            UI.Divider(),
+            UI.Nav("backup", "Backup & restore", "Everything in one file you keep", BackupPage),
+            UI.Divider(),
+            UI.Nav("info", "About", $"keeb {AppInfo.VersionString} · privacy, licenses", AboutPage)));
+    }
+
+    /// <summary>A settings page: a title and its cards, scrolling, with the same margins as the main page.</summary>
+    Task Push(string title, params View[] content)
+    {
+        var body = new VerticalStackLayout { Padding = new(16, 4, 16, 32), Spacing = 8 };
+        foreach (var v in content) body.Add(v);
+        var page = new ContentPage { Title = title, Content = new ScrollView { Content = body } };
+        // Back from a page that saves on its own (Theme): pick up its changes, so this page's next save keeps them.
+        page.Appearing += (_, _) => settings = Store.LoadSettings();
+        return Navigation.PushAsync(page);
+    }
+
+    View FeatureToggle(Feature f)
+    {
+        var (title, help, icon) = FeatureText[f];
+        return UI.Toggle(title, help, settings[f], on => { settings[f] = on; Save(); }, icon);
+    }
+
+    // ---- The pages ----
+
+    Task LanguagesPage()
+    {
+        layoutList = [];
+        RefreshLayouts();
+        var bilingual = new Entry { Placeholder = "e.g. de", Text = settings.BilingualWith, WidthRequest = 90 };
+        bilingual.Unfocused += (_, _) => { settings.BilingualWith = string.IsNullOrWhiteSpace(bilingual.Text) ? null : bilingual.Text.Trim(); Save(); };
+        var page = Push("Languages & layouts",
+            UI.Muted("Tap a language for its layouts. Checked layouts are in the 🌐 cycle, in the order you check them."),
+            UI.Card(layoutList),
+            UI.Header("Add a layout"),
+            UI.Card(
+                UI.Nav("add", "New layout", "Start from qwerty and edit it", () => NewLayout()),
+                UI.Divider(),
+                UI.Nav("upload_file", "Import a file", "A keeb layout (.json) or keyboard-layout-editor.com data", ImportLayout),
+                UI.Divider(),
+                UI.Nav("upload_file", "From QR pictures", "Screenshots or photos of a layout's QR codes", ImportQr)),
+            UI.Header("Suggestions"),
+            UI.Card(UI.Row("Second language", "Also suggest words from this language", bilingual, "translate")));
+        return page;
+    }
+
+    Task LookPage()
+    {
+        return Push("Look & feel",
+            UI.Card(
+                UI.Nav("palette", "Theme", ThemePage.DisplayName(settings.ThemeName), async () => await Navigation.PushAsync(new ThemePage())),
+                UI.Divider(),
+                UI.Row("Keyboard height", "1 is normal, 0.6 to 1.6", Number(settings.Height, 0.6f, 1.6f, v => settings.Height = v), "keyboard"),
+                UI.Toggle("Toolbar", "Settings, clipboard and incognito above the keys while there are no suggestions", settings.Toolbar, on => { settings.Toolbar = on; Save(); }, "apps"),
+                UI.Toggle("Number row", "Digits above the letters, on every layout without them", settings.NumberRow, on => { settings.NumberRow = on; Save(); }, "dialpad")),
+            UI.Header("Keys"),
+            UI.Card(
+                FeatureToggle(Core.Feature.KeyPreview),
+                UI.Toggle("Preview on the key", "Over the key you're pressing, not above it", settings.KeyPreviewOnKey, on => { settings.KeyPreviewOnKey = on; Save(); }, "visibility"),
+                UI.Row("Key margin", "Space around each key, in dp", Number(settings.KeyMargin, 0, 40, v => settings.KeyMargin = v), "open_with"),
+                UI.Row("Key padding", "Space inside each key, in dp", Number(settings.KeyPadding, 0, 40, v => settings.KeyPadding = v), "open_with"),
+                UI.Divider(),
+                UI.Nav("text_fields", "Label sizes", "Legends, flick characters, hints, popups and preview", LabelSizes)),
+            UI.Header("One-handed & split"),
+            UI.Card(
+                UI.Row("One-handed", "Narrower keys on one side, for your thumb", Choice(settings.OneHanded, v => settings.OneHanded = v), "keyboard"),
+                UI.Row("One-handed width", "Share of the screen, 0.5 to 1", Number(settings.OneHandedWidth, 0.5f, 1, v => settings.OneHandedWidth = v), "keyboard"),
+                UI.Row("Split keyboard", "Two halves with a gap, for two thumbs", Choice(settings.Split, v => settings.Split = v), "keyboard"),
+                UI.Row("Split gap", "Between the halves, in key widths", Number(settings.SplitGap, 0, 10, v => settings.SplitGap = v), "keyboard")));
+    }
+
+    Task CorrectionPage()
+    {
+        var never = new Entry { Placeholder = "e.g. keeb, gonna", Text = string.Join(", ", settings.NeverCorrect), WidthRequest = 160 };
+        never.Unfocused += (_, _) => { settings.NeverCorrect = [.. (never.Text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)]; Save(); };
+        return Push("Text correction",
+            UI.Header("Suggestions"),
+            UI.Card(FeatureToggle(Core.Feature.Suggestions), FeatureToggle(Core.Feature.Predictions)),
+            UI.Header("Corrections"),
+            UI.Card(
+                FeatureToggle(Core.Feature.Autocorrect),
+                UI.Row("Autocorrect strength", "Mild fixes only clear typos; Strong also fixes less certain ones", Choice(settings.AutocorrectStrength, v => settings.AutocorrectStrength = v), "spellcheck"),
+                UI.Row("Never correct", "Words to leave as typed, separated by commas", never, "spellcheck"),
+                FeatureToggle(Core.Feature.AutoCaps),
+                FeatureToggle(Core.Feature.SmartPunctuation)),
+            UI.Header("Your words"),
+            UI.Card(
+                FeatureToggle(Core.Feature.Learning),
+                UI.Divider(),
+                UI.Nav("edit", "Text shortcuts", "Type “brb” and get “be right back”", Shortcuts),
+                UI.Divider(),
+                UI.Nav("save", "Learned words", "See or remove what keeb learned", LearnedWords),
+                UI.Divider(),
+                UI.Nav("delete", "Forget learned words", "Can't be undone", async () =>
+                {
+                    if (await DisplayAlertAsync("Forget learned words?", "This can't be undone.", "Forget", "Cancel")) Store.ForgetLearned();
+                })));
+    }
+
+    Task GesturesPage()
+    {
+        gestures = new ContentView { Content = GestureCard() };
+        return Push("Gestures & swiping",
+            UI.Card(
+                FeatureToggle(Core.Feature.Swipe),
+                FeatureToggle(Core.Feature.SpaceTrackpad),
+                FeatureToggle(Core.Feature.Flick),
+                FeatureToggle(Core.Feature.LongPress),
+                UI.Toggle("Hold for capitals", "Holding a letter types its capital", settings.AutoShift, on => { settings.AutoShift = on; Save(); }, "match_case")),
+            UI.Header("Tuning"),
+            UI.Muted("Distances are in key widths: 1 is one letter key."),
+            gestures);
+    }
+
+    Task FeedbackPage()
+    {
+        return Push("Sound & vibration",
+            UI.Card(
+                FeatureToggle(Core.Feature.Haptics),
+                UI.Row("Vibration length", "In ms. 0 uses the system's keyboard tap", Number(settings.VibrationMs, 0, 100, v => settings.VibrationMs = (int)v), "vibration"),
+                UI.Divider(),
+                FeatureToggle(Core.Feature.Sound),
+                UI.Row("Click volume", "0.05 to 1. 0 uses the system's level", Number(settings.SoundVolume, 0, 1, v => settings.SoundVolume = v), "volume_up")));
+    }
+
+    Task PrivacyPage() => Push("Clipboard & privacy",
+        UI.Card(FeatureToggle(Core.Feature.Clipboard)),
+        UI.Muted("Long-press a copy in the clipboard row to pin it; pins stay until you unpin them. The incognito button (the mask, in the toolbar) stops learning and clipboard history until you tap it again."),
+        UI.Header("Privacy"),
+        UI.Card(
+            UI.Row("No internet", "keeb has no internet permission: nothing you type can leave this phone", UI.Icon("check_circle", 24, "AccentText"), "shield"),
+            UI.Row("Password fields", "No suggestions, learning, clipboard history or spoken echo there, whatever is set", UI.Icon("check_circle", 24, "AccentText"), "shield"),
+            UI.Divider(),
+            UI.Nav("visibility", "Privacy policy", "What keeb stores, and where", () => ShowText("Privacy", "PRIVACY.md"))));
+
+    Task AccessibilityPage()
+    {
+        return Push("Accessibility",
+            UI.Card(
+                UI.Row("Spoken echo", "Say each character, or each word, with the phone's text-to-speech", Choice(settings.Echo, v => settings.Echo = v), "notifications_active"),
+                UI.Divider(),
+                UI.Toggle("Switch scanning", "For one switch: a highlight steps through rows, then keys. Tap anywhere, or press space, enter or a gamepad button, to pick", settings.Scanning, on => { settings.Scanning = on; Save(); }, "accessibility_new"),
+                UI.Row("Scanning speed", "Milliseconds on each row or key", Number(settings.ScanMs, 250, 5000, v => settings.ScanMs = (int)v), "accessibility_new"),
+                UI.Divider(),
+                UI.Nav("text_fields", "Large print", "Bigger legends, hints, popups and preview", LabelSizes),
+                UI.Divider(),
+                UI.Nav("palette", "High-contrast themes", "high-contrast and high-contrast-light", async () => await Navigation.PushAsync(new ThemePage()))),
+            UI.Muted("With TalkBack on, every key is read by name, and a key's accents and flicks are in TalkBack's actions menu."));
+    }
+
+    Task DictionariesPage() => Push("Dictionaries",
+        UI.Card(
+            UI.Nav("upload_file", "Import word list", "word<TAB>frequency, or AOSP .combined", ImportWordList),
+            UI.Divider(),
+            UI.Nav("upload_file", "Import SKK dictionary", "Japanese kana → kanji", () => ImportConversion("ja", "skk")),
+            UI.Divider(),
+            UI.Nav("upload_file", "Import CC-CEDICT", "Chinese pinyin", () => ImportConversion("zh-pinyin", "cedict"))),
+        UI.Muted("An imported list replaces the built-in one for its language. Learned words and text shortcuts are under Text correction."));
+
+    Task AdvancedPage() => Push("Advanced",
+        UI.Card(
+            FeatureToggle(Core.Feature.Behaviors),
+            UI.Divider(),
+            UI.Nav("apps", "Per-app settings", "A layout and switches for one app", AppProfiles),
+            UI.Divider(),
+            UI.Nav("bar_chart", "Typing statistics", "Speed, words, and what suggestions saved you", TypingStats)));
+
+    Task BackupPage() => Push("Backup & restore",
+        UI.Card(
+            UI.Nav("ios_share", "Back up", "Settings, your layouts, imported lists, learned words and pinned clips, as one file", Backup),
+            UI.Divider(),
+            UI.Nav("upload_file", "Restore", "Replace everything with a backup", Restore)),
+        UI.Muted("Anyone with the file can read your learned words: keep it somewhere private."));
+
+    Task AboutPage() => Push("About",
+        UI.Card(
+            UI.Row("keeb", $"Version {AppInfo.VersionString}", new ContentView(), "keyboard"),
+            UI.Divider(),
+            UI.Nav("visibility", "Privacy policy", "Nothing leaves your phone", () => ShowText("Privacy", "PRIVACY.md")),
+            UI.Divider(),
+            UI.Nav("info", "License and notices", "MIT © graphicmismatch, plus bundled data and libraries", () => ShowText("Notices", "LICENSE", "THIRD_PARTY_NOTICES.md"))));
+
+    /// <summary>Setup: the two steps until they're done, then a single "ready" line. Fields to try it either way.</summary>
     void RefreshSetup()
     {
         var (enabled, selected) = KeyboardStatus();
         setup.Clear();
-        setup.Add(UI.Card(
-            Step(1, "Turn on keeb", "In system keyboard settings", enabled, EnableKeyboard),
-            UI.Divider(),
-            Step(2, "Switch to keeb", "Pick it as your keyboard", selected, PickKeyboard),
-            UI.Divider(),
-            new Entry { Placeholder = "Try it here", Keyboard = Keyboard.Chat }, // sentence capitals, like a messaging app
-            new Entry { Placeholder = "Password field (no suggestions or learning)", IsPassword = true }));
+        var tryIt = new Entry { Placeholder = "Try it here", Keyboard = Keyboard.Chat }; // sentence capitals, like a messaging app
+        var password = new Entry { Placeholder = "Password field (no suggestions or learning)", IsPassword = true };
+        if (enabled && selected)
+            setup.Add(UI.Card(UI.Row("keeb is your keyboard", "Ready to type", UI.Icon("check_circle", 24, "AccentText"), "keyboard"), tryIt, password));
+        else
+            setup.Add(UI.Card(
+                Step(1, "Turn on keeb", "In system keyboard settings", enabled, EnableKeyboard),
+                UI.Divider(),
+                Step(2, "Switch to keeb", "Pick it as your keyboard", selected, PickKeyboard),
+                UI.Divider(),
+                tryIt, password));
     }
 
     View Step(int n, string title, string help, bool done, Func<Task> act) =>

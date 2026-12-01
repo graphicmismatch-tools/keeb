@@ -650,15 +650,23 @@ public sealed class KeebService : InputMethodService
         // Kanji, hanzi and other conversion candidates can be many: all of them, in the row that scrolls.
         if (kb.Composer is not null && s.Words.Count > 3) { ShowClips([.. s.Words.Take(50)], 0, theme); return; } // 50 views at most per keystroke
         if (s.Words.Count == 0 && kb.Settings.Toolbar) { ShowToolbar(theme); return; }
-        for (int i = 0; i < Math.Min(3, s.Words.Count); i++)
+        // Like Gboard: with three suggestions the first (the likeliest) sits in the middle, the others either side.
+        int count = Math.Min(3, s.Words.Count);
+        int[] slots = count == 3 ? [1, 0, 2] : [.. Enumerable.Range(0, count)];
+        for (int slot = 0; slot < count; slot++)
         {
-            int index = i;
+            int i = slots[slot], index = i;
+            if (slot > 0) bar.AddView(Divider(theme), new LinearLayout.LayoutParams((int)Math.Max(1, density), (int)(20 * density)) { Gravity = GravityFlags.CenterVertical });
             var tv = new TextView(this)
             {
                 Text = s.Words[i],
                 Gravity = GravityFlags.Center,
                 TextSize = 16,
+                Ellipsize = TextUtils.TruncateAt.End,
             };
+            tv.SetSingleLine(true);
+            tv.SetPadding((int)(6 * density), 0, (int)(6 * density), 0);
+            Ripple(tv);
             tv.SetTextColor(AColor.ParseColor(i == s.Highlight ? theme.Accent : theme.Text));
             if (i == s.Highlight) tv.SetTypeface(null, Android.Graphics.TypefaceStyle.Bold);
             tv.Click += (_, _) => Apply(kb.PickSuggestion(index));
@@ -675,6 +683,23 @@ public sealed class KeebService : InputMethodService
     }
 
 
+    /// <summary>A thin line between suggestions, in the theme's hint color, faded.</summary>
+    AView Divider(Theme theme)
+    {
+        var line = new AView(this);
+        var c = AColor.ParseColor(theme.HintText);
+        line.SetBackgroundColor(AColor.Argb(70, c.R, c.G, c.B));
+        return line;
+    }
+
+    /// <summary>Android's own touch ripple, so suggestions and toolbar buttons answer a tap the way system buttons do.</summary>
+    void Ripple(AView v)
+    {
+        var value = new Android.Util.TypedValue();
+        if (Theme?.ResolveAttribute(Android.Resource.Attribute.SelectableItemBackgroundBorderless, value, true) == true)
+            v.SetBackgroundResource(value.ResourceId);
+    }
+
     static readonly (string Icon, Util Util, string Name)[] ToolbarItems =
         [("settings", Util.OpenSettings, "Settings"), ("content_paste", Util.Clipboard, "Clipboard"), ("domino_mask", Util.Incognito, "Incognito")];
 
@@ -687,7 +712,8 @@ public sealed class KeebService : InputMethodService
         foreach (var (icon, util, name) in ToolbarItems)
         {
             bool on = util == Util.Incognito && kb!.Incognito;
-            var button = new PlatformGraphicsView(this) { Drawable = new ToolbarIcon(icon, on ? theme.Accent : theme.Text), Clickable = true, Focusable = true };
+            var button = new PlatformGraphicsView(this) { Drawable = new ToolbarIcon(icon, on ? theme.Accent : theme.HintText), Clickable = true, Focusable = true };
+            Ripple(button);
             button.ContentDescription = on ? $"{name}, on" : name;
             button.Click += (_, _) =>
             {

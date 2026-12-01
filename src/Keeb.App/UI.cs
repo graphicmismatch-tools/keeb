@@ -76,7 +76,7 @@ public static class UI
     /// <summary>A tappable row that opens something: icon, title, subtitle, chevron.</summary>
     public static Grid Nav(string icon, string title, string? subtitle, Func<Task> open)
     {
-        var row = Row(title, subtitle, Icon("arrow_forward", 20, "MutedText"), icon);
+        var row = Row(title, subtitle, Icon("chevron_right", 24, "MutedText"), icon);
         Tap(row, open);
         return row;
     }
