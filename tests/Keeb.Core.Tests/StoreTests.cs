@@ -13,7 +13,7 @@ public class StoreTests
         a.Save(new Settings { EnabledLayouts = ["ko"], Height = 1.3f });
         a.Save(Json.LoadLayout("""{"name":"mine","language":"en","layers":[{"id":"base","rows":["ab"]}]}"""));
         var en = a.Dictionary("en")!;
-        en.Learn("zorblax");
+        en.Learn("zorblax", confirmed: true);
         a.SaveLearned();
         Store.Flush();
         a.SavePinned(["line one\nline two"]);

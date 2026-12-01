@@ -118,6 +118,7 @@ public sealed class Store(string dir)
         if (d is null) return null;
         if (File.Exists(P("learned", lang + ".txt"))) d.ImportUserWords(File.ReadAllText(P("learned", lang + ".txt")));
         if (File.Exists(P("learned", lang + ".pairs.txt"))) d.ImportPairs(File.ReadAllText(P("learned", lang + ".pairs.txt")), learned: true);
+        if (File.Exists(P("learned", lang + ".once.txt"))) d.ImportSeenOnce(File.ReadAllText(P("learned", lang + ".once.txt")));
         d.TrimLearned(); // files from before there were limits
         lock (loaded) { loaded.Add(d); savedVersion.AddOrUpdate(d, d.Version); }
         return d;
@@ -155,6 +156,7 @@ public sealed class Store(string dir)
                 d.TrimLearned();
                 writes.Add((P("learned", d.Language + ".txt"), d.ExportUserWords()));
                 writes.Add((P("learned", d.Language + ".pairs.txt"), d.ExportUserPairs()));
+                writes.Add((P("learned", d.Language + ".once.txt"), d.ExportSeenOnce()));
                 savedVersion.AddOrUpdate(d, d.Version);
             }
         if (writes.Count == 0) return;
@@ -167,7 +169,7 @@ public sealed class Store(string dir)
     /// <summary>Languages with learned words on disk.</summary>
     public IEnumerable<string> LearnedLanguages =>
         Directory.Exists(P("learned")) ? Directory.EnumerateFiles(P("learned"), "*.txt").Select(Path.GetFileNameWithoutExtension)
-            .OfType<string>().Where(n => !n.EndsWith(".pairs")).Order() : [];
+            .OfType<string>().Where(n => !n.EndsWith(".pairs") && !n.EndsWith(".once")).Order() : [];
 
     /// <summary>A language's learned words, as saved by the IME (the words and pairs only, no word list).</summary>
     Dictionary Learned(string lang)
@@ -175,6 +177,7 @@ public sealed class Store(string dir)
         var d = new Dictionary(lang);
         if (File.Exists(P("learned", lang + ".txt"))) d.ImportUserWords(File.ReadAllText(P("learned", lang + ".txt")));
         if (File.Exists(P("learned", lang + ".pairs.txt"))) d.ImportPairs(File.ReadAllText(P("learned", lang + ".pairs.txt")), learned: true);
+        if (File.Exists(P("learned", lang + ".once.txt"))) d.ImportSeenOnce(File.ReadAllText(P("learned", lang + ".once.txt")));
         return d;
     }
 
@@ -186,6 +189,7 @@ public sealed class Store(string dir)
         d.Forget(word);
         Write(P("learned", lang + ".txt"), d.ExportUserWords());
         Write(P("learned", lang + ".pairs.txt"), d.ExportUserPairs());
+        Write(P("learned", lang + ".once.txt"), d.ExportSeenOnce());
         Save(LoadSettings()); // bumps Stamp so the IME reloads instead of saving its copy back over this
     }
 

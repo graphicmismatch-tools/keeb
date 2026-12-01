@@ -312,15 +312,60 @@ public sealed class Dictionary
         return [.. found.OrderByDescending(f => f.Item2).Take(max)];
     }
 
-    /// <summary>Record one use of a word. Unknown words become user words.</summary>
-    public void Learn(string word, int times = 1)
+    /// <summary>
+    /// Record <paramref name="times"/> uses of a word. A word keeb already knows (listed or learned) just counts up. A new
+    /// one is learned once it has been used twice: the first time it's only noted (<see cref="SeenOnce"/>), so a typo
+    /// typed once is never suggested back. <paramref name="confirmed"/> learns it at once: the user said it's a word
+    /// (undid the autocorrect of it, picked it from the strip), or it comes from saved or merged learned words.
+    /// </summary>
+    public void Learn(string word, int times = 1, bool confirmed = false)
     {
+        learnInto?.Learn(word, times, confirmed);
         var lower = Words.Lower(word, Language);
-        if (!spelling.ContainsKey(lower)) Add(word, 0);
+        if (!spelling.ContainsKey(lower))
+        {
+            if (!confirmed)
+            {
+                times += seenOnce.Remove(lower) ? 1 : 0;
+                if (times < 2) { NoteSeen(lower, word); return; }
+            }
+            else seenOnce.Remove(lower);
+            Add(word, 0);
+        }
         user[lower] = user.GetValueOrDefault(lower) + times;
         lastUse[lower] = ++useClock;
         Version++;
-        learnInto?.Learn(word, times);
+    }
+
+    // New words typed once, waiting for a second time: lower-case -> spelling, oldest first. Not in the trie, never
+    // suggested; saved with the learned words so the second time can come in a later session.
+    readonly Dictionary<string, string> seenOnce = new(StringComparer.Ordinal);
+    /// <summary>Most new words kept waiting for their second use; past it, the oldest are forgotten.</summary>
+    public const int MaxSeenOnce = 2000;
+
+    void NoteSeen(string lower, string word)
+    {
+        seenOnce.Remove(lower); // to the end: the most recent
+        seenOnce[lower] = word;
+        if (seenOnce.Count > MaxSeenOnce) seenOnce.Remove(seenOnce.Keys.First());
+        Version++;
+    }
+
+    /// <summary>New words used once so far: they're learned the next time.</summary>
+    public bool SeenOnce(string word) => seenOnce.ContainsKey(Words.Lower(word, Language));
+
+    /// <summary>The words used once so far, one per line, oldest first, for the app to persist.</summary>
+    public string ExportSeenOnce() => string.Join('\n', seenOnce.Values);
+
+    public void ImportSeenOnce(string text)
+    {
+        foreach (var raw in text.AsSpan().EnumerateLines())
+        {
+            var w = raw.Trim().ToString();
+            if (w.Length == 0) continue;
+            var lower = Words.Lower(w, Language);
+            if (!spelling.ContainsKey(lower)) NoteSeen(lower, w);
+        }
     }
 
     public IReadOnlyDictionary<string, int> UserWords => user;
@@ -336,6 +381,7 @@ public sealed class Dictionary
     {
         learnInto?.Forget(word);
         var lower = Words.Lower(word, Language);
+        if (seenOnce.Remove(lower)) Version++;
         if (!user.Remove(lower)) return false;
         lastUse.Remove(lower);
         userPairs.Remove(lower);
@@ -366,15 +412,17 @@ public sealed class Dictionary
     }
 
     /// <summary>Record that the user typed <paramref name="next"/> right after <paramref name="prev"/>.</summary>
-    public void LearnPair(string prev, string next, int times = 1)
+    /// <param name="saved">A pair from saved or merged learned words: kept as is, whatever the dictionary knows.</param>
+    public void LearnPair(string prev, string next, int times = 1, bool saved = false)
     {
+        learnInto?.LearnPair(prev, next, times, saved);
         var p = Words.Lower(prev, Language);
         var n = Words.Lower(next, Language);
+        if (!saved && (!spelling.ContainsKey(n) || !spelling.ContainsKey(p))) return; // a word not learned yet (typed once) makes no pairs
         if (!spelling.ContainsKey(n)) Add(next, 0);
         var m = userPairs.TryGetValue(p, out var x) ? x : userPairs[p] = new(StringComparer.Ordinal);
         m[n] = m.GetValueOrDefault(n) + times;
         Version++;
-        learnInto?.LearnPair(prev, next, times);
     }
 
     /// <summary>Likeliest words to follow <paramref name="prev"/>. A pair the user typed outranks every listed one.</summary>
@@ -399,7 +447,7 @@ public sealed class Dictionary
         {
             var parts = raw.ToString().Split('\t');
             if (parts.Length != 3 || !long.TryParse(parts[2], out var w) || w <= 0) continue;
-            if (learned) LearnPair(parts[0], parts[1], (int)Math.Min(w, int.MaxValue));
+            if (learned) LearnPair(parts[0], parts[1], (int)Math.Min(w, int.MaxValue), saved: true);
             else AddPair(parts[0], parts[1], w);
         }
     }
@@ -483,7 +531,7 @@ public sealed class Dictionary
 
     public void ImportUserWords(string text)
     {
-        foreach (var (w, f) in Parse(text, Language).All) Learn(w, (int)Math.Min(f, int.MaxValue));
+        foreach (var (w, f) in Parse(text, Language).All) Learn(w, (int)Math.Min(f, int.MaxValue), confirmed: true);
     }
 
     /// <summary>Bilingual: both lists, each scaled to the same total so neither language drowns the other.</summary>
@@ -494,9 +542,10 @@ public sealed class Dictionary
         {
             double scale = 1e9 / Math.Max(1, d.total);
             foreach (var (lower, f) in d.freq) m.Add(d.spelling[lower], Math.Max(1, (long)(f * scale)));
-            foreach (var (lower, n) in d.user) m.Learn(d.spelling[lower], n);
+            foreach (var (lower, n) in d.user) m.Learn(d.spelling[lower], n, confirmed: true);
+            foreach (var w in d.seenOnce.Values) m.ImportSeenOnce(w);
             foreach (var (p, next) in d.pairs) foreach (var (n, w) in next) m.AddPair(p, d.spelling[n], w);
-            foreach (var (p, next) in d.userPairs) foreach (var (n, c) in next) m.LearnPair(p, d.spelling[n], c);
+            foreach (var (p, next) in d.userPairs) foreach (var (n, c) in next) m.LearnPair(p, d.spelling[n], c, saved: true);
         }
         m.learnInto = a;
         return m;

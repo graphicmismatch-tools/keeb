@@ -391,7 +391,7 @@ public sealed class KeyboardState
                 prevWord = "";
                 return fx;
             }
-            Learn(w);
+            Learn(w, confirmed: true); // picked: a word the user wants, new or not
             CommitWord(w);
             (word, swiped, autoSpace) = ("", false, true);
             WordDone(w);
@@ -985,7 +985,7 @@ public sealed class KeyboardState
         {
             fx.Add(new DeleteText(corrected.Length + 1)); // the correction and its space
             word = original;
-            Learn(original); // the user meant it
+            Learn(original, confirmed: true); // the user meant it
             fx.Add(new SetComposing(word));
             UpdateSuggestions();
         }
@@ -1108,9 +1108,10 @@ public sealed class KeyboardState
         fx.Add(new Suggestions(list));
     }
 
-    void Learn(string w)
+    /// <summary>One use of a word; a new one is learned on its second use, or at once when <paramref name="confirmed"/>.</summary>
+    void Learn(string w, bool confirmed = false)
     {
-        if (Effective.Learning && IsWord(w)) Suggest?.Dictionary.Learn(w);
+        if (Effective.Learning && IsWord(w)) Suggest?.Dictionary.Learn(w, confirmed: confirmed);
     }
 
     /// <summary>Letters (and apostrophes): what the dictionary may learn. Not an emoji picked from the strip.</summary>

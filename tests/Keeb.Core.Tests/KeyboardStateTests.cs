@@ -384,9 +384,34 @@ public class KeyboardStateTests
     }
 
     [Fact]
+    public void NewWordsAreLearnedTheSecondTimeTheyreTyped()
+    {
+        var dict = Dictionary.Parse("hello\t100\nworld\t90\n", "en");
+        var kb = new KeyboardState([Layered], new Settings { [Feature.Autocorrect] = false }, _ => dict, _ => null);
+        void Type(string w) { foreach (var c in w) kb.Do(new TextAction(c.ToString())); kb.Do(new SpaceAction()); }
+        List<string> After(string prefix) { foreach (var c in prefix) kb.Do(new TextAction(c.ToString())); var s = kb.CurrentSuggestions.ToList(); kb.Do(new SpaceAction()); return s; }
+        Type("zorblax");
+        Assert.DoesNotContain("zorblax", After("zor")); // typed once: a typo, maybe
+        Type("zorblax");
+        Assert.Contains("zorblax", After("zor")); // twice: a word
+    }
+
+    [Fact]
+    public void UndoingAnAutocorrectLearnsTheWordAtOnce()
+    {
+        var dict = Dictionary.Parse("hello\t100\n", "en");
+        var kb = new KeyboardState([Layered], new Settings(), _ => dict, _ => null);
+        foreach (var c in "helo") kb.Do(new TextAction(c.ToString()));
+        kb.Do(new SpaceAction()); // corrected to hello
+        kb.Do(new BackspaceAction()); // undone: the user meant "helo"
+        Assert.True(dict.IsLearned("helo"));
+    }
+
+    [Fact]
     public void LongPressForgetsALearnedSuggestion()
     {
         var dict = Dictionary.Parse("hello\t100\n", "en");
+        dict.Learn("helo");
         dict.Learn("helo");
         var kb = new KeyboardState([Layered], new Settings(), _ => dict, _ => null);
         foreach (var c in "hel") kb.Do(new TextAction(c.ToString()));

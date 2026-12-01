@@ -146,9 +146,19 @@ public class DictionaryTests
     {
         var d = Dictionary.Parse("hello\t100\n", "en");
         Assert.False(d.Contains("keeb"));
-        d.Learn("keeb");
+        d.Learn("keeb"); // once: only noted, so a one-off typo is never suggested back
+        Assert.False(d.Contains("keeb"));
+        Assert.True(d.SeenOnce("keeb"));
+        Assert.Empty(d.Complete("kee"));
+        d.Learn("Keeb"); // twice: learned, with both uses
         Assert.True(d.Contains("keeb"));
-        Assert.Contains("keeb", d.ExportUserWords());
+        Assert.False(d.SeenOnce("keeb"));
+        Assert.Equal(2, d.UserWords["keeb"]);
+        Assert.Contains("keeb", d.ExportUserWords().ToLowerInvariant());
+        d.Learn("hello"); // a listed word counts from its first use
+        Assert.Equal(1, d.UserWords["hello"]);
+        d.Learn("zap", confirmed: true); // the user said so (picked it, undid its autocorrect)
+        Assert.True(d.Contains("zap"));
         var d2 = Dictionary.Parse("", "en");
         d2.ImportUserWords(d.ExportUserWords());
         Assert.True(d2.Contains("keeb"));
@@ -204,6 +214,8 @@ public class LearnedSuggestionTests
         var s = new Suggest(d);
         Assert.DoesNotContain("zorbly", s.For("zor"));
         d.Learn("zorbly");
+        Assert.DoesNotContain("zorbly", s.For("zor")); // typed once isn't enough
+        d.Learn("zorbly");
         Assert.Contains("zorbly", s.For("zor"));
     }
 
@@ -240,8 +252,9 @@ public class LearnedSuggestionTests
         var en = Dictionary.Parse("good\t10\n", "en");
         var both = Dictionary.Merge(en, Dictionary.Parse("gut\t10\n", "de"));
         both.Learn("keeb");
+        both.Learn("keeb");
         both.LearnPair("good", "keeb");
-        Assert.Equal(1, en.UserWords["keeb"]); // the main list is the one the app saves
+        Assert.Equal(2, en.UserWords["keeb"]); // the main list is the one the app saves
         Assert.Equal(["keeb"], en.Next("good"));
     }
 
@@ -249,7 +262,7 @@ public class LearnedSuggestionTests
     public void ForgetALearnedWord()
     {
         var d = Dictionary.Parse("good\t10\ngoodness\t5\n", "en");
-        d.Learn("goodd");
+        d.Learn("goodd", confirmed: true);
         d.LearnPair("good", "goodd");
         d.Learn("good");
         Assert.Contains(d.Complete("good"), c => c.Word == "goodd");
@@ -345,7 +358,7 @@ public class LearningLimitTests
         var d = Json.BuiltinDictionary("en")!;
         int listed = d.Count;
         d.Learn("keebword", 5); // used a lot
-        for (int i = 0; i < 120; i++) d.Learn($"zz{i:D3}x"); // one-offs, oldest first
+        for (int i = 0; i < 120; i++) d.Learn($"zz{i:D3}x", confirmed: true); // one-offs, oldest first
         d.LearnPair("the", "zz000x");
         Assert.True(d.TrimLearned(maxNewWords: 100));
         Assert.True(d.IsLearned("keebword"));
@@ -363,13 +376,13 @@ public class LearningLimitTests
     public void PairsAreCappedPerWordAndInAll()
     {
         var d = Json.BuiltinDictionary("en")!;
-        for (int i = 0; i < 300; i++) d.LearnPair("the", $"w{i}");
+        for (int i = 0; i < 300; i++) { d.Learn($"w{i}", confirmed: true); d.LearnPair("the", $"w{i}"); }
         d.LearnPair("the", "w7", 10);
         d.TrimLearned(maxPerWord: 50);
         var next = d.Next("the", 1000);
         Assert.Equal("w7", next[0]);
         Assert.True(d.UserPairCount <= 50);
-        for (int i = 0; i < 300; i++) d.LearnPair($"p{i}", "the");
+        for (int i = 0; i < 300; i++) { d.Learn($"p{i}", confirmed: true); d.LearnPair($"p{i}", "the"); }
         d.TrimLearned(maxPairs: 100);
         Assert.Equal(90, d.UserPairCount);
         Assert.Equal("w7", d.Next("the", 1)[0]); // the strongest pair is kept
@@ -379,7 +392,7 @@ public class LearningLimitTests
     public void RecencySurvivesASaveAndLoad()
     {
         var d = Json.BuiltinDictionary("en")!;
-        foreach (var w in new[] { "zzc", "zza", "zzb" }) d.Learn(w);
+        foreach (var w in new[] { "zzc", "zza", "zzb" }) d.Learn(w, confirmed: true);
         d.Learn("zzc"); // zzc again: count 2, and the most recent
         d.Learn("zzb"); // and zzb: both now at 2, zzb the latest
         var copy = Json.BuiltinDictionary("en")!;
@@ -395,13 +408,39 @@ public class LearningLimitTests
     {
         var d = Json.BuiltinDictionary("en")!;
         int nodes = d.NodeCount();
-        for (int i = 0; i < 500; i++) d.Learn($"qx{i}zv");
-        d.Learn("theqzz"); // shares "the" with listed words
+        for (int i = 0; i < 500; i++) d.Learn($"qx{i}zv", confirmed: true);
+        d.Learn("theqzz", confirmed: true); // shares "the" with listed words
         Assert.True(d.NodeCount() > nodes);
         d.Forget("theqzz");
         d.TrimLearned(maxNewWords: 0);
         Assert.Equal(nodes, d.NodeCount()); // back to just the list's
         Assert.True(d.Contains("the"));
         Assert.Contains("the", d.Complete("th").Select(c => c.Word));
+    }
+
+    [Fact]
+    public void WordsTypedOnceMakeNoPairsAndWaitAcrossSessions()
+    {
+        var d = Dictionary.Parse("good\t10\n", "en");
+        d.Learn("zib");
+        d.LearnPair("good", "zib"); // zib isn't learned yet: no pair
+        Assert.Empty(d.Next("good"));
+        var later = Dictionary.Parse("good\t10\n", "en"); // the keyboard restarted
+        later.ImportSeenOnce(d.ExportSeenOnce());
+        later.Learn("zib"); // the second time, in a later session
+        Assert.True(later.Contains("zib"));
+        later.LearnPair("good", "zib");
+        Assert.Equal(["zib"], later.Next("good"));
+        later.Learn("zob");
+        Assert.True(later.Forget("zob") is false && !later.SeenOnce("zob")); // forgetting clears the note too
+    }
+
+    [Fact]
+    public void WordsTypedOnceAreCapped()
+    {
+        var d = Dictionary.Parse("", "en");
+        for (int i = 0; i <= Dictionary.MaxSeenOnce; i++) d.Learn($"w{i}");
+        Assert.False(d.SeenOnce("w0")); // the oldest went
+        Assert.True(d.SeenOnce($"w{Dictionary.MaxSeenOnce}"));
     }
 }
