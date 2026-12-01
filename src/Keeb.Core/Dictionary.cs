@@ -88,6 +88,36 @@ public sealed class Dictionary
         public List<string>? Words; // original spellings that fold to this node
     }
 
+    /// <summary>
+    /// Takes a word out of the trie, and the nodes only it needed: left in, they'd still be walked on every keystroke,
+    /// and every word ever learned and dropped would keep making typing slower.
+    /// </summary>
+    void Unlink(string lower)
+    {
+        var path = new List<(Node Node, char C)>();
+        var node = root;
+        foreach (char c in folded[lower]) { path.Add((node, c)); node = node.Kids![c]; }
+        node.Words!.Remove(lower);
+        if (node.Words.Count == 0) node.Words = null;
+        for (int i = path.Count - 1; i >= 0; i--)
+        {
+            var (parent, c) = path[i];
+            var kid = parent.Kids![c];
+            if (kid.Words is not null || kid.Kids is { Count: > 0 }) break;
+            parent.Kids.Remove(c);
+            if (parent.Kids.Count == 0) parent.Kids = null;
+        }
+    }
+
+    /// <summary>How many nodes the trie has (for tests: dropped words take theirs with them).</summary>
+    internal int NodeCount()
+    {
+        int n = 0;
+        var stack = new Stack<Node>([root]);
+        while (stack.TryPop(out var x)) { n++; if (x.Kids is not null) foreach (var k in x.Kids.Values) stack.Push(k); }
+        return n;
+    }
+
     readonly Node root = new();
     readonly Dictionary<string, long> freq = new(StringComparer.Ordinal);   // lower-case word -> base frequency
     readonly Dictionary<string, string> spelling = new(StringComparer.Ordinal); // lower-case -> as listed
@@ -312,9 +342,7 @@ public sealed class Dictionary
         foreach (var next in userPairs.Values) next.Remove(lower);
         if (freq.GetValueOrDefault(lower) == 0 && !pairs.Values.Any(p => p.ContainsKey(lower)))
         {
-            var node = root;
-            foreach (char c in folded[lower]) node = node.Kids![c];
-            node.Words!.Remove(lower);
+            Unlink(lower);
             spelling.Remove(lower);
             folded.Remove(lower);
             freq.Remove(lower);
@@ -390,7 +418,7 @@ public sealed class Dictionary
     // them the trie every keystroke searches, the predictions after common words, and the files saved on each close. ----
 
     /// <summary>Most learned words that aren't in the list; past it, the least used (then least recent) go.</summary>
-    public const int MaxNewWords = 6000;
+    public const int MaxNewWords = 4000;
     /// <summary>Most learned word pairs in all, and after any one word.</summary>
     public const int MaxPairs = 30_000, MaxPairsPerWord = 100;
 
@@ -415,9 +443,7 @@ public sealed class Dictionary
                 lastUse.Remove(w);
                 userPairs.Remove(w);
                 if (listedNext.Contains(w)) continue;
-                var node = root;
-                foreach (char c in folded[w]) node = node.Kids![c];
-                node.Words!.Remove(w);
+                Unlink(w);
                 spelling.Remove(w);
                 folded.Remove(w);
                 freq.Remove(w);

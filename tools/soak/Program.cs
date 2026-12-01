@@ -51,7 +51,25 @@ void Press(Key k)
 }
 
 Console.WriteLine($"en list: {d.Count} words");
-Console.WriteLine("words\tkeys\tus/key avg\tp99\tmax\theap MB\tuser words\tuser pairs\tsave ms\tsave KB\tload ms");
+var listed = Json.BuiltinDictionary("en")!;
+// Fixed probes, the same work at every checkpoint, to tell which part got slower.
+var probeWords = vocab.Take(2000).Where((_, i) => i % 10 == 0).ToArray();
+var probe = new Suggest(d) { Adjacent = geo.Adjacent, AdjacentFolded = geo.AdjacentFolded };
+string Probes()
+{
+    var t = Stopwatch.StartNew(); int n = 0;
+    foreach (var w in probeWords) for (int i = 1; i <= w.Length; i++) { probe.MaxDistance = 2; probe.For(w[..i]); n++; }
+    var forUs = t.Elapsed.TotalMicroseconds / n;
+    t.Restart();
+    foreach (var w in probeWords) d.Next(w);
+    var nextUs = t.Elapsed.TotalMicroseconds / probeWords.Length;
+    t.Restart();
+    foreach (var w in probeWords) d.Complete(w[..1], 50);
+    var completeUs = t.Elapsed.TotalMicroseconds / probeWords.Length;
+    return $"{forUs:F0}\t{nextUs:F0}\t{completeUs:F0}";
+}
+Console.WriteLine("words\tkeys\tus/key avg\tp99\tmax\theap MB\tuser words\tnew words\tuser pairs\tsave ms\tsave KB\tload ms\tFor us\tNext us\tComplete(1) us");
+Console.WriteLine($"0\t\t\t\t\t\t\t\t\t\t\t\t{Probes()}");
 for (int n = 1; n <= total; n++)
 {
     var r = rng.NextDouble();
@@ -78,6 +96,6 @@ for (int n = 1; n <= total; n++)
     fresh.ImportUserWords(words);
     fresh.ImportPairs(pairs, learned: true);
     load.Stop();
-    Console.WriteLine($"{n}\t{keys}\t{times.Average():F1}\t{times[(int)(times.Count * 0.99)]:F0}\t{times[^1]:F0}\t{heap:F0}\t{d.UserWords.Count}\t{pairs.Count(c => c == '\n') + (pairs.Length > 0 ? 1 : 0)}\t{save.Elapsed.TotalMilliseconds:F0}\t{(words.Length + pairs.Length) / 1024}\t{load.Elapsed.TotalMilliseconds:F0} (+{baseLoad:F0} list)");
+    Console.WriteLine($"{n}\t{keys}\t{times.Average():F1}\t{times[(int)(times.Count * 0.99)]:F0}\t{times[^1]:F0}\t{heap:F0}\t{d.UserWords.Count}\t{d.UserWords.Keys.Count(w => !listed.Contains(w))}\t{pairs.Count(c => c == '\n') + (pairs.Length > 0 ? 1 : 0)}\t{save.Elapsed.TotalMilliseconds:F0}\t{(words.Length + pairs.Length) / 1024}\t{load.Elapsed.TotalMilliseconds:F0} (+{baseLoad:F0} list)\t{Probes()}");
     times.Clear();
 }

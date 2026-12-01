@@ -389,4 +389,19 @@ public class LearningLimitTests
         Assert.False(copy.IsLearned("zzc"));
         Assert.False(copy.IsLearned("zza"));
     }
+
+    [Fact]
+    public void DroppedWordsLeaveNoBranchesBehind()
+    {
+        var d = Json.BuiltinDictionary("en")!;
+        int nodes = d.NodeCount();
+        for (int i = 0; i < 500; i++) d.Learn($"qx{i}zv");
+        d.Learn("theqzz"); // shares "the" with listed words
+        Assert.True(d.NodeCount() > nodes);
+        d.Forget("theqzz");
+        d.TrimLearned(maxNewWords: 0);
+        Assert.Equal(nodes, d.NodeCount()); // back to just the list's
+        Assert.True(d.Contains("the"));
+        Assert.Contains("the", d.Complete("th").Select(c => c.Word));
+    }
 }
