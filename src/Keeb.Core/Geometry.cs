@@ -62,16 +62,10 @@ public sealed class Geometry
         Width = width;
         Height = height;
         var rows = Layer.Rows;
+        float maxUnits = rows.Count == 0 ? 1 : MathF.Max(1, rows.Max(r => r.Keys.Sum(k => k.Width)));
         var area = Layer.Scroll is { } sa && sa.From >= 0 && sa.From + sa.Count <= rows.Count && sa.Count > 0 ? sa : null;
         float areaUnits = area is null ? 0 : rows.Skip(area.From).Take(area.Count).Sum(r => r.Height);
-        // Every page of a layout gets the base page's key size: a page with fewer keys across is centered rather than
-        // stretched, and one with fewer rows sits at the bottom with the same row height. Only a page bigger than the
-        // base shrinks to fit. (The scrolling emoji page sizes itself.)
-        var (refUnits, refHeight) = area is null ? Reference(layout, landscape) : (0f, 0f);
-        float layerUnits = rows.Count == 0 ? 1 : MathF.Max(1, rows.Max(r => r.Keys.Sum(k => k.Width)));
-        float maxUnits = MathF.Max(layerUnits, refUnits);
-        float layerH = area is null ? rows.Sum(r => r.Height) : rows.Sum(r => r.Height) - areaUnits + area.Visible;
-        float totalH = MathF.Max(MathF.Max(layerH, refHeight), 1e-6f);
+        float totalH = MathF.Max(area is null ? rows.Sum(r => r.Height) : rows.Sum(r => r.Height) - areaUnits + area.Visible, 1e-6f);
         float gap = fit is { } f && (f.Split == SplitMode.Always || f.Split == SplitMode.Landscape && landscape) ? Math.Clamp(f.SplitGap, 0, 10) : 0;
         float keysW = fit?.OneHanded is Hand.Left or Hand.Right ? width * Math.Clamp(fit.OneHandedWidth, 0.5f, 1) : width;
         KeysLeft = fit?.OneHanded == Hand.Right ? width - keysW : 0;
@@ -79,7 +73,7 @@ public sealed class Geometry
         Unit = keysW / (maxUnits + gap);
 
         var keys = new List<KeyBox>();
-        float y = height * (totalH - layerH) / totalH, windowTop = 0, windowBottom = 0; // a shorter page sits at the bottom
+        float y = 0, windowTop = 0, windowBottom = 0;
         if (area is not null)
         {
             ScrollMax = MathF.Max(0, areaUnits - area.Visible);
@@ -136,17 +130,6 @@ public sealed class Geometry
                 if (dx * dx + dy * dy <= 1.6f * 1.6f) neighbors[a.Key].Add(b.Key);
             }
         Neighbors = neighbors;
-    }
-
-    /// <summary>
-    /// The size every page of a layout is laid out against: its base page's widest row (in key units) and total row
-    /// height, in the orientation shown. Zero for an empty base.
-    /// </summary>
-    public static (float Units, float Height) Reference(Layout layout, bool landscape = false)
-    {
-        var baseLayer = layout.Find(layout.Layers[0].Id, landscape) ?? layout.Layers[0];
-        if (baseLayer.Rows.Count == 0 || baseLayer.Scroll is not null) return (0, 0);
-        return (baseLayer.Rows.Max(r => r.Keys.Sum(k => k.Width)), baseLayer.Rows.Sum(r => r.Height));
     }
 
     /// <summary>The key under the point, else the nearest one. Null for an empty layer, or beside the keys in one-handed mode.</summary>
