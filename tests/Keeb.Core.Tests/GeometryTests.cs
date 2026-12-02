@@ -86,9 +86,30 @@ public class PopupTests
         var p = geo.Keys.First(k => k.Key.Tap is TextAction { Text: "p" });
         var cells = Enumerable.Range(0, 6).Select(i => geo.PopupCell(p, 6, i)).ToList();
         Assert.All(cells, c => Assert.True(c.X >= 0 && c.X + c.W <= 1000.01f));
-        for (int i = 0; i < 6; i++) Assert.Equal(i, geo.PopupChoice(p, 6, cells[i].Center.X));
-        // More items than fit across: cells shrink instead of running off.
-        var many = Enumerable.Range(0, 30).Select(i => geo.PopupCell(p, 30, i)).ToList();
-        Assert.True(many[^1].X + many[^1].W <= 1000.01f);
+        for (int i = 0; i < 6; i++) Assert.Equal(i, geo.PopupChoice(p, 6, cells[i].Center.X, cells[i].Center.Y));
+        Assert.All(cells, c => Assert.Equal(cells[0].Y, c.Y)); // six fit on one row
+    }
+
+    [Fact]
+    public void ManyChoicesWrapOntoRowsAbove()
+    {
+        var geo = new Geometry(Json.BuiltinLayout("qwerty"), "base", 1000, 400);
+        var dot = geo.Keys.First(k => k.Key.Tap is TextAction { Text: "." });
+        int n = geo.Layout.LongPressFor(dot.Key).Count;
+        Assert.True(n > Geometry.PopupPerRow, $"the period has {n} choices");
+        var cells = Enumerable.Range(0, n).Select(i => geo.PopupCell(dot, n, i)).ToList();
+        Assert.All(cells, c => Assert.True(c.X >= 0 && c.X + c.W <= 1000.01f && c.Y >= 0 && c.Y + c.H <= 400.01f));
+        Assert.Equal(dot.Rect.Y - dot.Rect.H, cells[0].Y, 3); // the first row right above the key
+        Assert.True(cells[Geometry.PopupPerRow].Y < cells[0].Y); // the next row above it
+        Assert.Equal(dot.Rect.W, cells[0].W, 3); // full-size cells, not squeezed
+        for (int i = 0; i < n; i++) Assert.Equal(i, geo.PopupChoice(dot, n, cells[i].Center.X, cells[i].Center.Y));
+        // Past the last cell of a short top row: the last choice. Far above or below: the nearest row.
+        Assert.Equal(n - 1, geo.PopupChoice(dot, n, 999, cells[^1].Center.Y));
+        Assert.Equal(0, geo.PopupChoice(dot, n, cells[0].Center.X, 399));
+
+        // A top-row key: no room above, so the popup comes down over the keys instead of off the screen.
+        var q = geo.Keys.First(k => k.Key.Tap is TextAction { Text: "q" });
+        var top = Enumerable.Range(0, 20).Select(i => geo.PopupCell(q, 20, i)).ToList();
+        Assert.All(top, c => Assert.True(c.Y >= -0.01f));
     }
 }

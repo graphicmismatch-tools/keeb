@@ -134,7 +134,7 @@ public sealed class Gestures(Geometry geometry, Settings settings)
                 ptr.lastY = y;
                 return [new(GestureKind.Scroll, id, key, ms) { Delta = d.Y }];
             case Mode.Popup:
-                ptr.Choice = Geometry.PopupChoice(ptr.Box, Geometry.Layout.LongPressFor(key).Count, x);
+                ptr.Choice = Geometry.PopupChoice(ptr.Box, Geometry.Layout.LongPressFor(key).Count, x, y);
                 break;
             case Mode.Trackpad:
                 int steps = Steps(x - ptr.anchorX);

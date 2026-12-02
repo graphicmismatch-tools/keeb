@@ -151,23 +151,45 @@ public sealed class Geometry
 
     public KeyBox? HitTest(float x, float y) => HitTest(new Point(x, y));
 
+    /// <summary>Most long-press choices on one row of the popup; more wrap onto rows above.</summary>
+    public const int PopupPerRow = 8;
+
     /// <summary>
-    /// Cell i of a key's long-press popup: a row above the key starting at its X, shifted left so it stays on screen,
-    /// and narrowed if the whole row wouldn't fit. The classifier and every renderer must use this.
+    /// How a popup of <paramref name="count"/> choices is laid out: choices per row, rows, cell size, and where its
+    /// first cell sits. Rows stack upward from just above the key, the first choices nearest the finger; the block
+    /// starts at the key's X, shifted left to stay on screen, and moves down over the keys when the top row wouldn't fit.
+    /// </summary>
+    (int PerRow, int Rows, float W, float H, float X, float FirstY) Popup(KeyBox box, int count)
+    {
+        var r = box.Rect;
+        int fit = Math.Max(1, (int)MathF.Floor(Width / MathF.Max(r.W, 1)));
+        int perRow = Math.Clamp(Math.Min(count, PopupPerRow), 1, fit);
+        int rows = (count + perRow - 1) / perRow;
+        float w = perRow * r.W > Width ? Width / perRow : r.W;
+        float h = MathF.Min(r.H, Height / rows);
+        float x = Math.Clamp(r.X, 0, MathF.Max(0, Width - perRow * w));
+        float first = r.Y - h;                                   // the bottom row, just above the key
+        if (first - (rows - 1) * h < 0) first = (rows - 1) * h; // no room above: the top row at the top
+        return (perRow, rows, w, h, x, first);
+    }
+
+    /// <summary>
+    /// Cell i of a key's long-press popup (see <see cref="Popup"/>): row i / per-row counting up from the key, column
+    /// i % per-row. The classifier and every renderer must use this.
     /// </summary>
     public Rect PopupCell(KeyBox box, int count, int i)
     {
-        var r = box.Rect;
-        float w = count * r.W > Width ? Width / count : r.W;
-        float x = Math.Clamp(r.X, 0, MathF.Max(0, Width - count * w));
-        return new Rect(x + i * w, MathF.Max(0, r.Y - r.H), w, r.H);
+        var (perRow, _, w, h, x, first) = Popup(box, count);
+        return new Rect(x + i % perRow * w, first - i / perRow * h, w, h);
     }
 
-    /// <summary>The popup cell under x (clamped to the ends).</summary>
-    public int PopupChoice(KeyBox box, int count, float x)
+    /// <summary>The popup cell under the finger, clamped to the nearest one (past the ends, above, below).</summary>
+    public int PopupChoice(KeyBox box, int count, float x, float y)
     {
-        var first = PopupCell(box, count, 0);
-        return Math.Clamp((int)MathF.Floor((x - first.X) / first.W), 0, count - 1);
+        var (perRow, rows, w, h, x0, first) = Popup(box, count);
+        int col = Math.Clamp((int)MathF.Floor((x - x0) / w), 0, perRow - 1);
+        int row = Math.Clamp((int)MathF.Floor((first + h - y) / h), 0, rows - 1);
+        return Math.Min(row * perRow + col, count - 1);
     }
 
     public bool Adjacent(char a, char b) => Neighbors.TryGetValue(a, out var n) && n.Contains(b);
