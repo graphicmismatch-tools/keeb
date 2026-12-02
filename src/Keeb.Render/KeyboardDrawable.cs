@@ -278,6 +278,13 @@ public sealed class KeyboardDrawable : IDrawable
             bool chosen = i == p.Choice;
             canvas.FillColor = C(chosen ? theme.Accent : theme.Popup);
             canvas.FillRoundedRectangle(cell, Radius);
+            // Special actions draw their icon, as on the keys (the comma's emoji and settings).
+            if (items[i] is not TextAction && Icon(items[i]) is { } icon)
+            {
+                canvas.FillColor = C(chosen ? theme.OnAccent : theme.Text);
+                Icons.Draw(canvas, icon, cell, MathF.Min(c.W, c.H) * 0.5f * scale);
+                continue;
+            }
             canvas.FontColor = C(chosen ? theme.OnAccent : theme.Text);
             var text = ActionLabel(items[i]);
             canvas.FontSize = FitSize(text, c.W, c.H * 0.45f) * scale;
