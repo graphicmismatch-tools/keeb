@@ -182,12 +182,16 @@ public sealed class KeyboardDrawable : IDrawable
         }
         rect = Inset(rect, layout.PaddingFor(key, Padding)); // label, icon and hints sit inside the padding
 
-        float size = MathF.Min(rect.Height * 0.42f, rect.Width * 0.5f); // hints scale with the key, not the label
+        // Text is sized for a key no taller than a normal letter key: taller keys (on a page with fewer rows) keep the
+        // same space around their label instead of a bigger one. A row made taller on purpose (height > 1) counts in full.
+        var row = Geometry!.Layer.Rows.FirstOrDefault(x => x.Keys.Contains(key));
+        float textH = rect.Height - MathF.Max(0, r.H - Geometry.LabelKeyHeight * MathF.Max(1, row?.Height ?? 1));
+        float size = MathF.Min(textH * 0.42f, rect.Width * 0.5f); // hints scale with the key, not the label
         if ((key.IconName ?? (key.Label is null ? Icon(key.Tap) : null)) is { } icon)
         {
             // Tab and bar icons are quiet, in the hint color, and accent-colored when they're the open one.
             canvas.FillColor = C(key.Highlight ? theme.Accent : key.IconName is not null ? theme.HintText : theme.Text);
-            Icons.Draw(canvas, icon, rect, MathF.Min(rect.Height * 0.5f, rect.Width * 0.6f) * Scale(key, s => s.Label));
+            Icons.Draw(canvas, icon, rect, MathF.Min(textH * 0.5f, rect.Width * 0.6f) * Scale(key, s => s.Label));
         }
         else
         {
@@ -195,7 +199,7 @@ public sealed class KeyboardDrawable : IDrawable
             // The space bar's label (the layout name) is a quiet hint, not a key legend.
             bool quiet = key.Tap is SpaceAction && key.Label is null;
             canvas.FontColor = C(key.Highlight ? theme.Accent : quiet || key.Flat && key.Tap is LayerAction ? theme.HintText : theme.Text);
-            float fontSize = FitSize(label, rect.Width, rect.Height * (quiet ? 0.3f : 0.42f)) * Scale(key, s => s.Label);
+            float fontSize = FitSize(label, rect.Width, textH * (quiet ? 0.3f : 0.42f)) * Scale(key, s => s.Label);
             canvas.FontSize = fontSize;
             if (key.Tap is SpaceAction && SpaceIcon?.Invoke() is { } mark)
             {

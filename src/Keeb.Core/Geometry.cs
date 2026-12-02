@@ -41,6 +41,13 @@ public sealed class Geometry
 
     /// <summary>Left and right edges of the keys: narrower than Width in one-handed mode.</summary>
     public float KeysLeft { get; }
+
+    /// <summary>
+    /// The height of a normal key on the layout's base page (a row of height 1). Labels, icons and hints are sized for
+    /// at most this, so a page whose keys come out taller (fewer rows than the letters) keeps the letters' space
+    /// between a key's edge and its label instead of growing its text.
+    /// </summary>
+    public float LabelKeyHeight { get; }
     public float KeysRight { get; }
 
     /// <summary>Where the layer's ScrollArea shows, if it has one; its keys are clipped to it.</summary>
@@ -109,6 +116,9 @@ public sealed class Geometry
         }
         if (area is not null && area.From + area.Count == rows.Count) y = windowBottom;
         Keys = keys;
+        var basePage = layout.Find(layout.Layers[0].Id, landscape) ?? layout.Layers[0];
+        float baseUnits = basePage.Scroll is null ? basePage.Rows.Sum(r => r.Height) : 0;
+        LabelKeyHeight = MathF.Min(height / totalH, baseUnits > 0 ? height / baseUnits : float.MaxValue);
 
         var culture = Words.Culture(layout.Language);
         var centers = new Dictionary<char, Point>();
