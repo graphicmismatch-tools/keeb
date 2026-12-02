@@ -271,13 +271,28 @@ public sealed class KeyboardDrawable : IDrawable
     {
         var items = geo.Layout.LongPressFor(p.Box.Key);
         float scale = Scale(p.Box.Key, s => s.Popup);
+        // One solid panel: each row is a rounded strip, and where two rows meet the corners are filled in, so no
+        // background shows between choices. The chosen one is a rounded highlight on top.
+        var cells = Enumerable.Range(0, items.Count).Select(i => geo.PopupCell(p.Box, items.Count, i)).ToList();
+        var rows = cells.GroupBy(c => c.Y).Select(g => new RectF(g.Min(c => c.X), g.Key, g.Max(c => c.X + c.W) - g.Min(c => c.X), g.First().H)).OrderByDescending(r => r.Y).ToList();
+        canvas.FillColor = C(theme.Popup);
+        foreach (var row in rows) canvas.FillRoundedRectangle(row, Radius);
+        for (int k = 0; k + 1 < rows.Count; k++)
+        {
+            var (below, above) = (rows[k], rows[k + 1]);
+            float left = MathF.Max(below.X, above.X), right = MathF.Min(below.Right, above.Right);
+            if (right > left) canvas.FillRectangle(left, below.Y - Radius, right - left, Radius * 2);
+        }
         for (int i = 0; i < items.Count; i++)
         {
-            var c = geo.PopupCell(p.Box, items.Count, i);
+            var c = cells[i];
             var cell = new RectF(c.X, c.Y, c.W, c.H);
             bool chosen = i == p.Choice;
-            canvas.FillColor = C(chosen ? theme.Accent : theme.Popup);
-            canvas.FillRoundedRectangle(cell, Radius);
+            if (chosen)
+            {
+                canvas.FillColor = C(theme.Accent);
+                canvas.FillRoundedRectangle(cell.Inflate(-2, -2), Radius);
+            }
             // Special actions draw their icon, as on the keys (the comma's emoji and settings).
             if (items[i] is not TextAction && Icon(items[i]) is { } icon)
             {
@@ -303,7 +318,7 @@ public sealed class KeyboardDrawable : IDrawable
         RectF cell;
         if (PreviewOnKey) cell = Inset(new RectF(r.X, r.Y, r.W, r.H), Geometry!.Layout.MarginFor(box.Key, Margin));
         else if (r.Y < r.H * 0.5f) return; // top row: no room above inside the keyboard view
-        else cell = new RectF(r.X, r.Y - r.H * 1.1f, r.W, r.H);
+        else cell = new RectF(r.X, MathF.Max(0, r.Y - r.H * 1.1f), r.W, r.H); // kept inside the view: a short row above (digits) can't push it off the top
         canvas.FillColor = C(theme.Popup);
         canvas.FillRoundedRectangle(cell, Radius);
         if (icon is not null)
