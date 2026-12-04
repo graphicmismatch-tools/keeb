@@ -19,6 +19,7 @@ namespace Keeb.Core;
 [JsonSerializable(typeof(Dictionary<string, string>))]
 [JsonSerializable(typeof(List<string>))]
 [JsonSerializable(typeof(Stats))]
+[JsonSerializable(typeof(KeyTime))]
 [JsonSerializable(typeof(TranslitTable))]
 [JsonSerializable(typeof(VietTable))]
 public partial class KeebJsonContext : JsonSerializerContext;

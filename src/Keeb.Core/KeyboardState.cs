@@ -712,6 +712,16 @@ public sealed class KeyboardState
         if (settings.BilingualWith is { } other) Dict(Words.PrimaryTag(other));
     }
 
+    /// <summary>
+    /// Keeps every dictionary in use within the learning limits. The saved ones are trimmed when saved; a bilingual
+    /// merge is a copy that also learns, lives as long as the keyboard does and is never saved, so the shell calls this
+    /// when the keyboard closes. Cheap when under the limits.
+    /// </summary>
+    public void TrimLearned()
+    {
+        foreach (var s in suggestCache.Values) s?.Dictionary.TrimLearned();
+    }
+
     Suggest? SuggestFor(string language)
     {
         var lang = Words.PrimaryTag(language);

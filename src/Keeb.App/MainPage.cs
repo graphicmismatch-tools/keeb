@@ -800,6 +800,18 @@ public sealed class MainPage : ContentPage
                 UI.Row("Suggestions picked", $"{N(s.Saved)} characters typed for you", new Label { Text = N(s.Picked), VerticalOptions = LayoutOptions.Center }, "menu_book"),
                 UI.Row("Autocorrections", null, new Label { Text = N(s.Corrections), VerticalOptions = LayoutOptions.Center }, "spellcheck"),
                 UI.Row("Swiped words", null, new Label { Text = N(s.Swiped), VerticalOptions = LayoutOptions.Center }, "swipe")));
+            // Key response time by day: if typing feels slower after days of use, this shows whether it is.
+            if (s.KeyTimes.Count > 0)
+            {
+                body.Add(UI.Header("Key response"));
+                var days = new VerticalStackLayout { Spacing = 2 };
+                days.Add(UI.Muted($"How long the keyboard took to handle a key press, on average, and how many took over {Stats.SlowMs:0} ms (one screen frame). Timings only."));
+                foreach (var (day, t) in s.KeyTimes.OrderByDescending(kv => kv.Key))
+                    days.Add(UI.Row(DateTime.TryParse(day, inv, out var d) ? d.ToString("ddd d MMM", inv) : day,
+                        $"{N(t.Keys)} keys · {N(t.Slow)} slow · slowest {t.MaxMs:0} ms",
+                        new Label { Text = $"{t.AverageMs:0.0} ms", VerticalOptions = LayoutOptions.Center }, t.Slow * 50 > t.Keys ? "warning" : "check_circle"));
+                body.Add(UI.Card(days));
+            }
             body.Add(UI.Flat("Reset", () => { Store.ResetStats(); Fill(); }));
         }
         Fill();

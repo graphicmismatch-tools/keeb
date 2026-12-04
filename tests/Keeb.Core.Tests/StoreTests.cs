@@ -215,3 +215,22 @@ public class GiphyKeyTests
     [InlineData("aBcD1234eFgH5678iJkL9012mNoP345!")]
     public void OtherTextIsRefused(string? pasted) => Assert.Null(Giphy.CleanKey(pasted));
 }
+
+public class KeyTimeTests
+{
+    [Fact]
+    public void KeyTimesAreKeptPerDayForTwoWeeks()
+    {
+        var s = new Stats();
+        var day = new DateTime(2026, 12, 1);
+        s.NoteKeyTime(day, 2);
+        s.NoteKeyTime(day, 20);
+        Assert.Equal(11, s.KeyTimes["2026-12-01"].AverageMs, 3);
+        Assert.Equal(1, s.KeyTimes["2026-12-01"].Slow);
+        for (int i = 1; i <= 20; i++) s.NoteKeyTime(day.AddDays(i), 1);
+        Assert.Equal(Stats.KeyTimeDays, s.KeyTimes.Count);
+        Assert.False(s.KeyTimes.ContainsKey("2026-12-01")); // the oldest went
+        var back = Json.LoadStats(Json.Save(s));
+        Assert.Equal(1, back.KeyTimes["2026-12-21"].Keys);
+    }
+}

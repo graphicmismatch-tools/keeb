@@ -444,3 +444,21 @@ public class LearningLimitTests
         Assert.True(d.SeenOnce($"w{Dictionary.MaxSeenOnce}"));
     }
 }
+
+public class BilingualTrimTests
+{
+    [Fact]
+    public void TheMergedDictionaryIsKeptWithinTheLimitsToo()
+    {
+        var en = Dictionary.Parse("good\t10\n", "en");
+        var de = Dictionary.Parse("gut\t10\n", "de");
+        var kb = new KeyboardState([Json.LoadLayout("""{"name":"t","language":"en","layers":[{"id":"base","rows":["ab"]}]}""")],
+            new Settings { BilingualWith = "de" }, lang => lang == "en" ? en : de, _ => null);
+        var merged = kb.Suggest!.Dictionary;
+        Assert.NotSame(en, merged);
+        for (int i = 0; i < Dictionary.MaxNewWords + 500; i++) merged.Learn($"zq{i}", confirmed: true);
+        kb.TrimLearned();
+        Assert.True(merged.UserWords.Count <= Dictionary.MaxNewWords);
+        Assert.True(en.UserWords.Count > Dictionary.MaxNewWords); // the saved one is trimmed when it's saved
+    }
+}

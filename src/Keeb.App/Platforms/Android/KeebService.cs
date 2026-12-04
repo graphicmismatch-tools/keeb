@@ -148,14 +148,17 @@ public sealed partial class KeebService : InputMethodService
         UpdateCaps();
         ShowKeys();
         handler.RemoveCallbacksAndMessages(null);
-        Tick();
+        (ticking, flingV) = (false, 0);
+        WakeTick();
     }
 
     public override void OnFinishInputView(bool finishingInput)
     {
         base.OnFinishInputView(finishingInput);
         handler.RemoveCallbacksAndMessages(null);
+        (ticking, flingV) = (false, 0);
         ClosePanel();
+        kb?.TrimLearned(); // a bilingual merge isn't saved, so it's kept small here
         // Something changed on disk (e.g. "Forget learned words"): don't write this build's words back over it.
         if (!sensitive && store.Stamp == stamp) { store.SaveLearned(); stamp = store.Stamp; }
         if (kb is not null && store.Stamp == stamp) store.SaveStats(kb.Stats); // a reset in the settings app changes Stamp first
@@ -192,14 +195,39 @@ public sealed partial class KeebService : InputMethodService
         Apply(kb.CapsHint(mode != 0));
     }
 
+    // The timer for long-press, key repeat, hold behaviors, composer timeouts and scanning. One Java Runnable, made
+    // once: posting a C# method makes a new Java object each time (33 a second), which .NET only frees on its next
+    // collection, so over days of use they piled up and every collection got slower. It also stops when idle.
+    Runner? tickRunner, flingRunner;
+    bool ticking;
+    long lastInput; // the last touch or physical key
+    /// <summary>How long after the last input the timer keeps running: past every hold, tap-dance and multitap window.</summary>
+    const int TickIdleMs = 3000;
+
+    sealed class Runner(Action run) : Java.Lang.Object, Java.Lang.IRunnable
+    {
+        public void Run() => run();
+    }
+
+    /// <summary>Starts the timer if it isn't running (on any input).</summary>
+    void WakeTick()
+    {
+        lastInput = Now;
+        if (ticking) return;
+        ticking = true;
+        handler.PostDelayed(tickRunner ??= new Runner(Tick), 30);
+    }
+
     void Tick()
     {
-        if (kb is null || gestures is null) { handler.PostDelayed(Tick, 30); return; }
+        if (kb is null || gestures is null) { handler.PostDelayed(tickRunner!, 30); return; }
         long ms = Now;
         foreach (var g in gestures.Tick(ms)) OnGesture(g);
         if (scanner is not null && ms >= nextScan) { scanner.Step(); nextScan = ms + Math.Max(250, kb.Settings.ScanMs); view?.Invalidate(); }
         Apply(kb.Tick(ms));
-        handler.PostDelayed(Tick, 30);
+        // Keep going while something can still happen without new input; else sleep until the next touch.
+        if (scanner is not null || gestures.Pointers.Count > 0 || ms - lastInput < TickIdleMs) handler.PostDelayed(tickRunner!, 30);
+        else ticking = false;
     }
 
     // ---- Physical keyboard ----
@@ -209,6 +237,7 @@ public sealed partial class KeebService : InputMethodService
     /// <summary>With a composer (Hangul, ITRANS, pinyin…), physical keys type through it; everything else goes to the app.</summary>
     public override bool OnKeyDown(Keycode keyCode, KeyEvent? e)
     {
+        WakeTick();
         // Scanning: a switch is a key, usually space, enter or a gamepad button.
         if (scanner is not null && keyCode is Keycode.Space or Keycode.Enter or Keycode.DpadCenter or Keycode.ButtonA or Keycode.Button1)
         {
@@ -267,6 +296,7 @@ public sealed partial class KeebService : InputMethodService
     internal void OnTouch(MotionEvent e)
     {
         if (gestures is null) return;
+        WakeTick();
         if (scanner is not null) // every touch is the switch
         {
             if (e.ActionMasked is MotionEventActions.Down or MotionEventActions.PointerDown) ScanPress();
@@ -296,6 +326,9 @@ public sealed partial class KeebService : InputMethodService
     }
 
     Vibrator? vibrator;
+    VibrationEffect? buzz;
+    int buzzMs;
+    AudioManager? audio;
     Vibrator? Vibrate => vibrator ??= OperatingSystem.IsAndroidVersionAtLeast(31)
         ? (GetSystemService(VibratorManagerService) as VibratorManager)?.DefaultVibrator
         : GetSystemService(VibratorService) as Vibrator;
@@ -307,11 +340,19 @@ public sealed partial class KeebService : InputMethodService
         if (g.Kind == GestureKind.Press)
         {
             var s = kb!.Effective;
-            if (s.Haptics && s.VibrationMs > 0 && OperatingSystem.IsAndroidVersionAtLeast(26) && Vibrate is { } v) v.Vibrate(VibrationEffect.CreateOneShot(s.VibrationMs, VibrationEffect.DefaultAmplitude));
+            // Made once and reused: a new Java object on every key press would pile up the same way the timer's did.
+            if (s.Haptics && s.VibrationMs > 0 && OperatingSystem.IsAndroidVersionAtLeast(26) && Vibrate is { } v)
+            {
+                if (buzzMs != s.VibrationMs) (buzz, buzzMs) = (VibrationEffect.CreateOneShot(s.VibrationMs, VibrationEffect.DefaultAmplitude), s.VibrationMs);
+                v.Vibrate(buzz);
+            }
             else if (s.Haptics) view?.PerformHapticFeedback(FeedbackConstants.KeyboardTap);
-            if (s.Sound) (GetSystemService(AudioService) as AudioManager)?.PlaySoundEffect(SoundEffect.KeyClick, s.SoundVolume > 0 ? s.SoundVolume : -1);
+            if (s.Sound) (audio ??= GetSystemService(AudioService) as AudioManager)?.PlaySoundEffect(SoundEffect.KeyClick, s.SoundVolume > 0 ? s.SoundVolume : -1);
         }
+        long started = System.Diagnostics.Stopwatch.GetTimestamp();
         Apply(kb!.Handle(g));
+        // How long a key took (typing it and updating the text and suggestions), per day, in the typing stats.
+        if (g.Final && g.Kind != GestureKind.Release) kb.Stats.NoteKeyTime(DateTime.Today, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
         if (g.Kind == GestureKind.Release && g.Velocity != 0) Fling(g.Velocity);
         view?.Invalidate();
     }
@@ -325,7 +366,7 @@ public sealed partial class KeebService : InputMethodService
     {
         bool running = flingV != 0;
         (flingV, flingAt) = (Math.Clamp(v, -8, 8), Now);
-        if (!running) handler.PostDelayed(FlingStep, 16);
+        if (!running) handler.PostDelayed(flingRunner ??= new Runner(FlingStep), 16);
     }
 
     void FlingStep()
@@ -338,7 +379,7 @@ public sealed partial class KeebService : InputMethodService
         flingV *= MathF.Pow(0.997f, dt); // about half the speed every 230 ms
         if (fx.Count == 0 || MathF.Abs(flingV) < 0.02f) flingV = 0; // at an end, or slow enough
         Apply(fx);
-        if (flingV != 0) handler.PostDelayed(FlingStep, 16);
+        if (flingV != 0) handler.PostDelayed(flingRunner!, 16);
     }
 
     internal void OnSizeChanged(int w, int h)
@@ -688,11 +729,12 @@ public sealed partial class KeebService : InputMethodService
             var label = queryView ??= new TextView(this) { Gravity = GravityFlags.CenterVertical, TextSize = 15 };
             label.Text = query + "▏";
             label.ContentDescription = "Search: " + query;
-            label.SetCompoundDrawablesRelative(new IconDrawable("search", Argb(theme.Accent), (int)(18 * density)), null, null, null);
+            label.SetCompoundDrawablesRelative(Icon("search", theme.Accent, 18), null, null, null);
             label.CompoundDrawablePadding = (int)(6 * density);
             label.SetPadding((int)(12 * density), 0, (int)(8 * density), 0);
             label.SetTextColor(AColor.ParseColor(theme.Accent));
-            bar.AddView(label, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.MatchParent));
+            label.LayoutParameters ??= new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.MatchParent);
+            bar.AddView(label);
         }
         if (s.Clips) { ShowClips(s.Words, s.Pinned, theme); return; }
         // Kanji, hanzi and other conversion candidates can be many: all of them, in the row that scrolls.
@@ -711,14 +753,16 @@ public sealed partial class KeebService : InputMethodService
                 var line = dividers[slot - 1] ??= Divider(theme);
                 var c = AColor.ParseColor(theme.HintText);
                 line.SetBackgroundColor(AColor.Argb(70, c.R, c.G, c.B));
-                bar.AddView(line, new LinearLayout.LayoutParams((int)Math.Max(1, density), (int)(20 * density)) { Gravity = GravityFlags.CenterVertical });
+                line.LayoutParameters ??= new LinearLayout.LayoutParams((int)Math.Max(1, density), (int)(20 * density)) { Gravity = GravityFlags.CenterVertical };
+                bar.AddView(line);
             }
             var tv = suggestionViews[slot] ??= SuggestionView(slot);
             slotIndex[slot] = i;
             tv.Text = s.Words[i];
             tv.SetTextColor(AColor.ParseColor(i == s.Highlight ? theme.Accent : theme.Text));
             tv.SetTypeface(null, i == s.Highlight ? Android.Graphics.TypefaceStyle.Bold : Android.Graphics.TypefaceStyle.Normal);
-            bar.AddView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MatchParent, 1));
+            tv.LayoutParameters ??= new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MatchParent, 1);
+            bar.AddView(tv);
         }
     }
 
@@ -730,6 +774,11 @@ public sealed partial class KeebService : InputMethodService
     readonly List<TextView> clipViews = [];
     HorizontalScrollView? clipScroll;
     TextView? queryView;
+
+    // Icons for text views, made once per icon, color and size (they're Java objects: not one per keystroke).
+    readonly Dictionary<(string, string, int), IconDrawable> icons = [];
+    IconDrawable Icon(string name, string color, int dp) =>
+        icons.TryGetValue((name, color, dp), out var d) ? d : icons[(name, color, dp)] = new IconDrawable(name, Argb(color), (int)(dp * density));
 
     void ForgetBarViews()
     {
@@ -793,7 +842,8 @@ public sealed partial class KeebService : InputMethodService
             button.Drawable = new ToolbarIcon(icon, on ? theme.Accent : theme.HintText);
             button.ContentDescription = on ? $"{name}, on" : name;
             button.Invalidate();
-            bar!.AddView(button, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MatchParent, 1));
+            button.LayoutParameters ??= new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MatchParent, 1);
+            bar!.AddView(button);
         }
     }
 
@@ -851,12 +901,14 @@ public sealed partial class KeebService : InputMethodService
             tv.Text = clips[i].ReplaceLineEndings(" ").Trim();
             tv.SetTextColor(AColor.ParseColor(i < pinned ? theme.Accent : theme.Text)); // pinned ones in the accent color
             tv.ContentDescription = i < pinned ? "Pinned: " + tv.Text : null;
-            tv.SetCompoundDrawablesRelative(i < pinned ? new IconDrawable("keep", Argb(theme.Accent), (int)(16 * density)) : null, null, null, null);
+            tv.SetCompoundDrawablesRelative(i < pinned ? Icon("keep", theme.Accent, 16) : null, null, null, null);
             tv.CompoundDrawablePadding = (int)(4 * density);
-            row.AddView(tv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.MatchParent));
+            tv.LayoutParameters ??= new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.MatchParent);
+            row.AddView(tv);
         }
         clipScroll.ScrollTo(0, 0);
-        bar!.AddView(clipScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
+        clipScroll.LayoutParameters ??= new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent);
+        bar!.AddView(clipScroll);
     }
 
     sealed class NavBarPadding : Java.Lang.Object, AView.IOnApplyWindowInsetsListener
